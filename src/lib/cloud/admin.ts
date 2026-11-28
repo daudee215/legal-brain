@@ -1,0 +1,62 @@
+/** Operator admin panel calls (supabase/admin.sql). Every function checks app_admins on the server. */
+import type { Plan } from '../plans';
+import { cloudEnabled, supabase } from './client';
+
+export type AdminChamber = {
+  id: string;
+  name: string;
+  plan: Plan;
+  createdAt: string;
+  seats: number;
+  members: number;
+  seniors: { name: string; email: string }[];
+  cases: number;
+  clients: number;
+  hearings: number;
+  dataBytes: number;
+  lastSaved: string | null;
+  files: number;
+  fileBytes: number;
+  lastSignIn: string | null;
+};
+
+export type AdminOverview = {
+  generatedAt: string;
+  users: number;
+  usersNew7d: number;
+  usersActive7d: number;
+  chamberPlans: Partial<Record<Plan, number>>;
+  signupsByWeek: { week: string; n: number }[];
+  chambers: AdminChamber[];
+  errors24h: number;
+};
+
+export type AdminError = { id: number; at: string; page: string; message: string; stack: string; agent: string; release: string; signed_in: boolean };
+
+function check<T>(r: { data: T; error: { message: string } | null }): T {
+  if (r.error) throw new Error(r.error.message);
+  return r.data;
+}
+
+/** True only for operators. Any failure (signed out, SQL not run yet) means no. */
+export async function amIAdmin(): Promise<boolean> {
+  if (!cloudEnabled) return false;
+  try {
+    const r = await supabase().rpc('is_app_admin');
+    return !r.error && r.data === true;
+  } catch {
+    return false;
+  }
+}
+
+export async function adminOverview(): Promise<AdminOverview> {
+  return check(await supabase().rpc('admin_overview')) as AdminOverview;
+}
+
+export async function adminErrors(limit = 100): Promise<AdminError[]> {
+  return (check(await supabase().rpc('admin_errors', { p_limit: limit })) as AdminError[] | null) ?? [];
+}
+
+export async function adminSetPlan(chamberId: string, plan: Plan): Promise<void> {
+  check(await supabase().rpc('admin_set_plan', { p_chamber: chamberId, p_plan: plan }));
+}

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import './globals.css';
+import { ErrorReporter } from '../components/shell/ErrorReporter';
 
 const inter = localFont({
   src: './fonts/inter.woff2',
@@ -67,7 +68,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400..700&display=swap" />
       </head>
-      <body>{children}</body>
+      <body>
+        {children}
+        <ErrorReporter />
+      </body>
     </html>
   );
 }

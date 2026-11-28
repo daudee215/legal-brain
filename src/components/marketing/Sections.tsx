@@ -550,7 +550,7 @@ export function Footer() {
   const cols: [string, [string, string][]][] = [
     ['Product', [['#features', 'Features'], ['#preview', 'Dashboard'], ['#pricing', 'Pricing'], ['/app/', 'Live demo']]],
     ['Chambers', [['#chambers', 'Roles'], ['/signup/', 'Create a chamber'], ['/login/', 'Log in']]],
-    ['Contact us', [['mailto:hello@wakeelpropk.com', 'hello@wakeelpropk.com'], ['#faq', 'FAQ']]],
+    ['Contact us', [['mailto:support@wakeelpropk.com', 'support@wakeelpropk.com'], ['#faq', 'FAQ'], ['/terms/', 'Terms of Service'], ['/privacy/', 'Privacy Policy']]],
   ];
   return (
     <footer className="relative overflow-hidden border-t border-line bg-paper/60">

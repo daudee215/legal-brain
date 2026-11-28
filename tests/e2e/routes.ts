@@ -34,4 +34,8 @@ export const ROUTES = [
   '/app/paper-book/',
   '/app/munshi/',
   '/app/settings/',
+  '/app/account/',
+  '/app/admin/',
+  '/terms/',
+  '/privacy/',
 ];

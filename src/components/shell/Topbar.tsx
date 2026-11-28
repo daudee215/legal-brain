@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Cloud, CloudOff, Languages, Lock, LogOut, Menu, Moon, RefreshCw, Search, ShieldCheck, Sun } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
+import { amIAdmin } from '../../lib/cloud/admin';
 import { hasUnsyncedChanges } from '../../lib/cloud/sync';
 import { getDb } from '../../lib/store';
 import { usePathname } from 'next/navigation';
@@ -135,6 +136,15 @@ function AccountMenu({ initials, name }: { initials: string; name: string }) {
   const [open, setOpen] = useState(false);
   const [lockOpen, setLockOpen] = useState(false);
   const [twoStepOpen, setTwoStepOpen] = useState(false);
+  const [admin, setAdmin] = useState(false);
+  useEffect(() => {
+    if (!email) return setAdmin(false);
+    let live = true;
+    void amIAdmin().then((a) => live && setAdmin(a));
+    return () => {
+      live = false;
+    };
+  }, [email]);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -182,6 +192,14 @@ function AccountMenu({ initials, name }: { initials: string; name: string }) {
           <Link role="menuitem" href="/app/settings/" onClick={() => setOpen(false)} className="block rounded-lg px-3 py-2 text-sm text-ink hover:bg-line/50">
             {t('account.settings')}
           </Link>
+          <Link role="menuitem" href="/app/account/" onClick={() => setOpen(false)} className="block rounded-lg px-3 py-2 text-sm text-ink hover:bg-line/50">
+            {t('acct.menu')}
+          </Link>
+          {admin && (
+            <Link role="menuitem" href="/app/admin/" onClick={() => setOpen(false)} className="block rounded-lg px-3 py-2 text-sm font-medium text-bronze hover:bg-line/50">
+              Operator admin
+            </Link>
+          )}
           <button
             role="menuitem"
             type="button"

@@ -1,0 +1,67 @@
+// @vitest-environment node
+import { describe, expect, it } from 'vitest';
+import { checkPassphrase, open, seal } from '../../scripts/backup/crypto.mjs';
+import { isMissingTable, splitListing, TABLES } from '../../scripts/backup/offsite-backup.mjs';
+import { safeRelative } from '../../scripts/backup/open-backup.mjs';
+
+const PASS = 'correct horse battery staple 42';
+
+describe('off-site backup encryption', () => {
+  it('round-trips bytes and hides the plain text', () => {
+    const plain = Buffer.from(JSON.stringify({ client: 'Mr. Ahmed', fee: 50000 }));
+    const sealed = seal(plain, PASS);
+    expect(sealed.subarray(0, 4).toString()).toBe('WPB1');
+    expect(sealed.includes(Buffer.from('Ahmed'))).toBe(false);
+    expect(open(sealed, PASS).equals(plain)).toBe(true);
+  });
+
+  it('never seals the same bytes the same way twice', () => {
+    const plain = Buffer.from('same');
+    expect(seal(plain, PASS).equals(seal(plain, PASS))).toBe(false);
+  });
+
+  it('refuses a wrong passphrase and a tampered file', () => {
+    const sealed = seal(Buffer.from('secret'), PASS);
+    expect(() => open(sealed, `${PASS}x`)).toThrow(/Wrong passphrase/);
+    const bad = Buffer.from(sealed);
+    bad[bad.length - 1] ^= 1;
+    expect(() => open(bad, PASS)).toThrow(/Wrong passphrase|damaged/);
+    expect(() => open(Buffer.from('nope'), PASS)).toThrow(/Not a Wakeel Pro backup/);
+  });
+
+  it('insists on a long passphrase', () => {
+    expect(() => checkPassphrase('short')).toThrow(/20 characters/);
+    expect(() => checkPassphrase(undefined)).toThrow();
+    expect(() => checkPassphrase(PASS)).not.toThrow();
+  });
+});
+
+describe('off-site backup helpers', () => {
+  it('copies the chamber tables, but not the in-database restore points', () => {
+    const names = TABLES.map(([n]) => n);
+    expect(names).toEqual(expect.arrayContaining(['chambers', 'members', 'chamber_data', 'chamber_billing']));
+    expect(names).not.toContain('chamber_backups');
+  });
+
+  it('tells folders from files in a storage listing', () => {
+    const { files, folders } = splitListing('abc', [
+      { name: 'billing', id: null },
+      { name: 'f1.pdf', id: '1', metadata: { size: 10, mimetype: 'application/pdf' } },
+    ]);
+    expect(folders).toEqual(['abc/billing']);
+    expect(files).toEqual([{ path: 'abc/f1.pdf', size: 10, type: 'application/pdf' }]);
+    expect(splitListing('', [{ name: 'x', id: null }]).folders).toEqual(['x']);
+  });
+
+  it('skips tables whose SQL has not been run yet', () => {
+    expect(isMissingTable(404, '')).toBe(true);
+    expect(isMissingTable(400, 'relation "public.status_links" does not exist')).toBe(true);
+    expect(isMissingTable(401, 'JWT expired')).toBe(false);
+  });
+
+  it('keeps restored files inside the output folder', () => {
+    expect(safeRelative('abc/f1.pdf').replace(/\\/g, '/')).toBe('abc/f1.pdf');
+    expect(safeRelative('../../etc/passwd').replace(/\\/g, '/')).toBe('etc/passwd');
+    expect(safeRelative('/abs/x').replace(/\\/g, '/')).toBe('abs/x');
+  });
+});

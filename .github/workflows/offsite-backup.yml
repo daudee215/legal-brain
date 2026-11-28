@@ -1,0 +1,52 @@
+name: Off-site backup
+
+# Every night, copy all chambers' data and files out of Supabase, encrypted with BACKUP_PASSPHRASE,
+# and keep them as a workflow artifact for 90 days. The repo is public: nothing unencrypted is ever
+# uploaded or printed. Needs repository secrets SUPABASE_SERVICE_ROLE_KEY and BACKUP_PASSPHRASE,
+# and the variable NEXT_PUBLIC_SUPABASE_URL (already set for the deploy). See docs/backups.md.
+
+on:
+  schedule:
+    - cron: '30 22 * * *' # 03:30 Pakistan time, after the in-database restore point at 02:00
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: offsite-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check the secrets are set
+        env:
+          SVC: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          PASS: ${{ secrets.BACKUP_PASSPHRASE }}
+          URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+        run: |
+          missing=""
+          [ -n "$SVC" ] || missing="$missing SUPABASE_SERVICE_ROLE_KEY"
+          [ -n "$PASS" ] || missing="$missing BACKUP_PASSPHRASE"
+          [ -n "$URL" ] || missing="$missing NEXT_PUBLIC_SUPABASE_URL"
+          if [ -n "$missing" ]; then echo "::error::Missing:$missing (see docs/backups.md)"; exit 1; fi
+      - name: Export and encrypt
+        env:
+          SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: node scripts/backup/offsite-backup.mjs backup-out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wakeel-pro-backup-${{ github.run_number }}
+          path: backup-out
+          retention-days: 90
+          if-no-files-found: error
+          compression-level: 0 # already compressed and encrypted

@@ -204,6 +204,17 @@ export default function SignupPage() {
           <button type="submit" disabled={busy} className={`${btn.primary} w-full py-2.5`}>
             {busy ? COPY[plan].busy : COPY[plan].button}
           </button>
+          <p className="text-center text-xs text-ink-soft">
+            By creating an account you agree to the{' '}
+            <Link href="/terms/" className="font-medium text-bronze hover:underline">
+              Terms of Service
+            </Link>{' '}
+            and{' '}
+            <Link href="/privacy/" className="font-medium text-bronze hover:underline">
+              Privacy Policy
+            </Link>
+            .
+          </p>
         </form>
       )}
     </AuthCard>

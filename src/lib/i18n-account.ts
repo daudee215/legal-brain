@@ -1,0 +1,41 @@
+/** English and Urdu for the Your account page (export and delete) and the account menu. */
+export const ACCOUNT = {
+  'acct.menu': { en: 'Your account', ur: 'آپ کا اکاؤنٹ' },
+  'acct.title': { en: 'Your account', ur: 'آپ کا اکاؤنٹ' },
+  'acct.subtitle': { en: 'Download your data, read the terms, or delete your account.', ur: 'اپنا ڈیٹا ڈاؤن لوڈ کریں، شرائط پڑھیں، یا اپنا اکاؤنٹ مٹائیں۔' },
+  'acct.who': { en: 'Signed in as', ur: 'لاگ اِن بطور' },
+  'acct.role': { en: 'Role', ur: 'عہدہ' },
+  'acct.export.title': { en: 'Download all data', ur: 'سارا ڈیٹا ڈاؤن لوڈ کریں' },
+  'acct.export.body': {
+    en: 'One file with every case, client, hearing, diary note, deadline, task, fee and setting. Uploaded documents stay in Documents, where each can be downloaded.',
+    ur: 'ایک فائل جس میں ہر مقدمہ، موکل، پیشی، ڈائری نوٹ، میعاد، کام، فیس اور ترتیب ہو۔ اپ لوڈ کیے گئے کاغذات "کاغذات" میں رہتے ہیں، جہاں ہر ایک ڈاؤن لوڈ ہو سکتا ہے۔',
+  },
+  'acct.export.button': { en: 'Download (.json)', ur: 'ڈاؤن لوڈ (.json)' },
+  'acct.export.seniorOnly': { en: 'Only a senior can download the chamber’s data. Ask your senior if you need a copy.', ur: 'چیمبر کا ڈیٹا صرف سینئر ڈاؤن لوڈ کر سکتے ہیں۔ نقل چاہیے تو اپنے سینئر سے کہیں۔' },
+  'acct.export.done': { en: 'Downloaded.', ur: 'ڈاؤن لوڈ ہو گیا۔' },
+  'acct.legal.title': { en: 'Terms and privacy', ur: 'شرائط اور پرائیویسی' },
+  'acct.legal.terms': { en: 'Terms of Service', ur: 'شرائطِ استعمال' },
+  'acct.legal.privacy': { en: 'Privacy Policy', ur: 'پرائیویسی پالیسی' },
+  'acct.delete.title': { en: 'Delete your account', ur: 'اپنا اکاؤنٹ مٹائیں' },
+  'acct.delete.demo': {
+    en: 'You are not signed in, so nothing is stored online. To clear this device, use Settings → Data & Backup → Start fresh.',
+    ur: 'آپ لاگ اِن نہیں ہیں، اس لیے آن لائن کچھ محفوظ نہیں۔ یہ آلہ صاف کرنے کے لیے سیٹنگز ← ڈیٹا اور بیک اپ ← نئے سرے سے شروع کریں۔',
+  },
+  'acct.delete.loading': { en: 'Checking what deleting would do…', ur: 'دیکھ رہے ہیں کہ مٹانے سے کیا ہوگا…' },
+  'acct.delete.intro': { en: 'Deleting your account cannot be undone. This is what will happen:', ur: 'اکاؤنٹ مٹانا واپس نہیں ہو سکتا۔ یہ ہوگا:' },
+  'acct.delete.step.delete': {
+    en: '{name}: you are the only member, so the whole practice and all its files will be deleted.',
+    ur: '{name}: آپ واحد رکن ہیں، اس لیے پوری پریکٹس اور اس کی سب فائلیں مٹ جائیں گی۔',
+  },
+  'acct.delete.step.leave': { en: '{name}: you will leave; the other {n} member(s) keep the chamber and its data.', ur: '{name}: آپ نکل جائیں گے؛ باقی {n} رکن چیمبر اور اس کا ڈیٹا رکھیں گے۔' },
+  'acct.delete.step.blocked': {
+    en: '{name}: you are the only senior. Make another member senior on the Chamber page first.',
+    ur: '{name}: آپ واحد سینئر ہیں۔ پہلے چیمبر کے صفحے پر کسی اور رکن کو سینئر بنائیں۔',
+  },
+  'acct.delete.backups': { en: 'Encrypted backups are deleted automatically within 90 days.', ur: 'خفیہ بیک اپ 90 دن کے اندر خود بخود مٹ جاتے ہیں۔' },
+  'acct.delete.exportFirst': { en: 'Download your data first if you may need it later.', ur: 'اگر بعد میں ضرورت ہو سکتی ہے تو پہلے اپنا ڈیٹا ڈاؤن لوڈ کر لیں۔' },
+  'acct.delete.type': { en: 'Type DELETE to confirm', ur: 'تصدیق کے لیے DELETE لکھیں' },
+  'acct.delete.button': { en: 'Delete my account', ur: 'میرا اکاؤنٹ مٹائیں' },
+  'acct.delete.working': { en: 'Deleting…', ur: 'مٹا رہے ہیں…' },
+  'acct.delete.failed': { en: 'Could not delete the account: {msg}', ur: 'اکاؤنٹ نہیں مٹ سکا: {msg}' },
+} as const;
