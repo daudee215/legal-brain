@@ -16,6 +16,8 @@ export const ROUTES = [
   '/app/clients/',
   '/app/drafting/',
   '/app/drafting/t-bail/',
+  '/app/drafting/new/',
+  '/app/drafting/use/?id=t-bail',
   '/app/assistant/',
   '/app/news/',
   '/app/news/?tab=notifications',

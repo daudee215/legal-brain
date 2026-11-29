@@ -7,7 +7,9 @@ import { RoleGate } from '../../../../components/shell/RoleGate';
 import { useRole } from '../../../../components/shell/RoleProvider';
 import { btn, EmptyState, inputCls } from '../../../../components/ui';
 import { useToast } from '../../../../components/ui/Toast';
-import { fillTemplate } from '../../../../lib/templates';
+import { usePublished } from '../../../../lib/cloud/sharedTemplates';
+import { useLang } from '../../../../lib/i18n';
+import { fillTemplate, findTemplate } from '../../../../lib/templates';
 import { downloadBlob } from '../../../../lib/files';
 import { draftPdf } from '../../../../lib/pdfDocs';
 import { snapshot, type Snapshot } from '../../../../lib/repo';
@@ -15,13 +17,16 @@ import { useData } from '../../../../lib/useData';
 import { Loading } from '../../../../components/ui/Loading';
 
 function DraftEditorBody({ id, db }: { id: string; db: Snapshot }) {
-  const t = db.templates.find((x) => x.id === id);
-  const { member } = useRole();
+  const { member, cloud } = useRole();
+  const { t: tr } = useLang();
+  // Built-in, the practice's own, or published by Wakeel Pro (those arrive a moment later).
+  const pub = usePublished(cloud);
+  const t = findTemplate(db, pub.list, id)?.t;
   const toast = useToast();
   const [values, setValues] = useState<Record<string, string>>({});
   const text = useMemo(() => (t ? fillTemplate(t.body, t.fields, values) : ''), [t, values]);
 
-  if (!t) return <EmptyState title="Template not found" />;
+  if (!t) return pub.loaded ? <EmptyState title={tr('draft.notFound')} /> : <Loading />;
 
   function fromCase(caseId: string) {
     const c = db.cases.find((x) => x.id === caseId);

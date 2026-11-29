@@ -28,6 +28,7 @@ const NEEDS: Record<string, Action | 'senior' | null> = {
   precedents: 'precedents',
   tasks: null,
   settings: 'senior',
+  userTemplates: 'drafting',
 };
 
 const canon = (x: unknown): string =>

@@ -42,6 +42,7 @@ export function newPractice(): Db {
     precedents: [],
     expenses: [],
     settings: [],
+    userTemplates: [],
   };
 }
 /** One empty-practice object for every read until something is saved (React compares by reference). */
@@ -188,6 +189,7 @@ function upgrade(saved: Db): Db {
     precedents: db.precedents ?? [],
     expenses: db.expenses ?? [],
     settings: db.settings ?? [],
+    userTemplates: db.userTemplates ?? [],
   };
 }
 

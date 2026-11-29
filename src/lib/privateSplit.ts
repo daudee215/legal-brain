@@ -13,12 +13,13 @@
  *    entries, fee ledger, expenses, deadlines, documents, diary notes and tasks (linked by `caseId`);
  *  - a diary note, task or document marked `private` on its own;
  *  - a client marked `private` (one added with a private case), unless a shared case is linked to it;
- *  - this person's Law Books shelf (and the book PDFs), once their private store is reachable.
+ *  - this person's Law Books shelf (and the book PDFs), once their private store is reachable;
+ *  - a drafting template (userTemplates) made with "Share with chamber" off.
  * Shared clients and precedents that list a private case keep that id only in the private part (`links`).
  *
  * Pure functions only: no storage, no React.
  */
-import type { Book, Case, CauseListEntry, Client, Db, Deadline, DiaryEntry, DocFile, Expense, FeeLedger, Task } from '../types';
+import type { Book, Case, CauseListEntry, Client, Db, Deadline, DiaryEntry, DocFile, DraftTemplate, Expense, FeeLedger, Task } from '../types';
 
 /** Ids of private cases listed on a shared client or precedent, put back when the practice is shown. */
 export interface PrivateLink {
@@ -38,13 +39,15 @@ export interface PrivatePart {
   books: Book[];
   fees: FeeLedger[];
   expenses: Expense[];
+  /** Drafting templates made with "Share with chamber" off. */
+  userTemplates: DraftTemplate[];
   links: PrivateLink[];
 }
 
-export const PRIVATE_KEYS = ['cases', 'clients', 'causeList', 'diary', 'docs', 'tasks', 'deadlines', 'books', 'fees', 'expenses', 'links'] as const;
+export const PRIVATE_KEYS = ['cases', 'clients', 'causeList', 'diary', 'docs', 'tasks', 'deadlines', 'books', 'fees', 'expenses', 'userTemplates', 'links'] as const;
 
 export function emptyPrivate(): PrivatePart {
-  return { cases: [], clients: [], causeList: [], diary: [], docs: [], tasks: [], deadlines: [], books: [], fees: [], expenses: [], links: [] };
+  return { cases: [], clients: [], causeList: [], diary: [], docs: [], tasks: [], deadlines: [], books: [], fees: [], expenses: [], userTemplates: [], links: [] };
 }
 
 /** A private part read from storage or the server: every collection present, only arrays kept. */
@@ -144,6 +147,7 @@ export function splitPrivate(db: Db, opts: SplitOptions): { shared: Db; priv: Pr
   const fees = part(db.fees, viaCase, false);
   const expenses = part(db.expenses, viaCase, false);
   const books = part(db.books, bookPrivate, true);
+  const userTemplates = part(db.userTemplates ?? [], (x) => !!x.private, true);
 
   return {
     shared: {
@@ -158,6 +162,7 @@ export function splitPrivate(db: Db, opts: SplitOptions): { shared: Db; priv: Pr
       fees: fees.shared,
       expenses: expenses.shared,
       books: books.shared,
+      userTemplates: userTemplates.shared,
       precedents,
     },
     priv: {
@@ -172,6 +177,7 @@ export function splitPrivate(db: Db, opts: SplitOptions): { shared: Db; priv: Pr
       books: books.priv.map((b) => (b.private ? b : mark(b))),
       fees: fees.priv,
       expenses: expenses.priv,
+      userTemplates: userTemplates.priv,
       links,
     },
   };
@@ -212,6 +218,7 @@ export function overlayPrivate(shared: Db, priv: PrivatePart): Db {
     fees: lay(shared.fees, priv.fees, feeKey),
     expenses: lay(shared.expenses, priv.expenses, byId),
     books: lay(shared.books, priv.books, byId),
+    userTemplates: lay(shared.userTemplates ?? [], priv.userTemplates, byId),
     precedents: relink(shared.precedents, 'precedent', links),
   };
 }
@@ -222,6 +229,7 @@ export function sharedHoldsPrivate(shared: Db, priv: PrivatePart, opts: SplitOpt
   const pcases = ids(priv.cases);
   if (shared.cases.some((c) => c.private || pcases.has(c.id))) return true;
   if (shared.diary.some((x) => x.private) || shared.tasks.some((x) => x.private) || shared.docs.some((x) => x.private)) return true;
+  if ((shared.userTemplates ?? []).some((x) => x.private)) return true;
   if (shared.books.some((b) => b.private || (opts.booksPrivate && b.ownerId === opts.meId))) return true;
   const pdiary = ids(priv.diary);
   const ptasks = ids(priv.tasks);
