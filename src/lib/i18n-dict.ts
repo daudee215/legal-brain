@@ -27,8 +27,10 @@ import { SAFETY } from './i18n-safety';
 import { SCAN } from './i18n-scan';
 import { STUDIO } from './i18n-studio';
 import { EDIT } from './i18n-edit';
+import { PRECEDENTS } from './i18n-precedents';
 
 export const DICT = {
+  ...PRECEDENTS,
   ...EDIT,
   ...STUDIO,
   ...SAFETY,

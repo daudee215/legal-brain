@@ -1,0 +1,164 @@
+/**
+ * "Most cited" precedents: built by scripts/build-precedents.mjs from the citations inside the judgments
+ * in the Case Law library (public/caselaw/precedents.json). Facts only — citation, the case name as the
+ * citing judgments write it, and who cites it.
+ */
+import { compactCitation, normaliseCitation, parseCitation } from './citations';
+
+export interface PrecedentsMeta {
+  /** judgments scanned */
+  judgments: number;
+  /** judgments that cite at least one earlier case */
+  withCitations: number;
+  /** distinct citations found */
+  distinct: number;
+  /** citations in the file (fewer than `distinct` only when single-mention ones were left out) */
+  listed: number;
+  /** citation–judgment pairs */
+  mentions: number;
+  minCount: number;
+  generatedAt: string;
+}
+
+export interface TreatmentCounts {
+  relied: number;
+  followed: number;
+  distinguished: number;
+  overruled: number;
+  referred: number;
+}
+
+export interface CitedPrecedent {
+  citation: string;
+  /** case name read from the citing judgments; may need checking */
+  title?: string;
+  /** number of judgments in the library that cite it */
+  count: number;
+  /** ids of citing judgments, newest first (capped; `count` is the full number) */
+  citedBy: string[];
+  treatment: TreatmentCounts;
+  /** our own copy of the cited judgment, when the library holds it */
+  ourId?: string;
+  journal: string;
+  year: number;
+  court?: string;
+  /** lower-case search text */
+  hay: string;
+}
+
+interface RawRow {
+  c: string;
+  t?: string;
+  n: number;
+  i: number[];
+  x?: Partial<Record<'r' | 'f' | 'd' | 'o' | 'rf', number>>;
+  h?: string;
+}
+export interface RawPrecedents {
+  v: number;
+  m: PrecedentsMeta;
+  j: string[];
+  p: RawRow[];
+}
+
+export interface CitedIndex {
+  meta: PrecedentsMeta;
+  list: CitedPrecedent[];
+}
+
+export function decodePrecedents(raw: RawPrecedents): CitedIndex {
+  const list = raw.p.map((r): CitedPrecedent => {
+    const { journal, year, court } = parseCitation(r.c);
+    const x = r.x ?? {};
+    return {
+      citation: r.c,
+      title: r.t,
+      count: r.n,
+      citedBy: r.i.map((k) => raw.j[k]).filter(Boolean),
+      treatment: { relied: x.r ?? 0, followed: x.f ?? 0, distinguished: x.d ?? 0, overruled: x.o ?? 0, referred: x.rf ?? 0 },
+      ourId: r.h,
+      journal,
+      year,
+      court,
+      hay: `${r.c} ${compactCitation(r.c)} ${r.t ?? ''}`.toLowerCase(),
+    };
+  });
+  return { meta: raw.m, list };
+}
+
+let promise: Promise<CitedIndex> | null = null;
+
+/** The whole index (about 2 MB), fetched once per page load. */
+export function loadCitedPrecedents(): Promise<CitedIndex> {
+  if (!promise) {
+    promise = fetch('/caselaw/precedents.json')
+      .then((r) => {
+        if (!r.ok) throw new Error(`precedents ${r.status}`);
+        return r.json() as Promise<RawPrecedents>;
+      })
+      .then(decodePrecedents)
+      .catch((e) => {
+        promise = null; // let the next visit try again
+        throw e;
+      });
+  }
+  return promise;
+}
+
+/**
+ * Search by citation, case name, journal or year. A query that is itself a citation ("p l d 2015 s.c. 354")
+ * finds that citation however it is spaced; otherwise every word must appear.
+ */
+export function searchCited(list: CitedPrecedent[], query: string, journal = ''): CitedPrecedent[] {
+  const byJournal = journal ? list.filter((p) => p.journal === journal) : list;
+  const q = query.trim();
+  if (!q) return byJournal;
+  const exact = normaliseCitation(q);
+  if (exact) {
+    const hit = byJournal.filter((p) => p.citation === exact);
+    if (hit.length) return hit;
+  }
+  const compact = compactCitation(q);
+  const tokens = q.toLowerCase().split(/\s+/).filter(Boolean);
+  return byJournal.filter((p) => (compact.length >= 6 && p.hay.includes(compact)) || tokens.every((t) => p.hay.includes(t)));
+}
+
+/** Journals present, most used first. */
+export function journalsOf(list: CitedPrecedent[]): [string, number][] {
+  const n = new Map<string, number>();
+  for (const p of list) n.set(p.journal, (n.get(p.journal) ?? 0) + 1);
+  return [...n.entries()].sort((a, b) => b[1] - a[1]);
+}
+
+const COURT_NAMES: Record<string, string> = {
+  SC: 'Supreme Court',
+  'SC (AJK)': 'Supreme Court (AJK)',
+  FSC: 'Federal Shariat Court',
+  FC: 'Federal Court',
+  PC: 'Privy Council',
+  Lah: 'Lahore High Court',
+  LHC: 'Lahore High Court',
+  Kar: 'Sindh High Court',
+  Sindh: 'Sindh High Court',
+  Sind: 'Sindh High Court',
+  SHC: 'Sindh High Court',
+  Pesh: 'Peshawar High Court',
+  PHC: 'Peshawar High Court',
+  Quetta: 'Balochistan High Court',
+  Bal: 'Balochistan High Court',
+  BHC: 'Balochistan High Court',
+  Isl: 'Islamabad High Court',
+  IHC: 'Islamabad High Court',
+  AJK: 'AJK High Court',
+  Dacca: 'Dacca High Court',
+};
+
+/** The court a citation names, when it names one ("PLD 2015 SC 354" → Supreme Court; "2014 SCMR 1" → Supreme Court). */
+export function courtOfCitation(p: Pick<CitedPrecedent, 'journal' | 'court'>): string | undefined {
+  if (p.court) return COURT_NAMES[p.court] ?? (p.court.startsWith('SHC') ? COURT_NAMES.SHC : undefined);
+  if (p.journal === 'SCMR' || p.journal === 'SCP' || p.journal === 'PSC') return 'Supreme Court';
+  return undefined;
+}
+
+/** Link to a citation's entry in the "Most cited" list. */
+export const citedHref = (citation: string) => `/app/precedents/?tab=cited&q=${encodeURIComponent(citation)}`;

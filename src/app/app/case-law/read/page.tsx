@@ -10,6 +10,9 @@ import { formatPk } from '../../../../lib/dates';
 import { listStatutes } from '../../../../lib/repo';
 import { BookmarkButton } from '../../../../components/caselaw/BookmarkButton';
 import { useData } from '../../../../lib/useData';
+import { findCitations } from '../../../../lib/citations';
+import { citedHref } from '../../../../lib/precedents';
+import { useLang } from '../../../../lib/i18n';
 
 /** Wrap each match of `find` in <mark>. */
 function Highlight({ text, find }: { text: string; find: string }) {
@@ -27,6 +30,29 @@ function Highlight({ text, find }: { text: string; find: string }) {
     at = i + find.length;
   }
   out.push(<Fragment key="end">{text.slice(at)}</Fragment>);
+  return <>{out}</>;
+}
+
+/**
+ * A paragraph with each law-report citation linked to its entry in the "Most cited" precedents list.
+ * The judgment's own citation (`skip`) stays plain text.
+ */
+function LinkedParagraph({ text, find, skip }: { text: string; find: string; skip: Set<string> }) {
+  const { t } = useLang();
+  const found = findCitations(text).filter((c) => !skip.has(c.cite));
+  if (found.length === 0) return <Highlight text={text} find={find} />;
+  const out: React.ReactNode[] = [];
+  let at = 0;
+  for (const c of found) {
+    if (c.start > at) out.push(<Highlight key={`t${at}`} text={text.slice(at, c.start)} find={find} />);
+    out.push(
+      <Link key={`c${c.start}`} href={citedHref(c.cite)} className="underline decoration-bronze/40 underline-offset-2 hover:text-bronze print:no-underline" title={t('prec.judgmentLink', { cite: c.cite })}>
+        <Highlight text={text.slice(c.start, c.end)} find={find} />
+      </Link>,
+    );
+    at = c.end;
+  }
+  if (at < text.length) out.push(<Highlight key={`t${at}`} text={text.slice(at)} find={find} />);
   return <>{out}</>;
 }
 
@@ -76,6 +102,7 @@ export default function ReadJudgmentPage() {
       ? 'Supreme Court website'
       : `Original on the ${court?.short ?? 'court'} website`;
   const noBody = text.body.length === 0;
+  const own = new Set(j.citation ? findCitations(j.citation).map((c) => c.cite) : []);
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(citationLine(j));
@@ -154,7 +181,7 @@ export default function ReadJudgmentPage() {
             <div className="space-y-4 font-reading text-[1.02rem] leading-relaxed">
               {text.body.map((p, i) => (
                 <p key={i}>
-                  <Highlight text={p} find={needle} />
+                  <LinkedParagraph text={p} find={needle} skip={own} />
                 </p>
               ))}
             </div>
