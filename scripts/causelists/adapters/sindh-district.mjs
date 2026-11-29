@@ -15,11 +15,11 @@
  * robots.txt: checked 2026-11-29 — "User-agent: * / Disallow:" (no rules); politeFetch() re-checks on every run.
  * District courts sit Monday to Saturday (the court form only disables Sundays; Saturday lists are published).
  */
-import { addDays, log, looksLikeChallenge, pktToday, politeFetch, sleep, squashSpaces, weekdayOf } from '../lib/common.mjs';
+import { addDays, log, looksLikeChallenge, pktToday, politeFetch, USER_AGENT, sleep, squashSpaces, weekdayOf } from '../lib/common.mjs';
 
 export const ORIGIN = 'https://cases.districtcourtssindh.gos.pk';
 /** A plain, generic User-Agent for this site (no bot or product name). */
-const UA = 'Mozilla/5.0 (compatible; CauseListFetcher/1.0)';
+const UA = USER_AGENT;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** App court id → the district number on the court form. */
