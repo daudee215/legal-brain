@@ -131,6 +131,7 @@ const termsEn: LegalDoc = {
       h: 'Copyright',
       p: [
         'Judgments and laws are public records, but the way Wakeel Pro collects, organises and presents them, and the app itself, belong to us.',
+        'The shared Law Books library lists only government publications, public-domain books and openly licensed works, each with its official source and licence. We link to official copies and do not host copyrighted books, commentaries or law reports.',
         `If you believe something on Wakeel Pro infringes your copyright, write to ${E} with the page, the work and your contact details. We will look into it and remove material that infringes.`,
       ],
     },
@@ -280,6 +281,7 @@ const termsUr: LegalDoc = {
       h: 'حقِ اشاعت (کاپی رائٹ)',
       p: [
         'فیصلے اور قوانین سرکاری ریکارڈ ہیں، لیکن Wakeel Pro انہیں جس طرح جمع، ترتیب اور پیش کرتا ہے، اور خود ایپ، ہماری ملکیت ہے۔',
+        'قانونی کتابوں کی مشترکہ لائبریری میں صرف سرکاری اشاعتیں، پبلک ڈومین کتابیں اور کھلے لائسنس والا کام ہے، ہر ایک کے ساتھ اس کا سرکاری ذریعہ اور لائسنس۔ ہم سرکاری نقل کا لنک دیتے ہیں اور کاپی رائٹ والی کتابیں، شرحیں یا لاء رپورٹس اپنے پاس نہیں رکھتے۔',
         `اگر آپ سمجھتے ہیں کہ Wakeel Pro پر کوئی چیز آپ کے کاپی رائٹ کی خلاف ورزی ہے تو صفحہ، کام اور اپنے رابطے کی تفصیل کے ساتھ ${E} پر لکھیں۔ ہم جائزہ لے کر خلاف ورزی والا مواد ہٹا دیں گے۔`,
       ],
     },

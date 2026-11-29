@@ -7,6 +7,7 @@ import type { Book } from '../../../types';
 import { useRef, useState } from 'react';
 import { useLang } from '../../../lib/i18n';
 import { hasFile, useDocFile } from '../../../components/docs/DocFiles';
+import { SharedLibrary } from '../../../components/library/SharedLibrary';
 import { RoleGate } from '../../../components/shell/RoleGate';
 import { useRole } from '../../../components/shell/RoleProvider';
 import { btn, EmptyState, inputCls, Notice, PageHeader } from '../../../components/ui';
@@ -100,83 +101,90 @@ function LibraryPageBody({ db }: { db: Snapshot }) {
     <RoleGate action="library">
       <PageHeader
         title={t('library.title', undefined, 'Law Books')}
-        subtitle={t('library.subtitle', undefined, 'Your private shelf — books you own, searchable from court.')}
-        actions={
-          <>
-            <input ref={input} type="file" accept="application/pdf,.pdf" multiple hidden onChange={(e) => void upload(e.target.files)} />
-            <button className={btn.bronze} disabled={!!busy} onClick={() => input.current?.click()}>
-              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />} {t('library.upload', undefined, 'Upload a book (PDF)')}
-            </button>
-          </>
-        }
+        subtitle={t('library.subtitle', undefined, 'A shared library of free official law for everyone, and your own private shelf of books you own.')}
       />
-      <Notice>
-        {t('library.noticeA', undefined, "Law books are copyrighted, so each lawyer's shelf is ")}
-        <strong>{t('library.noticeStrong', undefined, 'private to them')}</strong>
-        {t('library.noticeB', undefined, ' — only books you own and upload. Pages of a book are searchable when its text can be read; scanned books are stored but not searchable yet.')}
-        {shelfPrivate && <span className="mt-1 block">{t('library.privateStore')}</span>}
-      </Notice>
-      {busy && <p className="mb-4 text-sm text-ink-soft" role="status">{busy}</p>}
-      {err && (
-        <p className="mb-4 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger" role="alert">
-          {err}
-        </p>
-      )}
-      <input className={`${inputCls} mb-6 sm:max-w-md`} placeholder={t('library.searchPlaceholder', undefined, 'Search your books…')} aria-label={t('library.searchAria', undefined, 'Search books')} value={q} onChange={(e) => setQ(e.target.value)} />
-      {books.length === 0 ? (
-        <EmptyState
-          title={t('library.emptyTitle', undefined, 'No books found')}
-          body={t('library.emptyBody', undefined, 'Upload a PDF of a law book you own and it appears on your shelf.')}
-        />
-      ) : (
-        <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4">
-          {books.map((b, i) => {
-            const doc = b.docId ? db.docs.find((d) => d.id === b.docId) : undefined;
-            const openable = !!doc && hasFile(doc);
-            return (
-              <div key={b.id} className="group">
-                <button
-                  type="button"
-                  disabled={!openable}
-                  onClick={() => doc && void open(doc)}
-                  className={`${SPINES[i % SPINES.length]} relative flex aspect-[3/4] w-full flex-col justify-between rounded-l-sm rounded-r-xl p-4 text-start text-ivory shadow-lg transition enabled:hover:-translate-y-1 enabled:hover:shadow-2xl`}
-                  aria-label={openable ? t('library.openAria', { title: b.title }, `Open ${b.title}`) : b.title}
-                >
-                  <span className="absolute inset-y-0 start-2 w-px bg-white/20" />
-                  <BookMarked className="h-5 w-5 text-bronze-soft" />
-                  <p className="font-serif text-base font-semibold leading-snug text-ivory">{b.title.replace(' (my copy)', '')}</p>
-                </button>
-                <div className="mt-2 flex items-start justify-between gap-2">
-                  <p className="text-xs text-ink-soft">
-                    {b.author ? `${b.author} · ` : ''}
-                    {b.pages ? t('library.pagesDot', { n: b.pages.toLocaleString() }, `${b.pages.toLocaleString()} pages · `) : ''}
-                    {t('library.addedOn', { date: formatPk(b.addedOn) }, `added ${formatPk(b.addedOn)}`)}
-                  </p>
-                  <span className="flex shrink-0 gap-1 opacity-70 transition group-hover:opacity-100">
-                    {openable && doc && (
-                      <button type="button" className="rounded p-1 hover:bg-line/50" aria-label={t('library.openAria', { title: b.title }, `Open ${b.title}`)} onClick={() => void open(doc)}>
-                        <ExternalLink className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      className="rounded p-1 hover:bg-line/50"
-                      aria-label={t('edit.book.editAria', { title: b.title }, `Edit details of ${b.title}`)}
-                      title={t('edit.edit', undefined, 'Edit')}
-                      onClick={() => setEditing(b)}
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                    </button>
-                    <button type="button" className="rounded p-1 hover:bg-danger/10 hover:text-danger" aria-label={t('library.removeAria', { title: b.title }, `Remove ${b.title}`)} onClick={() => void remove(b.id)}>
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </span>
-                </div>
-              </div>
-            );
-          })}
+      <SharedLibrary />
+      <section aria-labelledby="my-shelf-h">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <BookMarked className="h-5 w-5 text-bronze" aria-hidden />
+            <h2 id="my-shelf-h" className="text-xl font-semibold tracking-tight">
+              {t('library.shelf.title', undefined, 'My shelf')}
+            </h2>
+          </div>
+          <input ref={input} type="file" accept="application/pdf,.pdf" multiple hidden onChange={(e) => void upload(e.target.files)} />
+          <button className={btn.bronze} disabled={!!busy} onClick={() => input.current?.click()}>
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />} {t('library.upload', undefined, 'Upload a book (PDF)')}
+          </button>
         </div>
-      )}
+        <Notice>
+          {t('library.noticeA', undefined, "Law books are copyrighted, so each lawyer's shelf is ")}
+          <strong>{t('library.noticeStrong', undefined, 'private to them')}</strong>
+          {t('library.noticeB', undefined, ' — only books you own and upload. Pages of a book are searchable when its text can be read; scanned books are stored but not searchable yet.')}
+          {shelfPrivate && <span className="mt-1 block">{t('library.privateStore')}</span>}
+        </Notice>
+        {busy && <p className="mb-4 text-sm text-ink-soft" role="status">{busy}</p>}
+        {err && (
+          <p className="mb-4 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger" role="alert">
+            {err}
+          </p>
+        )}
+        <input className={`${inputCls} mb-6 sm:max-w-md`} placeholder={t('library.searchPlaceholder', undefined, 'Search your books…')} aria-label={t('library.searchAria', undefined, 'Search books')} value={q} onChange={(e) => setQ(e.target.value)} />
+        {books.length === 0 ? (
+          <EmptyState
+            title={t('library.emptyTitle', undefined, 'No books found')}
+            body={t('library.emptyBody', undefined, 'Upload a PDF of a law book you own and it appears on your shelf.')}
+          />
+        ) : (
+          <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4">
+            {books.map((b, i) => {
+              const doc = b.docId ? db.docs.find((d) => d.id === b.docId) : undefined;
+              const openable = !!doc && hasFile(doc);
+              return (
+                <div key={b.id} className="group">
+                  <button
+                    type="button"
+                    disabled={!openable}
+                    onClick={() => doc && void open(doc)}
+                    className={`${SPINES[i % SPINES.length]} relative flex aspect-[3/4] w-full flex-col justify-between rounded-l-sm rounded-r-xl p-4 text-start text-ivory shadow-lg transition enabled:hover:-translate-y-1 enabled:hover:shadow-2xl`}
+                    aria-label={openable ? t('library.openAria', { title: b.title }, `Open ${b.title}`) : b.title}
+                  >
+                    <span className="absolute inset-y-0 start-2 w-px bg-white/20" />
+                    <BookMarked className="h-5 w-5 text-bronze-soft" />
+                    <p className="font-serif text-base font-semibold leading-snug text-ivory">{b.title.replace(' (my copy)', '')}</p>
+                  </button>
+                  <div className="mt-2 flex items-start justify-between gap-2">
+                    <p className="text-xs text-ink-soft">
+                      {b.author ? `${b.author} · ` : ''}
+                      {b.pages ? t('library.pagesDot', { n: b.pages.toLocaleString() }, `${b.pages.toLocaleString()} pages · `) : ''}
+                      {t('library.addedOn', { date: formatPk(b.addedOn) }, `added ${formatPk(b.addedOn)}`)}
+                    </p>
+                    <span className="flex shrink-0 gap-1 opacity-70 transition group-hover:opacity-100">
+                      {openable && doc && (
+                        <button type="button" className="rounded p-1 hover:bg-line/50" aria-label={t('library.openAria', { title: b.title }, `Open ${b.title}`)} onClick={() => void open(doc)}>
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="rounded p-1 hover:bg-line/50"
+                        aria-label={t('edit.book.editAria', { title: b.title }, `Edit details of ${b.title}`)}
+                        title={t('edit.edit', undefined, 'Edit')}
+                        onClick={() => setEditing(b)}
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                      <button type="button" className="rounded p-1 hover:bg-danger/10 hover:text-danger" aria-label={t('library.removeAria', { title: b.title }, `Remove ${b.title}`)} onClick={() => void remove(b.id)}>
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
       {editing && (
         <BookEditModal
           book={editing}
