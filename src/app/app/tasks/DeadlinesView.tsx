@@ -38,9 +38,11 @@ export function DeadlinesView() {
     <>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-ink-soft">Limitation countdowns for every decided matter.</p>
-        <button className={btn.primary} onClick={() => setAdding((v) => !v)}>
+        {canEdit && (
+          <button className={btn.primary} onClick={() => setAdding((v) => !v)}>
             {adding ? <X className="h-4 w-4" aria-hidden /> : <Plus className="h-4 w-4" aria-hidden />} {adding ? 'Close' : 'Start a countdown'}
           </button>
+        )}
       </div>
       <Notice>
         <strong>Verify before relying.</strong> {VERIFY_NOTE}
@@ -72,9 +74,11 @@ export function DeadlinesView() {
           title="No open countdowns"
           body="When a judgment or order is passed, start a countdown so the appeal is never time-barred."
           action={
-            <button className={btn.bronze} onClick={() => setAdding(true)}>
-              <Plus className="h-4 w-4" aria-hidden /> Start a countdown
-            </button>
+            canEdit ? (
+              <button className={btn.bronze} onClick={() => setAdding(true)}>
+                <Plus className="h-4 w-4" aria-hidden /> Start a countdown
+              </button>
+            ) : undefined
           }
         />
       ) : (

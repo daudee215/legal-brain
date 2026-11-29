@@ -124,3 +124,13 @@ test('a clerk sees no Edit on cases or clients but can edit tasks', async ({ pag
   await page.goto('/app/tasks/');
   await expect(page.getByRole('button', { name: /^Edit task:/ }).first()).toBeVisible();
 });
+
+test('a clerk cannot start, change or delete limitation countdowns', async ({ page }) => {
+  await page.goto('/app/');
+  await page.getByLabel('Preview as', { exact: true }).selectOption('clerk');
+  await page.goto('/app/tasks/?tab=deadlines');
+  await expect(page.getByRole('tab', { name: 'Limitation deadlines' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('button', { name: /Start a countdown/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Delete countdown' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Mark filed/ })).toHaveCount(0);
+});

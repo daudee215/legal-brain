@@ -139,6 +139,7 @@ export function DeadlineCard({
         </div>
       )}
 
+      {canEdit && (
       <div className="mt-4 flex flex-wrap gap-2 border-t border-line/70 pt-3">
         {d.filedOn ? (
           <button
@@ -166,7 +167,7 @@ export function DeadlineCard({
             </button>
           </>
         )}
-        {canEdit && (
+        {(
           <button
             type="button"
             className={btn.ghost}
@@ -189,6 +190,7 @@ export function DeadlineCard({
           <Trash2 className="h-4 w-4" aria-hidden />
         </button>
       </div>
+      )}
       {fullEdit && (
         <DeadlineEditModal
           d={d}
@@ -370,9 +372,11 @@ export function DeadlinesForCase({ caseId }: { caseId: string }) {
     <Card>
       <CardTitle
         action={
-          <button className={btn.ghost} onClick={() => setAdding((v) => !v)}>
-            <Plus className="h-4 w-4" aria-hidden /> {adding ? 'Close' : 'Start countdown'}
-          </button>
+          canEdit ? (
+            <button className={btn.ghost} onClick={() => setAdding((v) => !v)}>
+              <Plus className="h-4 w-4" aria-hidden /> {adding ? 'Close' : 'Start countdown'}
+            </button>
+          ) : undefined
         }
       >
         Limitation deadlines
