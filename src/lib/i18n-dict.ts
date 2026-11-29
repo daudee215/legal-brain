@@ -29,8 +29,10 @@ import { SCAN } from './i18n-scan';
 import { STUDIO } from './i18n-studio';
 import { EDIT } from './i18n-edit';
 import { PRECEDENTS } from './i18n-precedents';
+import { DRAFTING } from './i18n-drafting';
 
 export const DICT = {
+  ...DRAFTING,
   ...PRECEDENTS,
   ...EDIT,
   ...STUDIO,

@@ -8,7 +8,7 @@
  * `private: true` on a case, client, note or task keeps it out of the chamber's shared data (lib/privateSplit.ts):
  * the store sends it only to the person's private store. It means nothing outside a cloud chamber.
  */
-import { CASE_CATEGORIES, type Db, type Book, type Case, type CaseCategory, type CaseStatus, type Client, type DiaryEntry, type DocFile, type Expense, type FeePayment, type Hearing, type Precedent, type Task } from '../types';
+import { CASE_CATEGORIES, type Db, type Book, type Case, type CaseCategory, type CaseStatus, type Client, type DiaryEntry, type DocFile, type DraftTemplate, type Expense, type FeePayment, type Hearing, type Precedent, type Task, type TemplateField } from '../types';
 import { autoKeep } from './promises';
 import { isPrivateItem } from './privateSplit';
 import { getDb, uid, updateDb } from './store';
@@ -451,5 +451,75 @@ export function updateBook(id: string, p: { title?: string; author?: string; pag
     if (p.title !== undefined) b.title = p.title.trim();
     if (p.author !== undefined) b.author = p.author.trim();
     if (p.pages !== undefined) b.pages = p.pages;
+  });
+}
+
+// ── Drafting templates made from a member's own draft ────────────────────────
+
+const FIELD_TYPES: TemplateField['type'][] = ['text', 'date', 'textarea'];
+const FIELD_TAG = /\{\{\s*([\w.-]+)\s*\}\}/g;
+
+/** Check and tidy a template's details; throws a message the form can show. */
+function cleanTemplate(p: { title: string; category: CaseCategory; court: string; fields: TemplateField[]; body: string }) {
+  const title = p.title.trim();
+  if (!title) throw new Error('Give the template a title');
+  if (title.length > 200) throw new Error('Title is too long (200 characters at most)');
+  if (!CASE_CATEGORIES.includes(p.category)) throw new Error('Pick a category');
+  const body = p.body.replace(/\r\n?/g, '\n');
+  if (!body.trim()) throw new Error('The draft is empty');
+  if (body.length > 200_000) throw new Error('This draft is too long for a template (200,000 characters at most)');
+  const used = [...new Set([...body.matchAll(FIELD_TAG)].map((m) => m[1]))];
+  const fields: TemplateField[] = [];
+  // One field per {{key}} in the body, in order of first use; labels and kinds kept from what was given.
+  for (const key of used) {
+    const f = p.fields.find((x) => x.key === key);
+    const label = (f?.label ?? '').trim().slice(0, 120) || key.replace(/[_.-]+/g, ' ');
+    fields.push({ key, label, type: f && FIELD_TYPES.includes(f.type) ? f.type : 'text' });
+  }
+  return { title, category: p.category, court: p.court.trim().slice(0, 200), fields, body };
+}
+
+/**
+ * Save a draft as one of the practice's own templates. `private: true` keeps it only for its maker
+ * (in a chamber; it means nothing on a device practice).
+ */
+export function addTemplate(p: { title: string; category: CaseCategory; court: string; fields: TemplateField[]; body: string; private?: boolean }): DraftTemplate {
+  const c = cleanTemplate(p);
+  const t: DraftTemplate = { id: uid('tpl'), ...c, ownerId: getDb().me.id, updatedAt: nowIso() };
+  if (p.private) t.private = true;
+  updateDb((db) => {
+    db.userTemplates = [...(db.userTemplates ?? []), t];
+  });
+  return t;
+}
+
+/** Change one of the practice's own templates. The built-in templates cannot be changed. */
+export function updateTemplate(
+  id: string,
+  patch: Partial<{ title: string; category: CaseCategory; court: string; fields: TemplateField[]; body: string; private: boolean }>,
+) {
+  updateDb((db) => {
+    const t = (db.userTemplates ?? []).find((x) => x.id === id);
+    if (!t) throw new Error(db.templates.some((x) => x.id === id) ? 'Built-in templates cannot be changed' : 'Template not found');
+    const c = cleanTemplate({
+      title: patch.title ?? t.title,
+      category: patch.category ?? t.category,
+      court: patch.court ?? t.court,
+      fields: patch.fields ?? t.fields,
+      body: patch.body ?? t.body,
+    });
+    Object.assign(t, c, { updatedAt: nowIso() });
+    if (patch.private === true) t.private = true;
+    if (patch.private === false) delete t.private;
+  });
+}
+
+/** Remove one of the practice's own templates. The built-in templates cannot be removed. */
+export function deleteTemplate(id: string) {
+  updateDb((db) => {
+    if (!(db.userTemplates ?? []).some((x) => x.id === id)) {
+      throw new Error(db.templates.some((x) => x.id === id) ? 'Built-in templates cannot be removed' : 'Template not found');
+    }
+    db.userTemplates = (db.userTemplates ?? []).filter((x) => x.id !== id);
   });
 }

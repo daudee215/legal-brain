@@ -87,6 +87,7 @@ begin
       when 'precedents' then 'precedents'
       when 'tasks' then 'ANY'
       when 'settings' then 'SENIOR'
+      when 'userTemplates' then 'drafting'
       else null
     end;
     if need is null or need = 'SENIOR' then return k; end if;

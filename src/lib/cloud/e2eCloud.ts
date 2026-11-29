@@ -16,6 +16,8 @@ export interface E2ECloud {
   email: string;
   chamber: { id: string; name: string; plan?: Plan };
   members: MemberRow[];
+  /** Pretend this person is a Wakeel Pro app admin (only the drafting "Publish to all users" uses it). */
+  admin?: boolean;
 }
 
 export function e2eCloud(): E2ECloud | null {

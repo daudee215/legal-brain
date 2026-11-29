@@ -129,6 +129,12 @@ export interface DraftTemplate {
   court: string;
   fields: TemplateField[];
   body: string;
+  /** A template a member made from their own draft (Drafting → Upload): who made it. Built-in templates have none. */
+  ownerId?: string;
+  /** When a member's own template was last saved (ISO). */
+  updatedAt?: string;
+  /** Only the person who made it can see it: kept in their private store, never in the chamber's shared data. */
+  private?: boolean;
 }
 export interface DiaryEntry {
   id: string;
@@ -225,7 +231,10 @@ export interface Db {
   cases: Case[];
   causeList: CauseListEntry[];
   statutes: Statute[];
+  /** The reference templates that ship with the app (read-only). */
   templates: DraftTemplate[];
+  /** Templates the chamber's members made from their own drafts (editable; private ones only for their maker). */
+  userTemplates?: DraftTemplate[];
   diary: DiaryEntry[];
   notifications: AppNotification[];
   books: Book[];

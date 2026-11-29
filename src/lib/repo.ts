@@ -105,8 +105,12 @@ export async function getStatute(id: string, db: Db = getDb()) {
 export async function listTemplates(db: Db = getDb()) {
   return db.templates;
 }
+/** Templates the practice's members made from their own drafts (private ones only for their maker). */
+export async function listUserTemplates(db: Db = getDb()) {
+  return db.userTemplates ?? [];
+}
 export async function getTemplate(id: string, db: Db = getDb()) {
-  return db.templates.find((t) => t.id === id);
+  return db.templates.find((t) => t.id === id) ?? db.userTemplates?.find((t) => t.id === id);
 }
 export async function listDiary(dayKey?: string, db: Db = getDb()) {
   const rows = dayKey ? db.diary.filter((d) => pktDateKey(d.date) === dayKey) : db.diary;
@@ -146,6 +150,7 @@ export async function snapshot(db: Db = getDb()) {
     clients: await listClients(db),
     statutes: await listStatutes(db),
     templates: await listTemplates(db),
+    userTemplates: await listUserTemplates(db),
     diary: await listDiary(undefined, db),
     notifications: await listNotifications(db),
     books: await listBooks(me.id, db),
