@@ -1,0 +1,28 @@
+{
+  "model": "Xenova/multilingual-e5-small",
+  "base": "intfloat/multilingual-e5-small",
+  "licence": "MIT",
+  "revision": "761b726dd34fb83930e26aab4e9ac3899aa1fa78",
+  "dtype": "q8",
+  "dims": 384,
+  "pooling": "mean",
+  "normalize": true,
+  "queryPrefix": "query: ",
+  "passagePrefix": "passage: ",
+  "quantisation": "int8 per vector (scale = max|v|/127)",
+  "downloadBytes": 162894934,
+  "sets": {
+    "caselaw": {
+      "count": 6136,
+      "bytes": 2572538
+    },
+    "statutes": {
+      "count": 4971,
+      "bytes": 2325206
+    },
+    "sections": {
+      "count": 25,
+      "bytes": 10591
+    }
+  }
+}

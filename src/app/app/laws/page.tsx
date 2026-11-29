@@ -3,6 +3,7 @@
 import { BookOpen } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
+import { SmartSearchToggle, useSmartPref } from '../../../components/search/SmartSearch';
 import { OfficialIndex } from '../../../components/laws/OfficialIndex';
 import { SummaryNotice } from '../../../components/laws/SummaryNotice';
 import { useLang } from '../../../lib/i18n';
@@ -17,6 +18,8 @@ function LawsPageBody({ db }: { db: Snapshot }) {
   const { t } = useLang();
   const [q, setQ] = useState('');
   const [j, setJ] = useState<Jurisdiction | ''>('');
+  const [smartOn, setSmartOn] = useSmartPref();
+  const [searching, setSearching] = useState(false);
   const rows = useMemo(
     () =>
       searchItems(
@@ -32,12 +35,13 @@ function LawsPageBody({ db }: { db: Snapshot }) {
       <PageHeader title="Laws & Statutes" subtitle="Federal and provincial Acts, Ordinances, Rules and the Constitution." />
       <SummaryNotice />
       <input
-        className={`${inputCls} mb-4`}
+        className={`${inputCls} mb-2`}
         placeholder="Search by Act, section or keyword — e.g. “497 bail”, “limitation 12”"
         aria-label="Search laws"
         value={q}
         onChange={(e) => setQ(e.target.value)}
       />
+      <SmartSearchToggle on={smartOn} onChange={setSmartOn} searching={searching} />
       <div className="mb-6 flex flex-wrap gap-2">
         {(['', ...JURISDICTIONS] as const).map((x) => (
           <button
@@ -78,7 +82,7 @@ function LawsPageBody({ db }: { db: Snapshot }) {
           ))}
         </div>
       )}
-      <OfficialIndex query={q} jurisdiction={j} />
+      <OfficialIndex query={q} jurisdiction={j} smart={smartOn} onSearching={setSearching} />
     </>
   );
 }

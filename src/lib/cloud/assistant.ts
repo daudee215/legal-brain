@@ -7,6 +7,7 @@ import { loadJudgmentText, loadOfficialJudgments } from '../caselaw';
 import { callFunction, type AssistantBackend } from '../assistant';
 import { retrievePassages } from '../assistantRetrieval';
 import { listStatutes } from '../repo';
+import { semanticSearchIfReady } from '../semantic/client';
 import { cloudEnabled, supabase, supabaseKey, supabaseUrl } from './client';
 import { e2eCloud } from './e2eCloud';
 
@@ -32,6 +33,12 @@ export const cloudAssistant: AssistantBackend = {
     return s ? callFunction(s.url, s.token, supabaseKey, { action: 'ask', question, passages, cacheable }) : { kind: 'signed_out' };
   },
   async retrieve(question) {
-    return retrievePassages(question, { loadIndex: loadOfficialJudgments, loadText: loadJudgmentText, statutes: await listStatutes() });
+    return retrievePassages(question, {
+      loadIndex: loadOfficialJudgments,
+      loadText: loadJudgmentText,
+      statutes: await listStatutes(),
+      // meaning-based ranking only when Smart search is already on this device: never a surprise download
+      semantic: semanticSearchIfReady,
+    });
   },
 };

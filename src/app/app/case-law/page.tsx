@@ -12,6 +12,9 @@ import { searchItems } from '../../../lib/search';
 import { useData } from '../../../lib/useData';
 import { usePersonal } from '../../../lib/personal';
 import { BookmarkButton } from '../../../components/caselaw/BookmarkButton';
+import { MeaningBadge, SmartSearchToggle, useSmartCached, useSmartHits, useSmartPref } from '../../../components/search/SmartSearch';
+import { useLang } from '../../../lib/i18n';
+import { fuseRanks } from '../../../lib/semantic/vectors';
 import type { Judgment } from '../../../types';
 
 const PAGE = 25;
@@ -29,7 +32,7 @@ function readParams() {
 
 type Row = Judgment & Partial<Pick<OfficialJudgment, 'dateKnown' | 'citation' | 'outcome' | 'seat' | 'reported' | 'courtSummary' | 'sourceName'>>;
 
-function JudgmentCard({ j, court, href }: { j: Row; court?: string; href: string }) {
+function JudgmentCard({ j, court, href, meaning = false }: { j: Row; court?: string; href: string; meaning?: boolean }) {
   const dateKnown = j.dateKnown ?? true;
   return (
     <Card>
@@ -50,6 +53,7 @@ function JudgmentCard({ j, court, href }: { j: Row; court?: string; href: string
         )}
         {j.seat && <span>({j.seat})</span>}
         {j.sourceName && <Badge tone="ink">{j.sourceName}</Badge>}
+        {meaning && <MeaningBadge />}
       </div>
       <div className="mt-2 flex items-start justify-between gap-3">
         <Link href={href} className="block font-serif text-lg font-semibold hover:text-bronze">
@@ -83,6 +87,9 @@ function CaseLawPageBody({ db }: { db: Snapshot }) {
   const [law, setLaw] = useState('');
   const [shown, setShown] = useState(PAGE);
   const { bookmarks } = usePersonal();
+  const { t } = useLang();
+  const [smartOn, setSmartOn] = useSmartPref();
+  const smartCached = useSmartCached();
 
   useEffect(() => {
     const p = readParams();
@@ -112,17 +119,33 @@ function CaseLawPageBody({ db }: { db: Snapshot }) {
     list.forEach((j) => j.tags.forEach((t) => n.set(t, (n.get(t) || 0) + 1)));
     return [...n.entries()].filter(([, c]) => c >= 3).sort((a, b) => b[1] - a[1]);
   }, [list]);
-  const rows = useMemo(
+  const filtered = useMemo(
     () =>
-      searchItems(
-        list
-          .filter((j) => (!year || j.date.startsWith(year)) && (!subject || j.tags.includes(subject)) && (!law || j.statutesCited.includes(law)))
-          .sort((a, b) => (a.date < b.date ? 1 : -1)),
-        q,
-        (j) => [j.title, j.caseNo, j.summary, j.citation ?? '', j.seat ?? '', j.outcome ?? '', ...j.tags, ...j.judges],
-      ),
-    [q, year, subject, law, list],
+      list
+        .filter((j) => (!year || j.date.startsWith(year)) && (!subject || j.tags.includes(subject)) && (!law || j.statutesCited.includes(law)))
+        .sort((a, b) => (a.date < b.date ? 1 : -1)),
+    [year, subject, law, list],
   );
+  const keywordRows = useMemo(
+    () => searchItems(filtered, q, (j) => [j.title, j.caseNo, j.summary, j.citation ?? '', j.seat ?? '', j.outcome ?? '', ...j.tags, ...j.judges]),
+    [q, filtered],
+  );
+  // Smart search ranks by meaning (blended with the keyword matches). When it is off but the model is already on
+  // this device, a search with almost no keyword matches also gets a few results close in meaning.
+  const auto = !smartOn && smartCached && keywordRows.length < 3;
+  const { hits, searching } = useSmartHits('caselaw', q, smartOn ? 'on' : auto ? 'auto' : 'off');
+  const smart = useMemo(() => {
+    if (!hits) return null;
+    const byId = new Map(filtered.map((j) => [j.id, j] as const));
+    const byMeaning = hits.filter((h) => byId.has(h.id)).map((h) => h.id);
+    const byWords = new Set(keywordRows.map((j) => j.id));
+    const onlyMeaning = new Set(byMeaning.filter((id) => !byWords.has(id)));
+    if (!smartOn) return { rows: null, extra: byMeaning.filter((id) => onlyMeaning.has(id)).slice(0, 10).map((id) => byId.get(id)!), onlyMeaning };
+    const order = fuseRanks([byMeaning.slice(0, 50), keywordRows.slice(0, 50).map((j) => j.id)]);
+    return { rows: order.map((id) => byId.get(id)!), extra: [], onlyMeaning };
+  }, [hits, filtered, keywordRows, smartOn]);
+  const rows: Row[] = smart?.rows ?? keywordRows;
+  const extra: Row[] = smart?.extra ?? [];
   const lawName = law ? db.statutes.find((s) => s.id === law)?.title : '';
   const courtName = (id: string) => db.courts.find((c) => c.id === id)?.shortName ?? id.toUpperCase();
   const fmt = (n: number) => n.toLocaleString('en-US');
@@ -152,7 +175,7 @@ function CaseLawPageBody({ db }: { db: Snapshot }) {
           Bookmarked ({bookmarks.length})
         </button>
       </div>
-      <div className="mb-3 grid gap-3 sm:grid-cols-[1fr_190px_120px]">
+      <div className="mb-2 grid gap-3 sm:grid-cols-[1fr_190px_120px]">
         <input
           className={inputCls}
           placeholder="Search parties, case no., judge, subject — e.g. “bail 497”"
@@ -175,6 +198,7 @@ function CaseLawPageBody({ db }: { db: Snapshot }) {
           ))}
         </select>
       </div>
+      <SmartSearchToggle on={smartOn} onChange={setSmartOn} searching={searching} />
       {lawName && (
         <p className="mb-3 flex flex-wrap items-center gap-2 text-sm">
           Citing <Badge tone="bronze">{lawName}</Badge>
@@ -187,9 +211,9 @@ function CaseLawPageBody({ db }: { db: Snapshot }) {
         <Loading />
       ) : failed ? (
         <EmptyState title="Couldn’t load the judgments" body="Check your internet connection and open this page again." />
-      ) : rows.length === 0 && source === 'saved' && !q && !year && !subject && !law ? (
+      ) : rows.length === 0 && extra.length === 0 && source === 'saved' && !q && !year && !subject && !law ? (
         <EmptyState title="No bookmarks yet" body="Tap the bookmark button on any judgment to keep it here. Only you can see your bookmarks." />
-      ) : rows.length === 0 ? (
+      ) : rows.length === 0 && extra.length === 0 ? (
         <EmptyState title="No judgments match" body="Try different words, or clear the subject and year filters." />
       ) : (
         <>
@@ -203,6 +227,7 @@ function CaseLawPageBody({ db }: { db: Snapshot }) {
                 j={j}
                 court={courtName(j.courtId)}
                 href={officialHref(j.id)}
+                meaning={smart?.onlyMeaning.has(j.id)}
               />
             ))}
           </div>
@@ -212,6 +237,19 @@ function CaseLawPageBody({ db }: { db: Snapshot }) {
                 Show more ({(rows.length - shown).toLocaleString('en-US')} left)
               </button>
             </div>
+          )}
+          {extra.length > 0 && rows.length <= shown && (
+            <section aria-labelledby="similar-by-meaning" className="mt-8">
+              <h2 id="similar-by-meaning" className="text-lg font-semibold tracking-tight">
+                {t('smart.similarTitle')}
+              </h2>
+              <p className="mb-3 text-xs text-ink-soft">{t('smart.similarNote')}</p>
+              <div className="space-y-4">
+                {extra.map((j) => (
+                  <JudgmentCard key={j.id} j={j} court={courtName(j.courtId)} href={officialHref(j.id)} meaning />
+                ))}
+              </div>
+            </section>
           )}
         </>
       )}

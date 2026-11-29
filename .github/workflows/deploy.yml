@@ -45,6 +45,13 @@ jobs:
       - run: npm ci
       - run: npm test
         if: env.DATA_ONLY != 'true'
+      # Smart search model (~135 MB from Hugging Face, pinned + checksummed): downloaded once, then reused by every
+      # deploy until scripts/search-model.mjs changes. `npm run build` (prebuild) copies it into public/search/.
+      - name: Cache the Smart search model
+        uses: actions/cache@v4
+        with:
+          path: .cache/search-model
+          key: search-model-${{ hashFiles('scripts/search-model.mjs') }}
 
       # ---- cause lists: never allowed to fail the deploy ----
       - name: Restore the cause lists already published
