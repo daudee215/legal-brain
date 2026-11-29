@@ -2,6 +2,7 @@
 
 import { AlertTriangle, Bug, Building2, Loader2, RefreshCw, UserPlus, Users } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import { AdminAiCard } from '../../../components/assistant/AdminAiCard';
 import { useCloud } from '../../../components/shell/CloudProvider';
 import { btn, Card, CardTitle, PageHeader, StatTile } from '../../../components/ui';
 import { adminErrors, adminOverview, adminSetPlan, amIAdmin, type AdminError, type AdminOverview } from '../../../lib/cloud/admin';
@@ -165,6 +166,8 @@ export default function AdminPage() {
               </div>
             </Card>
           </div>
+
+          <AdminAiCard />
 
           <Card>
             <CardTitle>Practices ({data.chambers.length})</CardTitle>

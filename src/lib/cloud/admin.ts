@@ -60,3 +60,15 @@ export async function adminErrors(limit = 100): Promise<AdminError[]> {
 export async function adminSetPlan(chamberId: string, plan: Plan): Promise<void> {
   check(await supabase().rpc('admin_set_plan', { p_chamber: chamberId, p_plan: plan }));
 }
+
+/** AI assistant usage this calendar month (Pakistan time), across everyone: counts only (supabase/ai.sql). */
+export type AdminAiUsage = { month_start: string; questions: number; cached: number; credits: number; tokens_in: number; tokens_out: number; people: number };
+
+export async function adminAiUsage(): Promise<AdminAiUsage> {
+  return check(await supabase().rpc('ai_admin_usage')) as AdminAiUsage;
+}
+
+/** Give a person bonus AI credits by their sign-in email. Returns their new bonus total. */
+export async function adminGrantAiCredits(email: string, credits: number): Promise<{ email: string; bonus: number }> {
+  return check(await supabase().rpc('ai_admin_grant', { p_email: email, p_credits: credits })) as { email: string; bonus: number };
+}

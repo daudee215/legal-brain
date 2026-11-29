@@ -58,6 +58,7 @@ const privacyEn: LegalDoc = {
         `Supabase: login, database and file storage (${DATA_REGION.en}).`,
         'GitHub: hosts the website itself (it never receives your practice data) and keeps the encrypted nightly backups.',
         'Our email provider: sends password reset emails and the morning hearing emails you switch on.',
+        'Anthropic (the maker of Claude): writes the AI assistant’s answers. When you ask the assistant a question, the question and a few short passages from our library of judgments and statute summaries are sent to Anthropic to write the answer. Nothing else from your practice is sent, unless you type it into the question, so leave out client names and personal details. Under Anthropic’s commercial API terms, what we send is not used to train their models. Your questions and answers are kept on your own device, not on our servers; we keep only how many questions each person asked and the credits used, which nobody else in your chamber or firm can see. Short general questions may be answered from a saved earlier answer to the same question.',
         'Fonts, pictures and the photo-reading tool are served from our own website, so browsing Wakeel Pro does not send your internet address to any other company.',
         'Reading dates from photos happens on your own device. WhatsApp reminders are sent from your own WhatsApp; we never see those messages.',
       ],
@@ -117,6 +118,13 @@ const termsEn: LegalDoc = {
       p: [
         'The laws, judgments and cause lists in Wakeel Pro come from official government and court websites. They may be incomplete, late or contain errors, and a matched cause list entry may be wrong.',
         'Always check the official record before relying on it in court. Wakeel Pro is a tool for advocates; it is not a law firm and does not give legal advice.',
+      ],
+    },
+    {
+      h: 'The AI assistant',
+      p: [
+        'The AI assistant helps you research. Its answers are written by an AI model and can be wrong, out of date or incomplete, even when they cite a judgment or section. They are not legal advice. Check every point against the official text before you rely on it or put it before a court.',
+        'Each person gets a monthly number of AI credits with their plan. Credits are personal: nobody else in your chamber or firm can use or see them. Unused monthly credits do not carry over. When they run out you can ask us for more or wait for the next month.',
       ],
     },
     {
@@ -208,6 +216,7 @@ const privacyUr: LegalDoc = {
         `Supabase: لاگ اِن، ڈیٹا بیس اور فائل اسٹوریج (${DATA_REGION.ur})۔`,
         'GitHub: ویب سائٹ چلاتا ہے (آپ کی پریکٹس کا ڈیٹا اسے کبھی نہیں ملتا) اور رات کے خفیہ بیک اپ رکھتا ہے۔',
         'ہمارا ای میل فراہم کنندہ: پاس ورڈ بدلنے کی ای میل اور صبح کی پیشیوں کی ای میل بھیجتا ہے جو آپ آن کریں۔',
+        'Anthropic (Claude بنانے والی کمپنی): اے آئی معاون کے جواب لکھتی ہے۔ جب آپ معاون سے سوال پوچھتے ہیں تو آپ کا سوال اور ہماری لائبریری کے فیصلوں اور قوانین کے خلاصوں سے چند مختصر اقتباسات جواب لکھنے کے لیے Anthropic کو بھیجے جاتے ہیں۔ آپ کی پریکٹس کی کوئی اور چیز نہیں بھیجی جاتی، سوائے اس کے جو آپ خود سوال میں لکھیں، اس لیے موکل کے نام اور ذاتی تفصیل نہ لکھیں۔ Anthropic کی تجارتی API شرائط کے تحت جو ہم بھیجتے ہیں وہ ان کے ماڈلز کی تربیت میں استعمال نہیں ہوتا۔ آپ کے سوال اور جواب آپ کے اپنے آلے پر رہتے ہیں، ہمارے سرورز پر نہیں؛ ہم صرف یہ رکھتے ہیں کہ ہر شخص نے کتنے سوال پوچھے اور کتنے کریڈٹ استعمال ہوئے، جو آپ کے چیمبر یا فرم میں کوئی اور نہیں دیکھ سکتا۔ مختصر عمومی سوال کا جواب اسی سوال کے پہلے سے محفوظ جواب سے دیا جا سکتا ہے۔',
         'حروف، تصویریں اور تصویر سے متن پڑھنے کا آلہ ہماری اپنی ویب سائٹ سے آتے ہیں، اس لیے Wakeel Pro دیکھتے ہوئے آپ کا انٹرنیٹ پتا کسی دوسری کمپنی کو نہیں جاتا۔',
         'تصاویر سے تاریخ پڑھنا آپ کے اپنے آلے پر ہوتا ہے۔ واٹس ایپ یاد دہانیاں آپ کے اپنے واٹس ایپ سے جاتی ہیں؛ ہم وہ پیغامات کبھی نہیں دیکھتے۔',
       ],
@@ -267,6 +276,13 @@ const termsUr: LegalDoc = {
       p: [
         'Wakeel Pro میں قوانین، فیصلے اور کاز لسٹیں سرکاری اور عدالتی ویب سائٹس سے آتی ہیں۔ یہ نامکمل، تاخیر سے یا غلطی والی ہو سکتی ہیں، اور کاز لسٹ میں ملایا گیا اندراج غلط ہو سکتا ہے۔',
         'عدالت میں انحصار کرنے سے پہلے ہمیشہ سرکاری ریکارڈ سے تصدیق کریں۔ Wakeel Pro وکلا کے لیے ایک آلہ ہے؛ یہ لا فرم نہیں اور قانونی مشورہ نہیں دیتا۔',
+      ],
+    },
+    {
+      h: 'اے آئی معاون',
+      p: [
+        'اے آئی معاون تحقیق میں مدد کرتا ہے۔ اس کے جواب ایک اے آئی ماڈل لکھتا ہے اور غلط، پرانے یا نامکمل ہو سکتے ہیں، چاہے ان میں کسی فیصلے یا دفعہ کا حوالہ ہو۔ یہ قانونی مشورہ نہیں ہیں۔ انحصار کرنے یا عدالت میں پیش کرنے سے پہلے ہر بات سرکاری متن سے جانچیں۔',
+        'ہر شخص کو اپنے پلان کے ساتھ ہر مہینے کچھ اے آئی کریڈٹ ملتے ہیں۔ کریڈٹ ذاتی ہیں: آپ کے چیمبر یا فرم میں کوئی اور انہیں استعمال کر سکتا ہے نہ دیکھ سکتا ہے۔ مہینے کے بچے ہوئے کریڈٹ اگلے مہینے میں شامل نہیں ہوتے۔ ختم ہو جائیں تو ہم سے مزید مانگ سکتے ہیں یا اگلے مہینے کا انتظار کر سکتے ہیں۔',
       ],
     },
     {
@@ -408,8 +424,9 @@ const refundsEn: LegalDoc = {
     {
       h: 'AI credits',
       p: [
-        'Credits you buy can be refunded within 7 days of purchase if none of them have been used.',
-        'Credits that have been used are not refundable. Credits included in a plan are not sold separately and have no cash value.',
+        'Today credits cannot be bought: each plan includes a monthly number of credits per person, and we may give extra credits on request, free.',
+        'Monthly credits you do not use are not refunded and do not carry over: they reset to your plan’s number on the 1st of each month. Extra credits we give stay until used. Credits included in a plan or given free have no cash value.',
+        'If credits are sold later: credits you buy can be refunded within 7 days of purchase if none of them have been used. Credits that have been used are not refundable.',
       ],
     },
     {
@@ -449,8 +466,9 @@ const refundsUr: LegalDoc = {
     {
       h: 'AI کریڈٹ',
       p: [
-        'خریدے گئے کریڈٹ کی رقم خریداری کے 7 دن کے اندر واپس ہو سکتی ہے اگر ان میں سے کوئی استعمال نہ ہوا ہو۔',
-        'استعمال شدہ کریڈٹ کی رقم واپس نہیں ہوتی۔ پلان میں شامل کریڈٹ الگ سے فروخت نہیں ہوتے اور ان کی کوئی نقد قیمت نہیں۔',
+        'ابھی کریڈٹ خریدے نہیں جا سکتے: ہر پلان میں ہر شخص کے لیے ہر مہینے کچھ کریڈٹ شامل ہیں، اور درخواست پر ہم مفت اضافی کریڈٹ دے سکتے ہیں۔',
+        'مہینے کے استعمال نہ ہونے والے کریڈٹ کی رقم واپس نہیں ہوتی اور وہ اگلے مہینے میں شامل نہیں ہوتے: ہر مہینے کی پہلی تاریخ کو وہ آپ کے پلان کی تعداد پر واپس آ جاتے ہیں۔ ہمارے دیے ہوئے اضافی کریڈٹ استعمال ہونے تک رہتے ہیں۔ پلان میں شامل یا مفت دیے گئے کریڈٹ کی کوئی نقد قیمت نہیں۔',
+        'اگر بعد میں کریڈٹ فروخت ہوں: خریدے گئے کریڈٹ کی رقم خریداری کے 7 دن کے اندر واپس ہو سکتی ہے اگر ان میں سے کوئی استعمال نہ ہوا ہو۔ استعمال شدہ کریڈٹ کی رقم واپس نہیں ہوتی۔',
       ],
     },
     {

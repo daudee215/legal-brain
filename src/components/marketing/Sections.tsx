@@ -284,7 +284,7 @@ export function WhoWeServe() {
 /* ---------- Feature bento ---------- */
 const FEATURES = [
   { icon: CalendarDays, title: 'Daily cause lists', body: 'Which of your cases are fixed today — court, bench, room and serial number — without checking each court website. Courts are being added one by one.', span: 'lg:col-span-2', img: IMG.justiceTexture },
-  { icon: Sparkles, title: 'AI legal assistant (coming soon)', body: 'Ask in plain language and get answers that cite the section or judgment, so you can check them yourself.', span: '' },
+  { icon: Sparkles, title: 'AI research assistant', body: 'Ask in English or Urdu. Answers are drawn from the judgments and statutes in the library and cite them, so you can check every point. Monthly credits for each person, private to them.', span: '' },
   { icon: Briefcase, title: 'Case & client management', body: 'Every matter, hearing, order and fee in one timeline — table or board view.', span: '' },
   { icon: FilePen, title: 'Drafting in minutes', body: 'Bail petitions, plaints, writs, vakalatnamas — fill once, print a court-ready draft.', span: 'lg:col-span-2', img: IMG.signing },
   { icon: Gavel, title: 'Case law, free', body: 'Over 6,000 judgments of the Supreme Court and High Courts from the courts’ own websites — search by party, subject or case number. No extra subscription.', span: '' },
@@ -483,7 +483,7 @@ const FAQS = [
   ['Does it connect to the court websites?', 'Each case links straight to the official case-status page. Automatic syncing of published cause lists is rolling out court by court, starting with the High Courts.'],
   ['Can I use it on my phone in court?', 'Yes. Wakeel Pro works on any phone browser and can be installed on your home screen like an app.'],
   ['Can I upload my own law books?', 'Yes. Books you upload go on a private shelf that only you can see, and their text becomes searchable.'],
-  ['Does the AI give legal advice?', 'The AI assistant is coming soon. It will not give legal advice: it will help you research and prepare, citing its sources so you can check them. The judgment is always yours.'],
+  ['Does the AI give legal advice?', 'No. The AI assistant helps you research: it answers from the judgments and statutes in Wakeel Pro and cites them so you can check them. AI answers can be wrong, so verify against the official text. The judgment is always yours.'],
   ['Will it support Urdu?', 'Yes. The whole app can be switched to Urdu. Urdu drafting templates are being added.'],
 ];
 

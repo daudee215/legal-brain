@@ -35,18 +35,17 @@ test('browsing a fresh device saves nothing until you add something', async ({ p
   expect(await page.evaluate(() => window.localStorage.getItem('lb.db.v1'))).toBeNull();
 });
 
-test('Legal News and the AI Assistant are not in the menu, and say they are coming soon', async ({ page }) => {
+test('Legal News is not in the menu and says it is coming soon; the AI Assistant needs a sign-in', async ({ page }) => {
   await page.goto('/app/');
   const nav = page.getByRole('navigation').first();
   await expect(nav.getByRole('link', { name: 'Case Law' })).toBeVisible();
   await expect(page.getByRole('link', { name: /Legal News/ })).toHaveCount(0);
-  await expect(page.getByRole('link', { name: /AI Assistant/ })).toHaveCount(0);
   await page.goto('/app/news/');
   await expect(page.getByText('Legal news is coming soon.')).toBeVisible();
   await page.goto('/app/news/?tab=notifications');
   await expect(page.getByText('No notifications')).toBeVisible();
   await page.goto('/app/assistant/');
-  await expect(page.getByText('The AI assistant is coming soon')).toBeVisible();
+  await expect(page.getByText('Sign in to use the AI assistant')).toBeVisible();
 });
 
 test('Case Law has no examples tab', async ({ page }) => {
