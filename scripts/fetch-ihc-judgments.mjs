@@ -1,5 +1,5 @@
 /** Download judgments returned by the Islamabad High Court's public Case Law search. */
-import { fetchJudgments, listingText, yearRange } from './high-court-fetch.mjs';
+import { fetchJudgments, listingText, THIS_YEAR, yearRange } from './high-court-fetch.mjs';
 
 const base = 'https://mis.ihc.gov.pk';
 
@@ -36,7 +36,7 @@ export function parseListing(payload) {
   });
 }
 
-async function discover(years = yearRange(2007, 2026)) {
+async function discover(years = yearRange(2007, THIS_YEAR)) {
   const rows = [];
   for (const year of years) {
     const body = JSON.stringify({

@@ -1,0 +1,73 @@
+name: Statutes refresh
+
+# Refreshes the index of statutes (public/statutes/*.json, built by `npm run statutes`) from the official code
+# websites once a month and opens a pull request when a list changed. Nothing is merged automatically: review the
+# pull request (new or renamed laws, counts in meta.json) and merge it to deploy.
+#
+# A source that cannot be reached keeps its committed list; fetch-statutes.mjs records it as "unreachable" in
+# meta.json. Punjab Code (punjabcode.punjab.gov.pk) does not answer GitHub's runners, so its list stays as committed.
+# A run that only moved the dates in meta.json (generatedAt / checkedAt / updatedAt, or a different wording of the
+# same error) is dropped, so no pull request is opened when nothing changed.
+#
+# fetch-statutes.mjs is polite: one request at a time with a pause, robots.txt honoured, a generic User-Agent.
+# New laws' official PDF links are looked up (at most 300 law pages a run); pages already opened are remembered
+# in the .cache/statutes cache below, so they are not opened again.
+#
+# Repository setting needed once: Settings → Actions → General → "Allow GitHub Actions to create and approve pull
+# requests". Pull requests opened with GITHUB_TOKEN do not start other workflows; the deploy runs when it is merged.
+#
+# Times are UTC (Pakistan is UTC+5).
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 3 2 * *' # 08:00 PKT on the 2nd of every month
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: statutes-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # The fetcher needs no packages (plain fetch + regex), so there is no npm install.
+      - name: Restore the PDF links found on earlier runs
+        uses: actions/cache@v4
+        with:
+          path: .cache/statutes
+          key: statutes-pdf-links-${{ github.run_id }}
+          restore-keys: statutes-pdf-links-
+      - name: Refresh the statute lists from the official sites
+        run: npm run statutes -- --pdfs=federal,kp,balochistan --max-details=300
+      - name: Drop a change that only moved dates
+        run: |
+          others="$(git status --porcelain -- public/statutes ':(exclude)public/statutes/meta.json')"
+          if [ -z "$others" ] && node scripts/ci/only-timestamps-changed.mjs public/statutes/meta.json generatedAt,checkedAt,updatedAt,error; then
+            git checkout -- public/statutes/meta.json
+          fi
+          git status --short -- public/statutes
+      - name: Open or update the pull request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: automation/statutes-refresh
+          delete-branch: true
+          add-paths: |
+            public/statutes/*.json
+          commit-message: 'Laws: monthly refresh of the statute index from the official codes'
+          title: 'Laws: monthly refresh of the statute index'
+          body: |
+            Automatic monthly refresh (`npm run statutes`) from the official code websites.
+
+            Review before merging: `public/statutes/meta.json` shows each source's status and count. A source marked
+            `unreachable` or `failed` kept its committed list (Punjab Code does not answer GitHub's runners).
+            Merging deploys the site.

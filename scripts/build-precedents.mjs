@@ -120,17 +120,26 @@ function build(list) {
   return { ids, p };
 }
 
-const generatedAt = new Date().toISOString();
 let { ids, p } = build(rows);
-const meta = { judgments: scanned, withCitations, distinct: rows.length, listed: rows.length, mentions, minCount: 1, generatedAt };
-let json = JSON.stringify({ v: 1, m: meta, j: ids, p });
-if (Buffer.byteLength(json) > MAX_BYTES) {
+const meta = { judgments: scanned, withCitations, distinct: rows.length, listed: rows.length, mentions, minCount: 1, generatedAt: '' };
+if (Buffer.byteLength(JSON.stringify({ v: 1, m: meta, j: ids, p })) > MAX_BYTES) {
   // too big for the browser: leave out citations only one judgment mentions (the totals above stay honest)
   ({ ids, p } = build(rows.filter((r) => r.n > 1)));
   meta.listed = p.length;
   meta.minCount = 2;
-  json = JSON.stringify({ v: 1, m: meta, j: ids, p });
 }
+// Keep the last build time when nothing else changed, so an unchanged index is written back byte for byte
+// (the scheduled refresh opens a pull request only when there is a real change).
+const output = (generatedAt) => JSON.stringify({ v: 1, m: { ...meta, generatedAt }, j: ids, p });
+let previousAt = '';
+try {
+  previousAt = readJson(path.join(ROOT, 'precedents-meta.json')).generatedAt ?? '';
+} catch {
+  previousAt = '';
+}
+const unchanged = previousAt && fs.existsSync(path.join(ROOT, 'precedents.json')) && fs.readFileSync(path.join(ROOT, 'precedents.json'), 'utf8') === output(previousAt);
+meta.generatedAt = unchanged ? previousAt : new Date().toISOString();
+const json = output(meta.generatedAt);
 fs.writeFileSync(path.join(ROOT, 'precedents.json'), json);
 fs.writeFileSync(path.join(ROOT, 'precedents-meta.json'), JSON.stringify(meta, null, 2) + '\n');
 

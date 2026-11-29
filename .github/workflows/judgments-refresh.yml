@@ -1,0 +1,127 @@
+name: Judgments refresh
+
+# Once a week: fetch new judgments from the official High Court portals that answer GitHub's runners, add them to
+# the Case Law library (public/caselaw/<court>/), rebuild the "Most cited" precedents index (`npm run precedents`)
+# and open a pull request with the changes. Nothing is merged automatically: review and merge it to deploy.
+#
+# Courts (each skipped on its own if its site does not answer; the committed judgments are then kept as they are):
+#   shc  Sindh High Court      caselaw.shc.gov.pk — the portal's latest and top judgments
+#   ihc  Islamabad High Court  mis.ihc.gov.pk — this year's and last year's decisions
+#   phc  Peshawar High Court   peshawarhighcourt.gov.pk — this year's and last year's reported judgments
+#   lhc  Lahore High Court     data.lhc.gov.pk — only answers from inside Pakistan, so normally skipped here
+# Each court is first probed with a plain HTTPS request for its robots.txt; a site that does not answer, or whose
+# certificate is not valid, is skipped (TLS checks are never turned off).
+#
+# Left out on purpose (not safe to run unattended):
+#   sc               scripts/import-sc-judgments.mjs imports a dataset file (parquet/JSON of Supreme Court judgment
+#                    texts) prepared by hand; there is no fetcher for the Supreme Court's site to run here.
+#   pakistancaselaw  imported by hand from a reviewed sample; there is no fetcher to run.
+#
+# Politeness is the scripts' own: robots.txt checked before every request (politeFetch), a project User-Agent,
+# one or two downloads at a time with a pause between requests, retries with a back-off, and at most LIMIT new PDFs
+# per court a run (`--limit`). `--new-only` skips judgments the library already holds, and `--merge` adds the new
+# ones to the committed index instead of rebuilding it from the cache. The cache (.cache/judgments) keeps PDFs
+# that could not be imported (scanned, no text) so they are not downloaded again; imported ones are pruned.
+#
+# precedents-meta.json keeps its generatedAt when the index is unchanged, and an unchanged judgment is written back
+# byte for byte, so a week with nothing new opens no pull request.
+#
+# Repository setting needed once: Settings → Actions → General → "Allow GitHub Actions to create and approve pull
+# requests". Pull requests opened with GITHUB_TOKEN do not start other workflows; the deploy runs when it is merged.
+#
+# Times are UTC (Pakistan is UTC+5).
+
+on:
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: 'At most this many new judgment PDFs per court'
+        required: false
+        default: '100'
+  schedule:
+    - cron: '0 22 * * 5' # 03:00 PKT Saturday
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: judgments-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      LIMIT: ${{ github.event.inputs.limit || '100' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          # build-precedents.mjs imports a .ts module, which Node loads directly from 22.18
+          node-version: '22.x'
+          cache: npm
+      - name: Check the Node version
+        run: node -e "const [a,b]=process.versions.node.split('.').map(Number); if (a < 22 || (a === 22 && b < 18)) { console.error('Node 22.18+ needed, have ' + process.version); process.exit(1) }"
+      - run: npm ci --no-audit --no-fund
+      - name: Restore the judgment cache
+        uses: actions/cache@v4
+        with:
+          path: .cache/judgments
+          key: judgments-${{ github.run_id }}
+          restore-keys: judgments-
+      - name: Fetch and import new judgments
+        run: |
+          set -u
+          this_year="$(date -u +%Y)"
+          years="$this_year,$((this_year - 1))"
+          ua='WakeelProCaselaw/1.0 (+https://wakeelpropk.com)'
+
+          refresh() { # court origin fetch-arguments…
+            local court="$1" origin="$2"
+            shift 2
+            local dir=".cache/judgments/$court"
+            echo "::group::$court"
+            if ! curl -sS -o /dev/null --max-time 30 -A "$ua" "$origin/robots.txt"; then
+              echo "::notice title=$court skipped::$origin did not answer from this runner; the committed judgments are kept."
+              echo "::endgroup::"
+              return
+            fi
+            node "scripts/fetch-$court-judgments.mjs" "$dir" "$@" \
+              || echo "::warning title=$court::the fetch did not finish cleanly; importing whatever arrived."
+            if [ -f "$dir/listing.json" ]; then
+              if node "scripts/import-$court-judgments.mjs" "$dir" --merge; then
+                node scripts/ci/prune-judgment-cache.mjs "$court" "$dir"
+              else
+                echo "::warning title=$court::the import failed; the committed judgments are kept."
+                git checkout -- "public/caselaw/$court"
+                git clean -fdq -- "public/caselaw/$court"
+              fi
+            fi
+            echo "::endgroup::"
+          }
+
+          refresh shc https://caselaw.shc.gov.pk --limit="$LIMIT" --new-only
+          refresh ihc https://mis.ihc.gov.pk --years="$years" --limit="$LIMIT" --new-only
+          refresh phc https://www.peshawarhighcourt.gov.pk --years="$years" --limit="$LIMIT" --new-only
+          refresh lhc https://data.lhc.gov.pk --years="$years" --limit="$LIMIT" --new-only
+          git status --short -- public/caselaw | head -50
+      - name: Rebuild the precedents index
+        run: npm run precedents
+      - name: Open or update the pull request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: automation/judgments-refresh
+          delete-branch: true
+          add-paths: |
+            public/caselaw/**
+          commit-message: 'Case Law: weekly refresh of High Court judgments and precedents'
+          title: 'Case Law: weekly refresh of High Court judgments'
+          body: |
+            Automatic weekly refresh from the official High Court portals (Sindh, Islamabad, Peshawar; Lahore when it
+            answers), followed by `npm run precedents`.
+
+            Review before merging: the new `public/caselaw/<court>/<id>.json` files and each court's `index.json`.
+            The run's log notes any court that was skipped (site not answering) or whose import failed; those kept
+            their committed judgments. Merging deploys the site.

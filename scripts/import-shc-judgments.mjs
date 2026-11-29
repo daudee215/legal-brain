@@ -1,7 +1,8 @@
 /**
  * Build the Sindh High Court part of the Case Law library from the PDFs fetched by fetch-shc-judgments.mjs.
  *
- *   node scripts/import-shc-judgments.mjs <cache-dir>
+ *   node scripts/import-shc-judgments.mjs <cache-dir>           rebuild the library from the cache
+ *   node scripts/import-shc-judgments.mjs <cache-dir> --merge   add the cache's judgments to the committed library
  *
  * Uses what the Court's portal says about each judgment (case, parties, bench, citation, order date, the
  * Court's own one-line summary) and the text of the Court's PDF.
@@ -12,11 +13,9 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { fixSpaces, LAWS, openingSummary, parseDate, splitJudgment, subjects } from './import-sc-judgments.mjs';
+import { fixSpaces, LAWS, openingSummary, parseDate, splitJudgment, subjects, THIS_YEAR } from './import-sc-judgments.mjs';
 
 const OUT = path.join(process.cwd(), 'public', 'caselaw', 'shc');
-const pdfjsPath = path.join(process.cwd(), 'node_modules', 'pdfjs-dist', 'legacy', 'build', 'pdf.mjs');
 
 const MON = { JAN: 1, FEB: 2, MAR: 3, APR: 4, MAY: 5, JUN: 6, JUL: 7, AUG: 8, SEP: 9, OCT: 10, NOV: 11, DEC: 12 };
 /** "26-NOV-26" → "2026-11-26" */
@@ -26,7 +25,7 @@ function orderDate(s) {
   const mo = MON[m[2].toUpperCase()];
   let y = +m[3];
   if (y < 100) y += y <= 30 ? 2000 : 1900;
-  if (!mo || y < 1947 || y > 2026) return '';
+  if (!mo || y < 1947 || y > THIS_YEAR) return '';
   return `${y}-${String(mo).padStart(2, '0')}-${String(+m[1]).padStart(2, '0')}`;
 }
 
@@ -138,13 +137,17 @@ function wordHtmlText(src) {
 }
 
 async function main() {
-  const dir = process.argv[2];
-  if (!dir) throw new Error('Usage: node scripts/import-shc-judgments.mjs <cache-dir>');
-  const { getDocument } = await import(pathToFileURL(pdfjsPath).href);
+  const [dir, ...flags] = process.argv.slice(2);
+  if (!dir || dir.startsWith('--')) throw new Error('Usage: node scripts/import-shc-judgments.mjs <cache-dir> [--merge]');
+  // --merge keeps every judgment already in the committed index; without it the folder is rebuilt from the cache alone
+  const merge = flags.includes('--merge');
+  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
   const listing = JSON.parse(fs.readFileSync(path.join(dir, 'listing.json'), 'utf8'));
   // Case types as the portal writes them ("Cr.Bail", "Const. P.", "R.A (Civil Revision)"), longest first.
   const types = [...new Set(listing.map((x) => x.label.match(/^(.+?)\s\d+\/\d{4}/)?.[1]).filter((t) => t && !/^\d/.test(t)))].sort((a, b) => b.length - a.length);
-  fs.rmSync(OUT, { recursive: true, force: true });
+  const indexFile = path.join(OUT, 'index.json');
+  const previous = merge && fs.existsSync(indexFile) ? JSON.parse(fs.readFileSync(indexFile, 'utf8')) : [];
+  if (!merge) fs.rmSync(OUT, { recursive: true, force: true });
   fs.mkdirSync(OUT, { recursive: true });
   const index = [];
   let noPdf = 0;
@@ -212,11 +215,24 @@ async function main() {
     fs.writeFileSync(path.join(OUT, `${id}.json`), JSON.stringify({ id, header, body }));
     if ((i + 1) % 250 === 0) console.log(`${i + 1}/${listing.length}`);
   }
-  index.sort((a, b) => (a.date < b.date ? 1 : -1));
-  fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(index));
-  const miss = (f) => index.filter(f).length;
+  let rows = index;
+  if (merge) {
+    const fresh = new Map(index.map((j) => [j.id, j]));
+    const known = new Set(previous.map((j) => j.id));
+    const added = index.filter((j) => !known.has(j.id));
+    rows = [...previous.map((j) => fresh.get(j.id) ?? j), ...added];
+    // A stable sort on the date alone keeps the committed order of same-day judgments, so an unchanged library
+    // is written back byte for byte.
+    rows.sort((a, b) => b.date.localeCompare(a.date));
+    console.log(`merge: ${added.length} new, ${previous.length} already in the library`);
+  } else {
+    index.sort((a, b) => (a.date < b.date ? 1 : -1));
+  }
+  if (!rows.length) throw new Error('no judgments to write; existing index kept');
+  fs.writeFileSync(indexFile, JSON.stringify(rows));
+  const miss = (f) => rows.filter(f).length;
   console.log(
-    `imported ${index.length} (no PDF yet ${noPdf}, scanned/no text ${scanned}); missing: date ${miss((j) => !j.dateKnown)}, bench ${miss((j) => !j.judges.length)}, parties ${miss((j) => !/ v\. /.test(j.title))}`,
+    `imported ${index.length} (no PDF yet ${noPdf}, scanned/no text ${scanned}); library ${rows.length}; missing: date ${miss((j) => !j.dateKnown)}, bench ${miss((j) => !j.judges.length)}, parties ${miss((j) => !/ v\. /.test(j.title))}`,
   );
 }
 

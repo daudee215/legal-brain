@@ -1,6 +1,6 @@
 /** Download judgments from the Peshawar High Court's public reporting search. */
 import { createHash } from 'node:crypto';
-import { fetchJudgments, hrefOf, listingText, rowsOf, textOf, yearRange } from './high-court-fetch.mjs';
+import { fetchJudgments, hrefOf, listingText, rowsOf, textOf, THIS_YEAR, yearRange } from './high-court-fetch.mjs';
 
 const base = 'https://www.peshawarhighcourt.gov.pk';
 const listing = base + '/PHCCMS/reportedJudgments.php?action=search';
@@ -32,7 +32,7 @@ export function parseListing(html) {
   });
 }
 
-async function discover(years = yearRange(2010, 2026)) {
+async function discover(years = yearRange(2010, THIS_YEAR)) {
   const rows = [];
   for (const year of years) {
     const body = new FormData();

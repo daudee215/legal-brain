@@ -26,7 +26,9 @@ async function readRows(file) {
 
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
 const pad = (n) => String(n).padStart(2, '0');
-const validYmd = (y, m, d) => y >= 1947 && y <= 2026 && m >= 1 && m <= 12 && d >= 1 && d <= 31;
+/** No judgment is dated after this year (the refresh workflow keeps running past 2026). */
+const THIS_YEAR = new Date().getUTCFullYear();
+const validYmd = (y, m, d) => y >= 1947 && y <= THIS_YEAR && m >= 1 && m <= 12 && d >= 1 && d <= 31;
 
 /** "10th of May, 2016" / "10.05.2016" / "10-05-2016" → "2016-05-10" */
 function parseDate(s) {
@@ -241,7 +243,7 @@ async function main() {
       parseDate(tail.match(/\d{1,2}[./-]\d{1,2}[./-]\d{4}/)?.[0] || '') ||
       parseDate(lines.slice(0, 80).join(' ').match(/Date of (?:hearing|decision)\s*:?\s*([^A-Za-z]{6,14}|\d{1,2}\w*\s+\w+,?\s+\d{4})/i)?.[1] || '');
     const fy = +(file.match(/_(\d{4})\b/)?.[1] || 0);
-    const year = date ? +date.slice(0, 4) : fy >= 1947 && fy <= 2026 ? fy : 0;
+    const year = date ? +date.slice(0, 4) : fy >= 1947 && fy <= THIS_YEAR ? fy : 0;
     const title = parties(lines) || titleCase(caseNo);
     const { header, body } = splitJudgment(lines);
     const summary = openingSummary(body);
@@ -308,7 +310,7 @@ export function openingSummary(body) {
   return (/^[a-z]/.test(s) ? '…' : '') + (s.length > 360 ? s.slice(0, 360).replace(/\s\S*$/, '') + '…' : s);
 }
 
-export { bench, caseNumber, fixSpaces, LAWS, parseDate, parties, subjects, titleCase };
+export { bench, caseNumber, fixSpaces, LAWS, parseDate, parties, subjects, THIS_YEAR, titleCase };
 
 if (process.argv[1]?.endsWith('import-sc-judgments.mjs'))
   main().catch((e) => {

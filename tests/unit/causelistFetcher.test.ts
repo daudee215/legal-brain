@@ -220,7 +220,7 @@ describe('Sindh district courts adapter (real answer, trimmed and anonymised)', 
     expect(nos).toContain('Special Case Narcotics 1751-A/2024');
     expect(nos).toContain('Civil Appeal 461/2026');
     for (const e of list.entries) expect(parseCaseNo(e.caseNo), e.caseNo).not.toBeNull();
-    expect(parseCaseNo('Criminal Bail Application 4948/2026')).toMatchObject({ family: 'crlmisc', number: '4948', year: '2026' });
+    expect(parseCaseNo('Criminal Bail Application 4948/2026')).toMatchObject({ family: 'bail', number: '4948', year: '2026' });
     expect(parseCaseNo('Civil Appeal 461/2026')).toMatchObject({ family: 'ca', number: '461' });
     expect(parseCaseNo('Special Case Narcotics 1751-A/2024')).toMatchObject({ number: '1751', suffix: 'A', year: '2024' });
     expect(parseCaseNo('Sindh Arms ACT, 2013 1472/2025')).toMatchObject({ number: '1472', year: '2025' });

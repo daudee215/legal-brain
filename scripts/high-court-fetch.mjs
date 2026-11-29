@@ -3,6 +3,8 @@ import path from 'node:path';
 import { looksLikeChallenge, politeFetch, sleep } from './causelists/lib/common.mjs';
 
 const pause = 750;
+/** The newest year a listing can hold. */
+export const THIS_YEAR = new Date().getUTCFullYear();
 const headers = { 'User-Agent': 'WakeelProCaselaw/1.0 (+https://wakeelpropk.com)' };
 
 export function textOf(html) {
@@ -62,9 +64,11 @@ export async function fetchJudgments(court, discover, argv = process.argv.slice(
   const years = selection?.split(',').map(Number);
   const rawLimit = argv.find((arg) => arg.startsWith('--limit='))?.slice(8);
   const limit = rawLimit === undefined ? Infinity : Number(rawLimit);
-  if (years?.some((year) => !Number.isInteger(year) || year < 1947 || year > 2026)
+  // --new-only: skip judgments the library already holds, so a runner with an empty cache downloads only new ones
+  const newOnly = argv.includes('--new-only');
+  if (years?.some((year) => !Number.isInteger(year) || year < 1947 || year > THIS_YEAR)
     || (rawLimit !== undefined && (!Number.isSafeInteger(limit) || limit < 1))) {
-    throw new Error('Use --years=2026,2025 and a positive --limit if needed');
+    throw new Error(`Use --years=${THIS_YEAR},${THIS_YEAR - 1} and a positive --limit if needed`);
   }
 
   const pdfDir = path.join(dir, 'pdf');
@@ -85,9 +89,17 @@ export async function fetchJudgments(court, discover, argv = process.argv.slice(
   await atomicWrite(listingFile, JSON.stringify(rows, null, 1));
 
   const cached = new Set(await fs.readdir(pdfDir));
+  const imported = new Set();
+  if (newOnly) {
+    try {
+      for (const row of JSON.parse(await fs.readFile(path.join('public', 'caselaw', court, 'index.json'), 'utf8'))) imported.add(row.id);
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+  }
   const candidates = years ? [...discovered.values()] : rows;
-  const pending = candidates.filter((row) => !cached.has(`${row.n}.pdf`)).slice(0, limit);
-  console.log(`${court}: ${rows.length} listed, ${pending.length} to download`);
+  const pending = candidates.filter((row) => !cached.has(`${row.n}.pdf`) && !imported.has(`${court}-${row.n}`)).slice(0, limit);
+  console.log(`${court}: ${rows.length} listed, ${pending.length} to download${newOnly ? ` (${imported.size} already in the library)` : ''}`);
   let next = 0;
   let done = 0;
   let failed = 0;

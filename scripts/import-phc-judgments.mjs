@@ -1,5 +1,6 @@
 import { importJudgments } from './high-court-import.mjs';
 
 if (process.argv[1]?.endsWith('import-phc-judgments.mjs')) {
-  importJudgments('phc', process.argv[2]).catch((error) => { console.error(error.message); process.exitCode = 1; });
+  const [dir, ...flags] = process.argv.slice(2);
+  importJudgments('phc', dir?.startsWith('--') ? undefined : dir, { merge: [dir, ...flags].includes('--merge') }).catch((error) => { console.error(error.message); process.exitCode = 1; });
 }

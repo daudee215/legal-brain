@@ -1,7 +1,9 @@
 /**
  * Download Sindh High Court judgments from the Court's public case-law portal (caselaw.shc.gov.pk).
  *
- *   node scripts/fetch-shc-judgments.mjs <cache-dir>
+ *   node scripts/fetch-shc-judgments.mjs <cache-dir>              everything listed that is not downloaded yet
+ *   node scripts/fetch-shc-judgments.mjs <cache-dir> --new-only   …and not already in public/caselaw/shc
+ *   node scripts/fetch-shc-judgments.mjs <cache-dir> --limit=100  at most 100 PDFs this run, newest first
  *
  * Reads the portal's public listings (latest case law and top judgments), saves what each listing says about a
  * judgment to <cache-dir>/listing.json, and downloads each judgment PDF once to <cache-dir>/pdf/<n>.pdf.
@@ -10,6 +12,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { politeFetch } from './causelists/lib/common.mjs';
 
 const BASE = 'https://caselaw.shc.gov.pk/caselaw/';
 const LISTINGS = ['public/home', 'public/top-trend-judgements'];
@@ -28,14 +31,13 @@ const decode = (s) =>
     .replace(/\s+/g, ' ')
     .trim();
 
+/** GET with our User-Agent and the portal's robots.txt checked first (politeFetch throws on a disallowed path). */
 async function get(url, tries = 3) {
   for (let i = 1; ; i++) {
     try {
-      const r = await fetch(url, { headers: { 'User-Agent': UA } });
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      return r;
+      return await politeFetch(url, { headers: { 'User-Agent': UA }, timeoutMs: 90_000 });
     } catch (e) {
-      if (i >= tries) throw e;
+      if (i >= tries || /^robots.txt/.test(e.message)) throw e;
       await sleep(PAUSE_MS * 4 * i);
     }
   }
@@ -85,10 +87,19 @@ export function parseListing(html) {
 }
 
 async function main() {
-  const dir = process.argv[2];
-  if (!dir) throw new Error('Usage: node scripts/fetch-shc-judgments.mjs <cache-dir>');
+  const [dir, ...flags] = process.argv.slice(2);
+  if (!dir || dir.startsWith('--')) throw new Error('Usage: node scripts/fetch-shc-judgments.mjs <cache-dir> [--new-only] [--limit=N]');
+  // --new-only: skip judgments the library already holds, so a runner with an empty cache downloads only new ones
+  const newOnly = flags.includes('--new-only');
+  const rawLimit = flags.find((f) => f.startsWith('--limit='))?.slice(8);
+  const limit = rawLimit === undefined ? Infinity : Number(rawLimit);
+  if (rawLimit !== undefined && (!Number.isSafeInteger(limit) || limit < 1)) throw new Error('Use a positive --limit');
   fs.mkdirSync(path.join(dir, 'pdf'), { recursive: true });
-  const byN = new Map();
+  const listingFile = path.join(dir, 'listing.json');
+  // judgments listed on earlier runs stay in the listing (the portal's pages show only the latest ones)
+  const byN = new Map(fs.existsSync(listingFile) ? JSON.parse(fs.readFileSync(listingFile, 'utf8')).map((x) => [x.n, x]) : []);
+  const indexFile = path.join('public', 'caselaw', 'shc', 'index.json');
+  const imported = new Set(newOnly && fs.existsSync(indexFile) ? JSON.parse(fs.readFileSync(indexFile, 'utf8')).map((j) => j.id) : []);
   for (const l of LISTINGS) {
     const html = await (await get(BASE + l)).text();
     fs.writeFileSync(path.join(dir, `${l.replace(/\W+/g, '_')}.html`), html);
@@ -100,17 +111,24 @@ async function main() {
     await sleep(PAUSE_MS);
   }
   const list = [...byN.values()];
-  fs.writeFileSync(path.join(dir, 'listing.json'), JSON.stringify(list, null, 1));
-  console.log(`listing: ${list.length} judgments`);
+  fs.writeFileSync(listingFile, JSON.stringify(list, null, 1));
+  console.log(`listing: ${list.length} judgments${newOnly ? ` (${imported.size} already in the library)` : ''}`);
   let got = 0;
   let failed = 0;
-  const todo = list.filter((x) => {
-    const have = (ext) => {
-      const file = path.join(dir, 'pdf', `${x.n}.${ext}`);
-      return fs.existsSync(file) && fs.statSync(file).size > 1000;
-    };
-    return !have('pdf') && !have('html');
-  });
+  const todo = list
+    .filter((x) => {
+      if (imported.has(`shc-${x.n}`)) return false;
+      // <n>.none: the portal answered with neither a PDF nor a Word page last time; do not ask again
+      if (fs.existsSync(path.join(dir, 'pdf', `${x.n}.none`))) return false;
+      const have = (ext) => {
+        const file = path.join(dir, 'pdf', `${x.n}.${ext}`);
+        return fs.existsSync(file) && fs.statSync(file).size > 1000;
+      };
+      return !have('pdf') && !have('html');
+    })
+    // newest documents first, so --limit takes the latest judgments
+    .sort((a, b) => Number(b.n) - Number(a.n))
+    .slice(0, limit);
   console.log(`to download: ${todo.length}`);
   let next = 0;
   // A few downloads at a time, each worker pausing between requests.
@@ -123,7 +141,10 @@ async function main() {
         // Older judgments are Word documents saved as HTML, served under a .pdf name.
         const head = buf.subarray(0, 400).toString('latin1');
         const ext = head.startsWith('%PDF-') ? 'pdf' : /<html/i.test(head) ? 'html' : '';
-        if (!ext) throw new Error('not a PDF or Word page');
+        if (!ext) {
+          fs.writeFileSync(path.join(dir, 'pdf', `${x.n}.none`), '');
+          throw new Error('not a PDF or Word page');
+        }
         fs.writeFileSync(path.join(dir, 'pdf', `${x.n}.${ext}`), buf);
         got++;
       } catch (e) {

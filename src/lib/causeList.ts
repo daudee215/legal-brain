@@ -9,38 +9,113 @@ import { updateDb } from './store';
 import { pktIso, pktDateKey } from './dates';
 import type { Case, CauseListEntry } from '../types';
 
-/** Squashed (letters only, lowercase) spellings of case-type prefixes → the families they belong to. */
-const ALIASES: [string, string[]][] = (
+/**
+ * Squashed (letters only, lowercase; digits dropped, so "U/S 22-A" is "usa") spellings of case-type prefixes →
+ * the one family each means. Both the court's wording ("Criminal Bail Application", "G&W Case", "PPC") and the
+ * shorthand lawyers type ("Cr. Bail", "B.A.", "G&W", "S.C.") are listed.
+ */
+const FAMILIES: [string, string[]][] = [
+  ['wp', ['wp', 'writpetition', 'writpet', 'writpetn']],
   [
-    ['wp', ['wp', 'writpetition', 'writpet', 'writpetn']],
-    ['crlmisc', ['crlmisc', 'crlm', 'crlmiscellaneous', 'criminalmisc', 'criminalmiscellaneous', 'crlmiscapplication', 'crm', 'crmisc']],
-    ['cpla', ['cpla', 'civilpetitionforleavetoappeal', 'civilpetition', 'civpet', 'cpl']],
-    ['const', ['constp', 'constpet', 'constpetition', 'constitutionpetition', 'constitutionalpetition']],
-    ['crlappeal', ['crlappeal', 'crla', 'crlapp', 'criminalappeal', 'cra']],
-    ['crlrev', ['crlrev', 'crlrevision', 'criminalrevision', 'crlr', 'crr']],
-    ['crlpet', ['crlpet', 'crlpetition', 'criminalpetition', 'crlp']],
-    ['civilrev', ['cr', 'civilrevision', 'civilrev', 'civrev']],
-    ['suit', ['suit', 'civilsuit', 'cs']],
-    ['familysuit', ['familysuit', 'fs', 'famsuit']],
-    ['bankingsuit', ['bankingsuit', 'bs', 'banksuit']],
-    ['rentpetition', ['rentpetition', 'rentpet', 'rp', 'rentcase']],
-    ['guardianpetition', ['guardianpetition', 'guardianpet', 'gp', 'guardiancase']],
-    ['ica', ['ica', 'intracourtappeal']],
-    ['jm', ['jm', 'judicialmisc', 'judicialmiscellaneous']],
-    ['ca', ['ca', 'civilappeal']],
-    ['cm', ['cm', 'civilmisc', 'civilmiscellaneous', 'cma']],
-    ['rfa', ['rfa', 'regularfirstappeal']],
-    ['rsa', ['rsa', 'regularsecondappeal']],
-    ['fao', ['fao', 'firstappealfromorder']],
-  ] as [string, string[]][]
-)
-  .flatMap(([family, spellings]) => spellings.map((s) => [s, [family]] as [string, string[]]))
+    'crlmisc',
+    [
+      'crlmisc', 'crlm', 'crlmiscellaneous', 'criminalmisc', 'criminalmiscellaneous', 'crlmiscapplication', 'crm', 'crmisc',
+      'criminalmiscapplication', 'criminalmiscellaneousapplication', 'crmiscapplication', 'crmiscappl', 'crlmiscappl', 'crmiscapp',
+      'crlmiscapp', 'crmisca', 'crlmisca', 'crma', 'crlma', 'crmq', 'crmta',
+    ],
+  ],
+  ['cpla', ['cpla', 'civilpetitionforleavetoappeal', 'civilpetition', 'civpet', 'cpl']],
+  ['const', ['constp', 'constpet', 'constpetition', 'constitutionpetition', 'constitutionalpetition']],
+  ['crlappeal', ['crlappeal', 'crla', 'crlapp', 'criminalappeal', 'cra', 'crappeal']],
+  [
+    'crlrev',
+    ['crlrev', 'crlrevision', 'criminalrevision', 'crlr', 'crr', 'crrev', 'crrevision', 'criminalrevisionapplication', 'crlrevisionapplication', 'crrevisionapplication'],
+  ],
+  ['civilrev', ['cr', 'civilrevision', 'civilrev', 'civrev']],
+  ['suit', ['civilsuit', 'cs', 'suitreceivedfromhc', 'suitfordamages']],
+  ['summarysuit', ['summarysuit', 'sumsuit', 'summsuit']],
+  ['commercialsuit', ['commercialsuit', 'commsuit']],
+  ['defamationsuit', ['defamationsuit']],
+  ['familysuit', ['familysuit', 'fs', 'famsuit', 'familycase', 'famcase']],
+  ['familyappeal', ['familyappeal', 'famappeal']],
+  ['familyexecution', ['familyexecution', 'familyexec', 'famexecution', 'famexec', 'fex']],
+  ['bankingsuit', ['bankingsuit', 'bs', 'banksuit']],
+  ['rentpetition', ['rentpetition', 'rentpet', 'rp', 'rentcase', 'rent', 'rc', 'rentapplication', 'rentappl']],
+  ['rentappeal', ['rentappeal', 'firstrentappeal', 'firstrentappealfra', 'fra']],
+  ['rentexecution', ['rentexecution', 'rentexec', 'rentex']],
+  [
+    'guardianpetition',
+    [
+      'guardianpetition', 'guardianpet', 'gp', 'guardiancase', 'guardianapplication', 'gw', 'gandw', 'gnw', 'gwcase', 'gwapplication',
+      'gwpetition', 'guardianwards', 'guardianandwards', 'guardianwardscase', 'guardianandwardscase', 'guardianwardsapplication',
+      'guardianandwardsapplication', 'guardianwardspetition', 'guardianandwardspetition',
+    ],
+  ],
+  ['guardianappeal', ['guardianappeal', 'gwappeal', 'guardianwardsappeal', 'guardianandwardsappeal']],
+  ['ica', ['ica', 'intracourtappeal']],
+  ['jm', ['jm', 'judicialmisc', 'judicialmiscellaneous']],
+  ['ca', ['ca', 'civilappeal']],
+  [
+    'cm',
+    ['cm', 'civilmisc', 'civilmiscellaneous', 'civilmiscapplication', 'civilmiscellaneousapplication', 'civmiscapplication', 'civilmiscappl', 'cmapplication', 'cmappl', 'civilmiscapplicationincase'],
+  ],
+  ['cmappeal', ['civilmiscappeal', 'civilmiscellaneousappeal', 'civmiscappeal', 'cmappeal', 'miscappeal']],
+  ['rfa', ['rfa', 'regularfirstappeal']],
+  ['rsa', ['rsa', 'regularsecondappeal']],
+  ['fao', ['fao', 'firstappealfromorder']],
+  // Bail is its own series in Karachi ("Criminal Bail Application") and Sindh High Court ("Cr. Bail Appl.").
+  ['bail', ['bail', 'ba', 'crba', 'crlba', 'crbail', 'crlbail', 'criminalbail', 'bailapplication', 'bailappl', 'bailapp', 'bailpetition', 'bailapplicationincase']],
+  ['bailcancel', ['cancellationofbail', 'cancellationofbailappl', 'cancellationofbailapplication', 'bailcancellation', 'bailcancellationapplication']],
+  // Karachi sessions courts list sessions cases under the law charged ("PPC 123/2026"); see BROAD for "ppc".
+  ['sessionscase', ['sessionscase', 'sessioncase', 'sesscase', 'sessionstrial', 'sessiontrial', 'sc']],
+  ['criminalcase', ['criminalcase', 'crcase', 'crlcase']],
+  ['specialcase', ['specialcase', 'splcase', 'specialcasenarcotics', 'splcasenarcotics', 'narcoticscase', 'cnscase', 'scn']],
+  ['armscase', ['sindharmsact', 'armsact', 'armscase', 'saa']],
+  [
+    'crpet22a',
+    [
+      'criminalpetitionusa', 'crlpetitionusa', 'crpetitionusa', 'crlpetusa', 'crpetusa', 'crlpusa', 'crpusa', 'petitionusa', 'crpetitiona',
+      'crlpetitiona', 'crpa', 'crlpa', 'apetition', 'criminalpetitionusab', 'crpetitionusab', 'crlpetitionusab', 'petitionusab',
+    ],
+  ],
+  ['civiltransfer', ['civiltransferapplication', 'civiltransferappl', 'civiltransfer', 'cta']],
+  ['civilexecution', ['civilexecution', 'civilexec', 'civilex']],
+  ['summaryexecution', ['summaryexecution', 'summaryexec']],
+  [
+    'sma',
+    ['sma', 'smareceivedfromhc', 'successionmiscapplication', 'successionmiscellaneousapplication', 'successionapplication', 'successionpetition', 'successioncase'],
+  ],
+  ['complaint', ['complaint', 'directcomplaint', 'privatecomplaint', 'crcomplaint', 'crlcomplaint', 'criminalcomplaint']],
+  ['habeas', ['habeascorpus', 'habeascorpuspetition', 'hcp']],
+  ['illegaldispossession', ['illegaldispossessionact', 'illegaldispossesionact', 'illegaldispossession', 'illegaldispossesion']],
+];
+
+/** Shorthand that could mean more than one family: it matches any of them (the specific wordings stay apart). */
+const BROAD: [string, string[]][] = [
   // "C.P." is a civil petition (leave to appeal) in the Supreme Court and a constitutional petition in Sindh.
-  .concat([['cp', ['cpla', 'const']]])
-  // Bail, bail-cancellation, quashment and transfer applications are criminal miscellaneous cases
-  // ("Cr.M(BA)", "Cr.M(BCA)", "Cr.M/Q", "Cr.M(TA)" in Peshawar; "Crl. Misc. B.A." elsewhere).
-  .concat((['crmba', 'crlmba', 'crmiscba', 'crlmiscba', 'bailapplication', 'bailpetition', 'crmbba', 'crmbca', 'crmq', 'crmta'] as string[]).map((s) => [s, ['crlmisc']] as [string, string[]]))
+  ['cp', ['cpla', 'const']],
+  // "Suit" alone may be a civil, summary, commercial or defamation suit; "Civil Suit" and "Summary Suit" stay apart.
+  ['suit', ['suit', 'summarysuit', 'commercialsuit', 'defamationsuit']],
+  // "C.M.A." is a civil miscellaneous application or appeal.
+  ['cma', ['cm', 'cmappeal']],
+  // A criminal petition in a Karachi district court is one under s. 22-A Cr.P.C.
+  ...(['crlpet', 'crlpetition', 'criminalpetition', 'crlp', 'crpetition', 'crpet'].map((s) => [s, ['crlpet', 'crpet22a']]) as [string, string[]][]),
+  // "PPC 123/2026" in a sessions court is a sessions case; before a magistrate, a criminal case.
+  ['ppc', ['sessionscase', 'criminalcase']],
+  ...(['execution', 'executionapplication', 'executionappl', 'executionpetition', 'exec', 'exe', 'ex', 'exapp', 'exappl', 'exapplication'].map((s) => [s, ['civilexecution', 'summaryexecution', 'familyexecution', 'rentexecution']]) as [string, string[]][]),
+  ...(['transferapplication', 'transferappl', 'transferapp'].map((s) => [s, ['civiltransfer', 'crlmisc']]) as [string, string[]][]),
+  // Peshawar files bail, bail-cancellation, quashment and transfer applications as criminal miscellaneous cases
+  // ("Cr.M(BA)", "Cr.M(BCA)", "Cr.M/Q", "Cr.M(TA)"; "Crl. Misc. B.A." elsewhere).
+  ...(['crmba', 'crlmba', 'crmiscba', 'crlmiscba', 'crmbba'].map((s) => [s, ['crlmisc', 'bail']]) as [string, string[]][]),
+  ['crmbca', ['crlmisc', 'bailcancel']],
+];
+
+const ALIASES: [string, string[]][] = FAMILIES.flatMap(([family, spellings]) => spellings.map((s) => [s, [family]] as [string, string[]]))
+  .concat(BROAD)
   .sort((a, b) => b[0].length - a[0].length);
+
+/** Aliases this short must be whole words ("S.C.", "B.A.", "G&W"), so "Misc" is not read as "sc". */
+const SHORT = 3;
 
 export interface CaseNo {
   /** Main family, e.g. 'wp'; or the squashed prefix when the type is not recognised. */
@@ -61,18 +136,30 @@ function squash(s: string): string {
 }
 
 function familiesOf(prefix: string): { families: string[]; raw: string } {
-  const raw = squash(prefix.slice(-60));
-  const hit = ALIASES.find(([alias]) => raw.endsWith(alias));
+  const tail = prefix.slice(-60);
+  const raw = squash(tail);
+  // where each word starts in `raw`, so a short alias only matches whole words
+  const starts = new Set<number>();
+  let at = 0;
+  for (const word of tail.toLowerCase().split(/[^a-z]+/)) {
+    if (!word) continue;
+    starts.add(at);
+    at += word.length;
+  }
+  const hit = ALIASES.find(([alias]) => raw.endsWith(alias) && (alias.length > SHORT || starts.has(raw.length - alias.length)));
   return { families: hit ? hit[1] : [], raw };
 }
 
 function build(prefix: string, m: RegExpExecArray): CaseNo {
   const { families, raw } = familiesOf(prefix);
+  const suffix = m[2]?.toUpperCase();
+  // Lahore and Islamabad number bail petitions as criminal miscellaneous cases with a "B" ("Crl. Misc. 4521-B/2026").
+  const all = suffix === 'B' && families.includes('crlmisc') && !families.includes('bail') ? [...families, 'bail'] : families;
   return {
-    family: families[0] ?? raw,
-    families: families.length ? families : [raw],
+    family: all[0] ?? raw,
+    families: all.length ? all : [raw],
     number: String(Number(m[1])),
-    suffix: m[2]?.toUpperCase(),
+    suffix,
     year: m[3],
   };
 }

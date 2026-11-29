@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { pdfText } from './import-shc-judgments.mjs';
-import { bench, caseNumber, LAWS, openingSummary, parseDate, parties, splitJudgment, subjects, titleCase } from './import-sc-judgments.mjs';
+import { bench, caseNumber, LAWS, openingSummary, parseDate, parties, splitJudgment, subjects, THIS_YEAR, titleCase } from './import-sc-judgments.mjs';
 
 const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const decisionDate = /(?:date(?:s)?\s+of\s+(?:decision|judg[em]+nt|announcement|order|hearing\s*(?:and|&)\s*decision)|(?:decided|announced)\s+on|judg[em]+nt\s+announced(?:\s+on)?)\s*[:.\-–—]*\s*([^\n]{1,45}|\n[^\n]{1,45})/gi;
@@ -35,7 +35,12 @@ function readable(text) {
     && (text.match(/[\uFFFD\uE000-\uF8FF]/g)?.length ?? 0) / text.length < 0.015;
 }
 
-export async function importJudgments(court, dir = path.join('.cache', court)) {
+/**
+ * Build public/caselaw/<court>/ from the cache filled by fetch-<court>-judgments.mjs.
+ * With `merge`, judgments already in the committed index whose PDF is not in this cache are kept as they are,
+ * so a cache holding only this week's downloads adds to the library instead of replacing it.
+ */
+export async function importJudgments(court, dir = path.join('.cache', court), { merge = false } = {}) {
   const out = path.join('public', 'caselaw', court);
   const listing = JSON.parse(await fs.readFile(path.join(dir, 'listing.json'), 'utf8'));
   await fs.mkdir(out, { recursive: true });
@@ -68,7 +73,7 @@ export async function importJudgments(court, dir = path.join('.cache', court)) {
     const date = validDate(row.date)
       || [...frontText.matchAll(decisionDate)].map((match) => validDate(match[1])).find(Boolean);
     const year = row.citation?.match(/^(19[4-9]\d|20[0-2]\d)\b/)?.[1];
-    const knownYear = year && Number(year) >= 1947 && Number(year) <= 2026 ? year : '';
+    const knownYear = year && Number(year) >= 1947 && Number(year) <= THIS_YEAR ? year : '';
     const caseNo = row.caseNo || caseNumber(front);
     const caption = captionOf(row.title);
     const title = / v\. /i.test(caption) ? caption : parties(front) || caption || caseNo || 'Judgment';
@@ -95,6 +100,18 @@ export async function importJudgments(court, dir = path.join('.cache', court)) {
       citation: row.citation || '', seat: seat ? titleCase(seat) : '', outcome: '', reported: !!row.reported, hasText: true,
     });
     await fs.writeFile(path.join(out, `${id}.json`), JSON.stringify({ id, header, body }));
+  }
+  if (merge) {
+    let previous = [];
+    try {
+      previous = JSON.parse(await fs.readFile(path.join(out, 'index.json'), 'utf8'));
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+    const fresh = new Set(index.map((row) => row.id));
+    const kept = previous.filter((row) => !fresh.has(row.id));
+    console.log(`${court}: ${index.length - (previous.length - kept.length)} new, ${kept.length} kept from the committed index`);
+    index.push(...kept);
   }
   if (!index.length) throw new Error(`${court}: no readable judgments; existing index kept`);
   index.sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id));

@@ -1,5 +1,5 @@
 /** Download judgments linked by the Lahore High Court's official reporting pages. */
-import { fetchJudgments, hrefOf, listingText, rowsOf, textOf, yearRange } from './high-court-fetch.mjs';
+import { fetchJudgments, hrefOf, listingText, rowsOf, textOf, THIS_YEAR, yearRange } from './high-court-fetch.mjs';
 
 const base = 'https://data.lhc.gov.pk';
 const reported = '/reported_judgments/judgments_approved_for_reporting';
@@ -30,9 +30,9 @@ export function parseListing(html) {
   });
 }
 
-async function discover(years = yearRange(2010, 2026)) {
+async function discover(years = yearRange(2010, THIS_YEAR)) {
   const rows = new Map();
-  if (years.includes(2026)) {
+  if (years.includes(THIS_YEAR)) {
     for (const row of parseListing(await listingText(base + reported))) rows.set(row.n, row);
   }
   for (const year of years) {
