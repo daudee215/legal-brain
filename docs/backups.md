@@ -53,7 +53,7 @@ passphrase an artifact is noise. The workflow log prints only row counts and siz
   ```
   Open devices pick up the change on their own.
 - **A whole new Supabase project.** Run the SQL files in this order: `schema.sql`, `plans.sql`, `storage.sql`,
-  `role-guard.sql`, `status-links.sql`, `safety.sql`, `reminders.sql`, `admin.sql`. Then insert the rows from
+  `role-guard.sql`, `status-links.sql`, `safety.sql`, `reminders.sql`, `admin.sql`, `personal.sql`. Then insert the rows from
   `backup.json`, starting with `chambers`, then `members`, then the rest. Then upload the files from
   `out/files/` to the `chamber-files` bucket at the same paths.
   - Sign-in accounts (passwords) live in Supabase Auth and can't be exported. Each person signs up again

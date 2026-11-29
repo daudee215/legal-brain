@@ -90,3 +90,16 @@ test('a judgment from Pakistan Case Law retains its citation, court and source',
   await expect(page.getByText('Personal contact numbers have been redacted.')).toBeVisible();
   await expect(page.getByText('[contact number redacted]', { exact: false }).first()).toBeVisible();
 });
+
+test('a judgment can be bookmarked and found under Bookmarked', async ({ page }) => {
+  await page.goto('/app/case-law/read/?id=sc-crl-p-l-a-1290-2021');
+  await page.getByRole('button', { name: /^Bookmark: Muhammad Shoaib/ }).click();
+  await expect(page.getByRole('button', { name: /^Remove bookmark: Muhammad Shoaib/ })).toHaveAttribute('aria-pressed', 'true');
+  await page.goto('/app/case-law/');
+  await page.getByRole('tab', { name: 'Bookmarked (1)' }).click();
+  await expect(page.getByText('1 judgment', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Muhammad Shoaib v. The State & another' })).toBeVisible();
+  // Unbookmark from the list: it leaves the Bookmarked tab.
+  await page.getByRole('button', { name: /^Remove bookmark: Muhammad Shoaib/ }).click();
+  await expect(page.getByText('No bookmarks yet')).toBeVisible();
+});

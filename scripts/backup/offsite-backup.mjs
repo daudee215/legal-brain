@@ -23,6 +23,7 @@ export const TABLES = [
   ['chamber_billing', 'chamber_id'],
   ['chamber_activity', 'id'],
   ['status_links', 'token'],
+  ['user_private', 'user_id'],
 ];
 export const BUCKET = 'chamber-files';
 const PAGE = 500;

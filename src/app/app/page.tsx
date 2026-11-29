@@ -8,6 +8,7 @@ import {
   AttentionCard,
   CaseBreakdown,
   FeesCard,
+  FeesHiddenCard,
   KpiTile,
   TodayHearings,
   UpcomingList,
@@ -25,11 +26,13 @@ import { nextCourtDay, remindersFor } from '../../lib/reminders';
 import { can } from '../../lib/permissions';
 import { caseStats, feeSummary, hearingLoad, hearingsOn, listCases, listClients, listCourts, recentActivity, upcomingHearings } from '../../lib/repo';
 import { useData } from '../../lib/useData';
+import { setHidden, usePersonal } from '../../lib/personal';
 
 export default function DashboardPage() {
   const { t: tr } = useLang();
   const { member, role } = useRole();
   const toast = useToast();
+  const personal = usePersonal();
   const data = useData(async () => {
     const t = todayKey();
     const [today, week, stats, courts, load, fees, activity, cases, nextUp] = await Promise.all([
@@ -57,6 +60,8 @@ export default function DashboardPage() {
   const past = counts.slice(16, 31);
   const ahead = counts.slice(30, 45);
   const seeFees = can(role, 'billing');
+  const feesHidden = personal.hidden.includes('fees');
+  const showFeeTile = seeFees && !feesHidden;
   const weekTotal = counts.slice(30, 37).reduce((a, b) => a + b, 0);
 
   return (
@@ -92,7 +97,7 @@ export default function DashboardPage() {
           <KpiTile id="week" label={tr('dash.listingsWeek')} value={weekTotal} hint={tr('dash.next7')} icon={CalendarClock} spark={ahead} />
         </StaggerItem>
         <StaggerItem>
-          {seeFees ? (
+          {showFeeTile ? (
             <KpiTile id="fees" label={tr('dash.feesOutstanding')} value={fees.outstanding} prefix="Rs " hint={tr('dash.ofAgreed', { n: fees.agreed.toLocaleString('en-PK') })} icon={Wallet} />
           ) : (
             <KpiTile id="decided" label={tr('dash.decided')} value={stats.byStatus.decided + stats.byStatus.disposed} hint={tr('dash.closed')} icon={Wallet} />
@@ -112,7 +117,7 @@ export default function DashboardPage() {
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.6fr_1fr]">
         <CaseBreakdown stats={stats} courts={courts} />
-        {seeFees ? <FeesCard {...fees} /> : <AttentionCard cases={cases} />}
+        {!seeFees ? <AttentionCard cases={cases} /> : feesHidden ? <FeesHiddenCard onShow={() => setHidden('fees', false)} /> : <FeesCard {...fees} onHide={() => setHidden('fees', true)} />}
       </div>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">

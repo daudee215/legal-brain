@@ -18,7 +18,9 @@ import { Loading } from '../../../components/ui/Loading';
 import type { DocFile } from '../../../types';
 import { tooBigMessage } from '../../../lib/cloud/storage';
 import { DOC_FOLDERS, ScanToPdf } from '../../../components/docs/ScanToPdf';
-import { Camera } from 'lucide-react';
+import { BookCopy, Camera, FolderLock } from 'lucide-react';
+import { PaperBookBuilder } from '../../../components/docs/PaperBookBuilder';
+import { tabFromUrl } from '../../../components/shell/Redirect';
 
 const FOLDERS = ['All', ...DOC_FOLDERS];
 
@@ -131,7 +133,6 @@ function DocumentsPageBody({ db }: { db: Snapshot }) {
 
   return (
     <>
-      <PageHeader title={t('docs.title', undefined, 'Documents')} subtitle={t('docs.subtitle', undefined, 'Pleadings, orders and evidence for every case.')} />
       <p className="mb-6 inline-flex items-center gap-2 rounded-full bg-ok/10 px-3 py-1 text-sm text-ok">
         <Lock className="h-4 w-4" />{' '}
         {inCloud
@@ -354,8 +355,51 @@ function DocumentsPageBody({ db }: { db: Snapshot }) {
   );
 }
 
+const TABS = ['files', 'paperbook'] as const;
+type Tab = (typeof TABS)[number];
+
+/** Documents: the chamber's files, and the paper-book builder that merges them into one indexed PDF. */
 export default function DocumentsPage() {
   const db = useData(() => snapshot());
-  if (!db) return <Loading />;
-  return <DocumentsPageBody db={db} />;
+  const { role } = useRole();
+  const { t } = useLang();
+  const [tab, setTab] = useState<Tab>('files');
+  const canBuild = can(role, 'drafting');
+  useEffect(() => {
+    const v = tabFromUrl(TABS);
+    if (v) setTab(v);
+  }, []);
+  const pick = (v: Tab) => {
+    setTab(v);
+    window.history.replaceState(null, '', v === 'files' ? '/app/documents/' : `/app/documents/?tab=${v}`);
+  };
+  const tabs = [
+    { id: 'files' as const, label: t('docs.tab.files', undefined, 'Files'), icon: FolderLock },
+    ...(canBuild ? [{ id: 'paperbook' as const, label: t('docs.tab.paperbook', undefined, 'Paper book'), icon: BookCopy }] : []),
+  ];
+  const shown: Tab = tab === 'paperbook' && !canBuild ? 'files' : tab;
+  return (
+    <>
+      <PageHeader title={t('docs.title', undefined, 'Documents')} subtitle={t('docs.subtitle', undefined, 'Pleadings, orders and evidence for every case.')} />
+      {tabs.length > 1 && (
+        <div role="tablist" aria-label={t('docs.title', undefined, 'Documents')} className="mb-6 flex flex-wrap gap-2">
+          {tabs.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={shown === id}
+              onClick={() => pick(id)}
+              className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition ${
+                shown === id ? 'border-bronze bg-bronze text-ivory shadow-sm' : 'border-line bg-paper text-ink hover:border-bronze/40'
+              }`}
+            >
+              <Icon className="h-4 w-4" aria-hidden /> {label}
+            </button>
+          ))}
+        </div>
+      )}
+      {shown === 'paperbook' ? <PaperBookBuilder /> : db ? <DocumentsPageBody db={db} /> : <Loading />}
+    </>
+  );
 }

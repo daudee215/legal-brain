@@ -103,3 +103,25 @@ test('old Tools, Deadlines and Studio links land on their new pages', async ({ p
   await page.goto('/app/studio/');
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
 });
+
+test('Paper Book lives inside Documents, and old links land on its tab', async ({ page }) => {
+  await page.goto('/app/paper-book/');
+  await expect(page).toHaveURL(/\/app\/documents\/\?tab=paperbook/);
+  await expect(page.getByRole('tab', { name: 'Paper book' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByText('Title page')).toBeVisible();
+  await page.getByRole('tab', { name: 'Files' }).click();
+  await expect(page).toHaveURL(/\/app\/documents\/$/);
+  await expect(page.getByRole('link', { name: 'Paper Book' })).toHaveCount(0);
+});
+
+test('the dashboard Fees card can be hidden and shown again, and stays hidden after a reload', async ({ page }) => {
+  await page.goto('/app/');
+  await expect(page.getByText('Fees outstanding')).toBeVisible();
+  await page.getByRole('button', { name: 'Hide fees from the dashboard' }).click();
+  await expect(page.getByText(/Fees are hidden on your dashboard/)).toBeVisible();
+  await expect(page.getByText('Fees outstanding')).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByText(/Fees are hidden on your dashboard/)).toBeVisible();
+  await page.getByRole('button', { name: 'Show fees on the dashboard' }).click();
+  await expect(page.getByText('Fees outstanding')).toBeVisible();
+});

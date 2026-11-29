@@ -31,7 +31,7 @@ export const ROUTES = [
   '/app/deadlines/',
   '/app/tasks/',
   '/app/precedents/',
-  '/app/paper-book/',
+
   '/app/munshi/',
   '/app/settings/',
   '/app/account/',

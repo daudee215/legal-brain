@@ -1,7 +1,6 @@
 import {
   BookMarked,
   BookOpen,
-  BookCopy,
   CalendarCheck2,
   Hourglass,
   Settings,
@@ -51,7 +50,6 @@ export const NAV: NavItem[] = [
   { href: '/app/library/', label: 'Law Books', icon: Library, action: 'library', group: 'Research', hint: 'Your private library' },
   { href: '/app/news/', label: 'Legal News', icon: Newspaper, group: 'Research', hint: 'News & notifications' },
   { href: '/app/drafting/', label: 'Legal Drafting', icon: FilePen, action: 'drafting', group: 'Office', hint: 'Petitions & applications' },
-  { href: '/app/paper-book/', label: 'Paper Book', icon: BookCopy, action: 'drafting', group: 'Office', hint: 'Merge, index, number PDFs' },
   { href: '/app/chamber/', label: 'Chamber', icon: Users, action: 'team.view', group: 'Office', hint: 'Team & roles' },
   { href: '/app/munshi/', label: 'Munshi Mode', icon: Smartphone, group: 'Office', hint: 'Simple Urdu screen for the clerk' },
   { href: '/app/settings/', label: 'Settings', icon: Settings, action: 'studio', group: 'Office', hint: 'Studio, data & backup' },

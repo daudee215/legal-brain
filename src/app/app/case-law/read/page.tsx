@@ -8,6 +8,7 @@ import { Loading } from '../../../../components/ui/Loading';
 import { citationLine, libraryCourt, loadJudgmentText, loadOfficialJudgments, type JudgmentText, type OfficialJudgment } from '../../../../lib/caselaw';
 import { formatPk } from '../../../../lib/dates';
 import { listStatutes } from '../../../../lib/repo';
+import { BookmarkButton } from '../../../../components/caselaw/BookmarkButton';
 import { useData } from '../../../../lib/useData';
 
 /** Wrap each match of `find` in <mark>. */
@@ -111,6 +112,7 @@ export default function ReadJudgmentPage() {
           </p>
         )}
         <div className="mt-4 flex flex-wrap gap-2 print:hidden">
+          <BookmarkButton id={j.id} title={j.title} withLabel />
           <button className={btn.ghost} onClick={copy}>
             {copied ? <Check className="h-4 w-4" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />} {copied ? 'Copied' : 'Copy citation'}
           </button>

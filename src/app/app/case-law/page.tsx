@@ -10,11 +10,13 @@ import { formatPk } from '../../../lib/dates';
 import { snapshot, type Snapshot } from '../../../lib/repo';
 import { searchItems } from '../../../lib/search';
 import { useData } from '../../../lib/useData';
+import { usePersonal } from '../../../lib/personal';
+import { BookmarkButton } from '../../../components/caselaw/BookmarkButton';
 import type { Judgment } from '../../../types';
 
 const PAGE = 25;
-type Source = 'all' | LibraryCourtId | 'demo';
-const SOURCES: Source[] = ['all', ...LIBRARY_COURTS.map((court) => court.id), 'demo'];
+type Source = 'all' | LibraryCourtId | 'saved' | 'demo';
+const SOURCES: Source[] = ['all', ...LIBRARY_COURTS.map((court) => court.id), 'saved', 'demo'];
 
 function readParams() {
   try {
@@ -50,9 +52,12 @@ function JudgmentCard({ j, court, href, demo }: { j: Row; court?: string; href: 
         {j.sourceName && <Badge tone="ink">{j.sourceName}</Badge>}
         {demo && <DemoBadge text="Demo example" />}
       </div>
-      <Link href={href} className="mt-2 block font-serif text-lg font-semibold hover:text-bronze">
-        {j.title}
-      </Link>
+      <div className="mt-2 flex items-start justify-between gap-3">
+        <Link href={href} className="block font-serif text-lg font-semibold hover:text-bronze">
+          {j.title}
+        </Link>
+        {!demo && <BookmarkButton id={j.id} title={j.title} />}
+      </div>
       {j.judges.length > 0 && <p className="mt-0.5 text-xs text-ink-soft">{j.judges.join(', ')}</p>}
       <p className="mt-2 font-reading text-sm text-ink-soft">{j.summary}</p>
       {j.outcome && <p className="mt-2 text-xs text-ink-soft">Result: <span className="font-medium text-ink">{j.outcome}</span></p>}
@@ -78,6 +83,7 @@ function CaseLawPageBody({ db }: { db: Snapshot }) {
   const [subject, setSubject] = useState('');
   const [law, setLaw] = useState('');
   const [shown, setShown] = useState(PAGE);
+  const { bookmarks } = usePersonal();
 
   useEffect(() => {
     const p = readParams();
@@ -94,8 +100,13 @@ function CaseLawPageBody({ db }: { db: Snapshot }) {
   useEffect(() => setShown(PAGE), [q, year, subject, law, source]);
 
   const list = useMemo<Row[]>(
-    () => (source === 'demo' ? db.judgments : (official ?? []).filter((j) => source === 'all' || j.courtId === source)),
-    [source, official, db.judgments],
+    () =>
+      source === 'demo'
+        ? db.judgments
+        : source === 'saved'
+          ? (official ?? []).filter((j) => bookmarks.includes(j.id))
+          : (official ?? []).filter((j) => source === 'all' || j.courtId === source),
+    [source, official, db.judgments, bookmarks],
   );
   const count = (c: string) => (official ?? []).filter((j) => j.courtId === c).length;
   const years = useMemo(() => [...new Set(list.map((j) => j.date.slice(0, 4)).filter(Boolean))].sort().reverse(), [list]);
@@ -140,6 +151,9 @@ function CaseLawPageBody({ db }: { db: Snapshot }) {
             {official ? ` (${fmt(count(c.id))})` : ''}
           </button>
         ))}
+        <button role="tab" aria-selected={source === 'saved'} className={tabCls(source === 'saved')} onClick={() => setSource('saved')}>
+          Bookmarked ({bookmarks.length})
+        </button>
         <button role="tab" aria-selected={source === 'demo'} className={tabCls(source === 'demo')} onClick={() => setSource('demo')}>
           Demo examples ({db.judgments.length})
         </button>
@@ -179,6 +193,8 @@ function CaseLawPageBody({ db }: { db: Snapshot }) {
         <Loading />
       ) : source !== 'demo' && failed ? (
         <EmptyState title="Couldn’t load the judgments" body="Check your internet connection and open this page again." />
+      ) : rows.length === 0 && source === 'saved' && !q && !year && !subject && !law ? (
+        <EmptyState title="No bookmarks yet" body="Tap the bookmark button on any judgment to keep it here. Only you can see your bookmarks." />
       ) : rows.length === 0 ? (
         <EmptyState title="No judgments match" body="Try different words, or clear the subject and year filters." />
       ) : (

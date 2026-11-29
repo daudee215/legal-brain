@@ -3,6 +3,8 @@ import type { Entry } from './i18n-dict';
 /** Urdu for the docs screens. Keys are prefixed `docs.`. */
 export const DOCS = {
   'docs.title': { en: 'Documents', ur: 'دستاویزات' },
+  'docs.tab.files': { en: 'Files', ur: 'فائلیں' },
+  'docs.tab.paperbook': { en: 'Paper book', ur: 'پیپر بک' },
   'docs.subtitle': { en: 'Pleadings, orders and evidence for every case.', ur: 'ہر مقدمے کی پلیڈنگز، عدالتی احکامات اور ثبوت۔' },
   'docs.lockCloud': {
     en: 'Shared privately with your chamber · a copy stays on this device for offline use',

@@ -6,6 +6,7 @@ import { cloudEnabled, supabase } from '../../lib/cloud/client';
 import { needsMfa } from '../../lib/cloud/mfa';
 import { watchPendingUploads } from '../../lib/cloud/storage';
 import { getSyncStatus, startSync, stopSync, subscribeSync, type SyncState } from '../../lib/cloud/sync';
+import { resetPersonal } from '../../lib/personal';
 import { getMode, subscribe } from '../../lib/store';
 
 /**
@@ -118,6 +119,7 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
   const signOut = useCallback(async () => {
     run.current++;
     await cloudSignOut();
+    resetPersonal();
     setEmail('');
     setPhase('off');
   }, []);

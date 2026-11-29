@@ -2,6 +2,8 @@
 
 import { motion } from 'framer-motion';
 import {
+  Eye,
+  EyeOff,
   AlertTriangle,
   ArrowRight,
   ArrowUpRight,
@@ -314,12 +316,41 @@ export function CaseBreakdown({ stats, courts }: { stats: CaseStats; courts: Cou
   );
 }
 
-export function FeesCard({ agreed, received, outstanding, rows }: { agreed: number; received: number; outstanding: number; rows: (FeeRow & { case: Case })[] }) {
+/** The Fees card can be hidden, so client names and amounts are not on screen in front of visitors. */
+function HideFees({ onHide }: { onHide?: () => void }) {
+  const { t: tr } = useLang();
+  if (!onHide) return null;
+  return (
+    <button type="button" onClick={onHide} className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm text-ink-soft hover:bg-line/50 hover:text-ink" aria-label={tr('dash.hideFees')}>
+      <EyeOff className="h-4 w-4" aria-hidden /> {tr('dash.hide')}
+    </button>
+  );
+}
+
+export function FeesHiddenCard({ onShow }: { onShow: () => void }) {
+  const { t: tr } = useLang();
+  return (
+    <Card>
+      <CardTitle
+        action={
+          <button type="button" onClick={onShow} className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm text-bronze hover:bg-line/50" aria-label={tr('dash.showFees')}>
+            <Eye className="h-4 w-4" aria-hidden /> {tr('dash.show')}
+          </button>
+        }
+      >
+        {tr('dash.fees')}
+      </CardTitle>
+      <p className="text-sm text-ink-soft">{tr('dash.feesHidden')}</p>
+    </Card>
+  );
+}
+
+export function FeesCard({ agreed, received, outstanding, rows, onHide }: { agreed: number; received: number; outstanding: number; rows: (FeeRow & { case: Case })[]; onHide?: () => void }) {
   const { t: tr } = useLang();
   if (agreed === 0) {
     return (
       <Card>
-        <CardTitle>{tr('dash.fees')}</CardTitle>
+        <CardTitle action={<HideFees onHide={onHide} />}>{tr('dash.fees')}</CardTitle>
         <EmptyState title={tr('dash.noFees')} body={tr('dash.noFeesBody')} />
       </Card>
     );
@@ -327,7 +358,14 @@ export function FeesCard({ agreed, received, outstanding, rows }: { agreed: numb
   const due = rows.filter((r) => r.outstanding > 0).slice(0, 4);
   return (
     <Card>
-      <CardTitle action={<Link href="/app/cases/" className="text-sm text-bronze hover:underline">{tr('dash.byCase')}</Link>}>{tr('dash.fees')}</CardTitle>
+      <CardTitle
+        action={
+          <span className="flex items-center gap-1">
+            <Link href="/app/cases/" className="px-1 text-sm text-bronze hover:underline">{tr('dash.byCase')}</Link>
+            <HideFees onHide={onHide} />
+          </span>
+        }
+      >{tr('dash.fees')}</CardTitle>
       <div className="flex items-center gap-5">
         <Ring value={received / agreed} label={tr('dash.collected')} />
         <dl className="min-w-0 space-y-2 text-sm">
