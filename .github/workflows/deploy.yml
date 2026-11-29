@@ -11,16 +11,17 @@ on:
     - cron: '30 13 * * *'
     - cron: '30 16 * * *'
     - cron: '0 2 * * 1-5'
-  # Pick up Lahore / Punjab lists as soon as the Pakistan runner has fetched them.
+  # Pick up Lahore / Punjab lists as soon as the Pakistan runner has fetched them, and the Karachi
+  # district court lists when their own (long) job finishes.
   workflow_run:
-    workflows: ['Cause lists (Pakistan runner)']
+    workflows: ['Cause lists (Pakistan runner)', 'Cause lists (Sindh district courts)']
     types: [completed]
 
 permissions:
   contents: read
   pages: write
   id-token: write
-  actions: read # to download the Pakistan runner's cause-list artifact
+  actions: read # to download the Pakistan runner's and Sindh district-courts job's cause-list artifacts
 
 concurrency:
   group: pages
@@ -50,28 +51,35 @@ jobs:
         continue-on-error: true
         timeout-minutes: 5
         run: node scripts/causelists/restore.mjs --site https://wakeelpropk.com --out public/cause-lists
-      - name: Download the Pakistan runner's latest cause lists (if any)
+      - name: Download the latest cause lists of the Pakistan runner and the Sindh district-courts job (if any)
         continue-on-error: true
-        timeout-minutes: 3
+        timeout-minutes: 4
         env:
           GH_TOKEN: ${{ github.token }}
-          RUN_ID: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.id || '' }}
+          # The run that triggered this deploy (if any) is used for its own workflow; the other one's latest successful run otherwise.
+          TRIGGER_ID: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.id || '' }}
+          TRIGGER_PATH: ${{ github.event.workflow_run.path || '' }}
         run: |
-          id="$RUN_ID"
-          if [ -z "$id" ]; then
-            id=$(gh run list -R "$GITHUB_REPOSITORY" --workflow causelists-pk.yml --status success --limit 1 --json databaseId -q '.[0].databaseId' 2>/dev/null || true)
-          fi
-          if [ -n "$id" ]; then
-            gh run download "$id" -R "$GITHUB_REPOSITORY" -n causelists-pk -D .pk-causelists 2>/dev/null || echo "no Pakistan cause-list artifact in run $id"
-          else
-            echo "no Pakistan runner results yet"
-          fi
+          fetch_artifact() { # <workflow file> <artifact name> <directory>
+            id=""
+            case "$TRIGGER_PATH" in *"/$1") id="$TRIGGER_ID" ;; esac
+            if [ -z "$id" ]; then
+              id=$(gh run list -R "$GITHUB_REPOSITORY" --workflow "$1" --status success --limit 1 --json databaseId -q '.[0].databaseId' 2>/dev/null || true)
+            fi
+            if [ -n "$id" ]; then
+              gh run download "$id" -R "$GITHUB_REPOSITORY" -n "$2" -D "$3" 2>/dev/null || echo "no $2 artifact in run $id"
+            else
+              echo "no $1 results yet"
+            fi
+          }
+          fetch_artifact causelists-pk.yml causelists-pk .pk-causelists
+          fetch_artifact causelists-sindh-district.yml causelists-sindh-district .sd-causelists
       - name: Fetch cause lists
         continue-on-error: true
         timeout-minutes: 15
         env:
           SHC_ADVOCATE: ${{ secrets.SHC_ADVOCATE }}
-        run: node scripts/causelists/fetch.mjs --out public/cause-lists --merge-from .pk-causelists
+        run: node scripts/causelists/fetch.mjs --out public/cause-lists --merge-from .pk-causelists,.sd-causelists
 
       - run: npm run build
         env:

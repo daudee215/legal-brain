@@ -155,6 +155,25 @@ test('a Word .docx draft is read on the device, with its list numbering', async 
   await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Bail');
 });
 
+test('dark mode: the draft stays dark ink on white paper and passes the accessibility checks', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.addInitScript(() => window.localStorage.setItem('lb.theme', 'dark'));
+  await page.goto('/app/drafting/t-bail/', { waitUntil: 'networkidle' });
+  await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+  const sheet = page.locator('.legal-sheet');
+  await expect(sheet).not.toBeEmpty();
+  const colours = await sheet.evaluate((el) => {
+    const paper = el.closest('[data-testid="draft-paper"]')!;
+    return { ink: getComputedStyle(el).color, paper: getComputedStyle(paper).backgroundColor };
+  });
+  expect(colours.paper).toBe('rgb(255, 255, 255)');
+  // Dark ink: every channel well below the white paper (the light-mode ink is rgb(58, 42, 29)).
+  const [r, g, b] = colours.ink.match(/\d+/g)!.map(Number);
+  expect(Math.max(r, g, b)).toBeLessThan(100);
+  const a = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  expect(a.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`)).toEqual([]);
+});
+
 test('a pasted draft works too, and the review step passes the accessibility checks', async ({ page }) => {
   await page.goto('/app/drafting/new/', { waitUntil: 'networkidle' });
   const a = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();

@@ -1,0 +1,52 @@
+name: Cause lists (Sindh district courts)
+
+# Karachi's five district court lists (South, West, East, Central, Malir) come from the official Sindh
+# district courts site, which answers one courtroom at a time (~240 courtrooms, 3–8 s each). A full run
+# takes 20–40 minutes, too long for the deploy job, so it has its own schedule. One request at a time with
+# a pause in between, retries with backoff, and the script stops starting new requests after 50 minutes.
+# Nothing is committed: the day files go up as an artifact and the deploy workflow picks them up when
+# this finishes (the same way as the Pakistan runner's lists).
+#
+# Times are UTC (Pakistan is UTC+5). District courts sit Monday to Saturday.
+
+on:
+  workflow_dispatch:
+    inputs:
+      day:
+        description: 'Which day to fetch: next (the next court day) or today'
+        required: false
+        default: next
+        type: choice
+        options: [next, today]
+  schedule:
+    - cron: '0 14 * * 0-5' # 19:00 PKT Sun–Fri — the next court day's lists (Mon–Sat)
+    - cron: '30 0 * * 1-6' # 05:30 PKT Mon–Sat — today's lists again, with late additions
+
+permissions:
+  contents: read
+
+concurrency:
+  group: causelists-sindh-district
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # The fetcher needs no packages (plain fetch + regex), so there is no npm install.
+      - name: Fetch the Karachi district court cause lists
+        env:
+          DAY: ${{ github.event.inputs.day || (github.event.schedule == '30 0 * * 1-6' && 'today') || 'next' }}
+          SINDH_DISTRICT_MAX_MINUTES: '50'
+        run: node scripts/causelists/fetch.mjs --group sindh-district --day "$DAY" --out sd-out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: causelists-sindh-district
+          path: sd-out/
+          retention-days: 3
+          if-no-files-found: ignore

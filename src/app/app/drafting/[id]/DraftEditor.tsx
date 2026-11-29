@@ -123,7 +123,7 @@ function DraftEditorBody({ id, db }: { id: string; db: Snapshot }) {
             </button>
           </div>
         </form>
-        <div className="print-area min-w-0 overflow-x-auto rounded-2xl border border-line bg-white p-6 shadow-sm sm:p-12">
+        <div className="print-area paper-sheet min-w-0 overflow-x-auto rounded-2xl border border-line bg-white p-6 shadow-sm sm:p-12" data-testid="draft-paper">
           <div className="legal-sheet mx-auto max-w-[680px] text-[15px] text-ink">{text}</div>
         </div>
       </div>

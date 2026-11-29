@@ -6,6 +6,9 @@
  *   node scripts/causelists/fetch.mjs --courts ihc,phc --dates 2026-11-24
  *   PK_NETWORK=1 node scripts/causelists/fetch.mjs --pk --out pk-out   # Pakistan-only courts (self-hosted runner)
  *   node scripts/causelists/fetch.mjs --merge-from .pk-causelists      # also take files fetched by the PK runner
+ *   node scripts/causelists/fetch.mjs --group sindh-district --day next --out sd-out   # Karachi district courts (own workflow)
+ *
+ * --merge-from takes a comma-separated list of directories. --day (today | next) fetches one district-court day.
  *
  * Courts are fetched one at a time with a pause between requests. Every adapter fails soft: an error is logged,
  * nothing is written for that court/day and the others carry on. The process always exits 0 so it can never
@@ -20,10 +23,14 @@ import { fetchFcc } from './adapters/fcc.mjs';
 import { fetchPhc } from './adapters/phc.mjs';
 import { fetchShc } from './adapters/shc.mjs';
 import { fetchLhc, fetchPunjab } from './adapters/pakistan-only.mjs';
+import { districtDay, fetchSindhDistrict, SINDH_DISTRICTS } from './adapters/sindh-district.mjs';
 
 const KEEP_DAYS = 5;
 
-/** File court ids are the app's court ids (src/data/seed.ts). */
+/**
+ * File court ids are the app's court ids (src/data/courts.ts).
+ * Courts with a `group` are slow and fetched by their own workflow: they only run when that group is asked for.
+ */
 export const COURTS = [
   { id: 'ihc', fetch: (d) => fetchIhc(d, 'ihc') },
   { id: 'ict-east', fetch: (d) => fetchIhc(d, 'ict-east') },
@@ -37,10 +44,11 @@ export const COURTS = [
   { id: 'shc', fetch: (d) => fetchShc(d) },
   { id: 'lhc', pk: true, fetch: (d) => fetchLhc(d) },
   { id: 'cjl', pk: true, fetch: (d) => fetchPunjab(d) },
+  ...SINDH_DISTRICTS.map((x) => ({ id: x.id, group: 'sindh-district', fetch: (d) => fetchSindhDistrict(d, x.id) })),
 ];
 
 function args(argv) {
-  const out = { courts: null, dates: null, out: 'public/cause-lists', pk: false, mergeFrom: null };
+  const out = { courts: null, dates: null, out: 'public/cause-lists', pk: false, mergeFrom: null, group: null, day: null };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--courts') out.courts = argv[++i].split(',').map((s) => s.trim());
@@ -48,23 +56,32 @@ function args(argv) {
     else if (a === '--out') out.out = argv[++i];
     else if (a === '--pk') out.pk = true;
     else if (a === '--merge-from') out.mergeFrom = argv[++i];
+    else if (a === '--group') out.group = argv[++i];
+    else if (a === '--day') out.day = argv[++i];
   }
   return out;
 }
 
+/** Which courts a run covers: named ones, one slow group, the Pakistan-only ones, or (default) all the rest. */
+export function chooseCourts(opt) {
+  return COURTS.filter((c) =>
+    opt.courts ? opt.courts.includes(c.id) : opt.group ? c.group === opt.group : opt.pk ? c.pk : !c.pk && !c.group,
+  );
+}
+
 export async function run(argv = process.argv.slice(2)) {
   const opt = args(argv);
-  const days = opt.dates ?? targetDays();
+  const days = opt.dates ?? (opt.day ? [districtDay(opt.day)] : targetDays());
   const pkNet = process.env.PK_NETWORK === '1';
-  const chosen = COURTS.filter((c) => (opt.courts ? opt.courts.includes(c.id) : opt.pk ? c.pk : !c.pk));
+  const chosen = chooseCourts(opt);
   const summary = [];
 
-  if (opt.mergeFrom) {
+  for (const dir of (opt.mergeFrom ?? '').split(',').map((s) => s.trim()).filter(Boolean)) {
     try {
-      const n = mergeFrom(opt.mergeFrom, opt.out);
-      log('merge', `${n} file(s) taken from ${opt.mergeFrom}`);
+      const n = mergeFrom(dir, opt.out);
+      log('merge', `${n} file(s) taken from ${dir}`);
     } catch (e) {
-      log('merge', `skipped: ${e.message}`);
+      log('merge', `${dir} skipped: ${e.message}`);
     }
   }
 

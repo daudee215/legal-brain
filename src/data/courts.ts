@@ -18,4 +18,9 @@ export const courts: Court[] = [
   { id: 'phc-bannu', name: 'Peshawar High Court, Bannu Bench', shortName: 'PHC Bannu', level: 'HC', city: 'Bannu', statusUrl: 'https://www.peshawarhighcourt.gov.pk/app/site/4/p/Causelists_List.html' },
   { id: 'ict-east', name: 'District Courts Islamabad (East)', shortName: 'ICT East', level: 'District', city: 'Islamabad', statusUrl: 'https://mis.ihc.gov.pk/frmCausLst' },
   { id: 'ict-west', name: 'District Courts Islamabad (West)', shortName: 'ICT West', level: 'District', city: 'Islamabad', statusUrl: 'https://mis.ihc.gov.pk/frmCausLst' },
+  { id: 'karachi-south-district', name: 'District Courts Karachi (South)', shortName: 'Karachi South', level: 'District', city: 'Karachi', statusUrl: 'https://cases.districtcourtssindh.gos.pk/causelist' },
+  { id: 'karachi-east-district', name: 'District Courts Karachi (East)', shortName: 'Karachi East', level: 'District', city: 'Karachi', statusUrl: 'https://cases.districtcourtssindh.gos.pk/causelist' },
+  { id: 'karachi-west-district', name: 'District Courts Karachi (West)', shortName: 'Karachi West', level: 'District', city: 'Karachi', statusUrl: 'https://cases.districtcourtssindh.gos.pk/causelist' },
+  { id: 'karachi-central-district', name: 'District Courts Karachi (Central)', shortName: 'Karachi Central', level: 'District', city: 'Karachi', statusUrl: 'https://cases.districtcourtssindh.gos.pk/causelist' },
+  { id: 'karachi-malir-district', name: 'District Courts Karachi (Malir)', shortName: 'Karachi Malir', level: 'District', city: 'Karachi', statusUrl: 'https://cases.districtcourtssindh.gos.pk/causelist' },
 ];

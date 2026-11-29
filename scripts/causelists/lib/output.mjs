@@ -6,7 +6,7 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-export const DAY_FILE = /^[a-z][a-z0-9-]{1,20}\/\d{4}-\d{2}-\d{2}\.json$/;
+export const DAY_FILE = /^[a-z][a-z0-9-]{1,40}\/\d{4}-\d{2}-\d{2}\.json$/;
 
 export function readDay(file) {
   try {

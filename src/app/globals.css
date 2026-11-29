@@ -247,6 +247,20 @@ body {
   scrollbar-color: rgb(var(--glow) / 0.35) transparent;
 }
 
+/* A printable page: always white paper with dark ink, also in dark mode (like the printout). */
+.paper-sheet {
+  --paper: #ffffff;
+  --ink: #3a2a1d;
+  --ink-soft: #6b5a4a;
+  --bronze: #7f5430;
+  --line: #e3d8c8;
+  --danger: #a23b2a;
+  --ok: #3f6b45;
+  background-color: #ffffff;
+  color: var(--ink);
+  color-scheme: light;
+}
+
 .legal-sheet {
   font-family: var(--reading);
   white-space: pre-wrap;

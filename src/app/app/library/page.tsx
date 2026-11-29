@@ -1,6 +1,6 @@
 'use client';
 
-import { BookMarked, ExternalLink, Loader2, Pencil, Trash2, Upload } from 'lucide-react';
+import { BookMarked, ExternalLink, Landmark, Loader2, Pencil, Trash2, Upload } from 'lucide-react';
 import { attempt, Field, FormModal } from '../../../components/ui/Modal';
 import { updateBook } from '../../../lib/mutations';
 import type { Book } from '../../../types';
@@ -103,8 +103,27 @@ function LibraryPageBody({ db }: { db: Snapshot }) {
         title={t('library.title', undefined, 'Law Books')}
         subtitle={t('library.subtitle', undefined, 'A shared library of free official law for everyone, and your own private shelf of books you own.')}
       />
-      <SharedLibrary />
-      <section aria-labelledby="my-shelf-h">
+      {/* On a phone the shelf is far below the shared library: one tap to either section. */}
+      <nav aria-label={t('library.jump.aria', undefined, 'Go to a section')} className="-mt-2 mb-6">
+        <ul className="inline-flex gap-1 rounded-xl border border-line bg-paper p-1 text-sm">
+          <li>
+            <a href="#shared-library" className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3 py-2 font-medium hover:bg-line/50 focus-visible:outline-2 focus-visible:outline-bronze">
+              <Landmark className="h-4 w-4 text-bronze" aria-hidden />
+              {t('library.shared.title', undefined, 'Shared library')}
+            </a>
+          </li>
+          <li>
+            <a href="#my-shelf" className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3 py-2 font-medium hover:bg-line/50 focus-visible:outline-2 focus-visible:outline-bronze">
+              <BookMarked className="h-4 w-4 text-bronze" aria-hidden />
+              {t('library.shelf.title', undefined, 'My shelf')}
+            </a>
+          </li>
+        </ul>
+      </nav>
+      <div id="shared-library" className="scroll-mt-24">
+        <SharedLibrary />
+      </div>
+      <section id="my-shelf" aria-labelledby="my-shelf-h" className="scroll-mt-24">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <BookMarked className="h-5 w-5 text-bronze" aria-hidden />

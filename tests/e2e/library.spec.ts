@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from './fixtures';
 
 test('Law Books shows the shared library beside my shelf, with search, filters and the copyright note', async ({ page }) => {
@@ -27,6 +28,25 @@ test('Law Books shows the shared library beside my shelf, with search, filters a
   await page.getByRole('button', { name: 'Public-domain books' }).click();
   await expect(entries.first()).toContainText('Public domain');
   await expect(entries.first()).toContainText('Old edition');
+});
+
+test('on a phone, "My shelf" and "Shared library" are one tap away, and the page passes the accessibility checks', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/app/library/', { waitUntil: 'networkidle' });
+  const jump = page.getByRole('navigation', { name: 'Go to a section' });
+  const shelf = page.getByRole('heading', { name: 'My shelf' });
+  await expect(shelf).not.toBeInViewport();
+  await jump.getByRole('link', { name: 'My shelf' }).click();
+  await expect(page).toHaveURL(/#my-shelf$/);
+  await expect(shelf).toBeInViewport();
+  await jump.getByRole('link', { name: 'Shared library' }).click();
+  await expect(page.getByRole('heading', { name: 'Shared library' })).toBeInViewport();
+  const a = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  expect(a.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`)).toEqual([]);
+
+  await page.addInitScript(() => window.localStorage.setItem('lb.lang', 'ur'));
+  await page.reload();
+  await expect(page.getByRole('navigation', { name: 'حصے پر جائیں' }).getByRole('link', { name: 'میری شیلف' })).toBeVisible();
 });
 
 test('the shared library reads in Urdu', async ({ page }) => {

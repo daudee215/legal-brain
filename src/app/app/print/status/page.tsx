@@ -136,7 +136,7 @@ function Sheet({ id }: { id: string }) {
       <article
         lang={ur ? 'ur' : 'en'}
         dir={ur ? 'rtl' : 'ltr'}
-        className="print-area status-sheet mx-auto max-w-[780px] rounded-2xl border border-line bg-white p-8 text-ink shadow-sm sm:p-12"
+        className="print-area paper-sheet status-sheet mx-auto max-w-[780px] rounded-2xl border border-line bg-white p-8 text-ink shadow-sm sm:p-12"
         style={ur ? { fontFamily: URDU_FONT, lineHeight: 2.1 } : undefined}
       >
         <header className="border-b-2 border-bronze pb-4 text-center">

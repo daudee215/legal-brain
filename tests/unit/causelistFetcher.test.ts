@@ -6,7 +6,8 @@ import { parseCaseNo } from '../../src/lib/causeList';
 import { ihcBody, ihcDate, parseIhcResponse } from '../../scripts/causelists/adapters/ihc.mjs';
 import { fccCaseNo, fccPdfsFor, fccTitleInfo, parseFccPages } from '../../scripts/causelists/adapters/fcc.mjs';
 import { PHC_BENCHES, parsePhcPages, parseResultPage, phcCaseNo } from '../../scripts/causelists/adapters/phc.mjs';
-import { COURTS } from '../../scripts/causelists/fetch.mjs';
+import { chooseCourts, COURTS } from '../../scripts/causelists/fetch.mjs';
+import { districtDay, parseCourtOptions, parseSindhList, sindhCase, sindhDate, SINDH_DISTRICTS } from '../../scripts/causelists/adapters/sindh-district.mjs';
 import { courts } from '../../src/data/courts';
 import { parseLhc } from '../../scripts/causelists/adapters/pakistan-only.mjs';
 import { parseShcHtml, shcDate } from '../../scripts/causelists/adapters/shc.mjs';
@@ -193,6 +194,72 @@ describe('SHC adapter (SYNTHETIC fixture)', () => {
   });
   it('uses the court form date format', () => {
     expect(shcDate('2026-11-24')).toBe('24-Nov-2026');
+  });
+});
+
+describe('Sindh district courts adapter (real answer, trimmed and anonymised)', () => {
+  const list = parseSindhList(fx('sindh-district-2026-11-30.html'));
+
+  it('reads the court, the list date and every row of every jurisdiction table', () => {
+    expect(list.court).toBe('District & Sessions Judge, Karachi (South)');
+    expect(list.date).toBe('30-Nov-2026');
+    expect(list.entries).toHaveLength(15);
+    expect(list.entries[0]).toEqual({
+      bench: 'District & Sessions Judge, Karachi (South)',
+      srNo: 1,
+      caseNo: 'Criminal Bail Application 4948/2026',
+      title: 'Applicant 1 son of Father 1 v. The State',
+      stage: 'Next Waiting',
+    });
+    expect(list.entries.map((e) => e.srNo)).toEqual([1, 2, 3, 4, 5, 6, 1, 2, 3, 4, 5, 6, 1, 2, 3]);
+  });
+
+  it('writes case numbers the matcher understands (plural types, letter suffixes, a year inside the type)', () => {
+    const nos = list.entries.map((e) => e.caseNo);
+    expect(nos).toContain('Sindh Arms ACT, 2013 1472/2025');
+    expect(nos).toContain('Special Case Narcotics 1751-A/2024');
+    expect(nos).toContain('Civil Appeal 461/2026');
+    for (const e of list.entries) expect(parseCaseNo(e.caseNo), e.caseNo).not.toBeNull();
+    expect(parseCaseNo('Criminal Bail Application 4948/2026')).toMatchObject({ family: 'crlmisc', number: '4948', year: '2026' });
+    expect(parseCaseNo('Civil Appeal 461/2026')).toMatchObject({ family: 'ca', number: '461' });
+    expect(parseCaseNo('Special Case Narcotics 1751-A/2024')).toMatchObject({ number: '1751', suffix: 'A', year: '2024' });
+    expect(parseCaseNo('Sindh Arms ACT, 2013 1472/2025')).toMatchObject({ number: '1472', year: '2025' });
+    expect(sindhCase('Criminal Appeals 38/2026, A son of B V/S The State')).toEqual({ caseNo: 'Criminal Appeal 38/2026', title: 'A son of B v. The State' });
+    expect(parseCaseNo('Criminal Appeal 38/2026')).toMatchObject({ family: 'crlappeal' });
+  });
+
+  it('never keeps the advocate columns', () => {
+    expect(JSON.stringify(list.entries)).not.toMatch(/ADVOCATE|ADVO-|Section 24 CPC|Clifton/);
+  });
+
+  it('treats an empty courtroom as no list', () => {
+    expect(parseSindhList('<h3>IN THE COURT OF  <br>DAILY LIST (<b>)</b></h3>').entries).toEqual([]);
+  });
+
+  it('reads the courtroom list and builds the form date', () => {
+    expect(parseCourtOptions('[{"courtcode":"23","court_name":"District &amp; Sessions Judge, Karachi (South)"},{"courtcode":"","court_name":"x"}]')).toEqual([
+      { code: '23', name: 'District & Sessions Judge, Karachi (South)' },
+    ]);
+    expect(parseCourtOptions('{"error":1}')).toEqual([]);
+    expect(sindhDate('2026-11-30')).toBe('30-Nov-2026');
+  });
+
+  it('fetches one district-court day per run (Monday to Saturday)', () => {
+    // 2026-11-27 is a Friday; times are UTC (PKT = UTC+5).
+    expect(districtDay('next', new Date('2026-11-27T14:00:00Z'))).toBe('2026-11-28'); // Friday evening → Saturday
+    expect(districtDay('next', new Date('2026-11-28T14:00:00Z'))).toBe('2026-11-30'); // Saturday evening → Monday
+    expect(districtDay('today', new Date('2026-11-30T01:00:00Z'))).toBe('2026-11-30');
+    expect(districtDay('today', new Date('2026-11-29T01:00:00Z'))).toBe('2026-11-30'); // Sunday → Monday
+  });
+
+  it('runs the five Karachi districts only in their own group, under app court ids', () => {
+    const ids = SINDH_DISTRICTS.map((d) => d.id);
+    expect(ids).toEqual(['karachi-south-district', 'karachi-west-district', 'karachi-east-district', 'karachi-central-district', 'karachi-malir-district']);
+    expect(chooseCourts({ group: 'sindh-district' }).map((c) => c.id)).toEqual(ids);
+    const usual = chooseCourts({}).map((c) => c.id);
+    for (const id of ids) expect(usual).not.toContain(id);
+    expect(usual).toContain('ihc');
+    for (const id of ids) expect(courts.find((k) => k.id === id)).toMatchObject({ level: 'District', city: 'Karachi' });
   });
 });
 

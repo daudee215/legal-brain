@@ -6,6 +6,7 @@ export const LIBRARY = {
   'library.subtitle': { en: "A shared library of free official law for everyone, and your own private shelf of books you own.", ur: "سب کے لیے مفت سرکاری قانون کی مشترکہ لائبریری، اور آپ کی ملکیتی کتابوں کی آپ کی اپنی ذاتی شیلف۔" },
   'library.shelf.title': { en: "My shelf", ur: "میری شیلف" },
   'library.shared.title': { en: "Shared library", ur: "مشترکہ لائبریری" },
+  'library.jump.aria': { en: "Go to a section", ur: "حصے پر جائیں" },
   'library.shared.intro': { en: "Bare Acts, Gazette notifications, Law Commission reports and out-of-copyright books, gathered by Wakeel Pro for every lawyer. Each one opens from its official source.", ur: "بیئر ایکٹس، گزٹ نوٹیفکیشن، لاء کمیشن کی رپورٹیں اور وہ پرانی کتابیں جن کا کاپی رائٹ ختم ہو چکا ہے — Wakeel Pro نے ہر وکیل کے لیے جمع کی ہیں۔ ہر ایک اپنے سرکاری ذریعے سے کھلتی ہے۔" },
   'library.copyright.note': { en: "Only material that is free to share is listed: government publications, public-domain books and openly licensed works, each with its source and licence. We link to the official copies, and we never put copyrighted books, commentaries or law reports here. ", ur: "یہاں صرف وہ مواد ہے جسے بانٹنے کی اجازت ہے: سرکاری اشاعتیں، پبلک ڈومین کتابیں اور کھلے لائسنس والا کام، ہر ایک کے ساتھ اس کا ذریعہ اور لائسنس۔ ہم سرکاری نقل کا لنک دیتے ہیں، اور کاپی رائٹ والی کتابیں، شرحیں یا لاء رپورٹس یہاں کبھی نہیں رکھتے۔ " },
   'library.copyright.report': { en: "Report a copyright problem", ur: "کاپی رائٹ کے مسئلے کی اطلاع دیں" },
