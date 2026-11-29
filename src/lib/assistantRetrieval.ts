@@ -2,10 +2,16 @@
  * Finds the few library passages an AI answer should be grounded on: judgments (public/caselaw) and statute summaries
  * (src/data/library.ts via repo). Runs in the browser on files we already ship, so only the chosen short passages
  * ever leave the device with the question. Kept small on purpose: every passage costs tokens.
+ *
+ * When Smart search (src/lib/semantic) is already loaded on this device, judgments and statute sections are ranked
+ * by meaning blended with the keyword ranking, so an Urdu or loosely worded question still finds the right
+ * passages; otherwise the keyword ranking alone is used.
  */
 import type { Statute } from '../types';
 import { citationLine, officialHref, type JudgmentText, type OfficialJudgment } from './caselaw';
 import type { Passage } from '../../supabase/functions/assistant/core';
+import { fuseRanks, type SemanticHit } from './semantic/vectors';
+import { urduToEnglish } from './urduGlossary';
 
 export type { Passage };
 
@@ -19,50 +25,10 @@ const STOP = new Set(
   ),
 );
 
-/** Common Urdu legal words → the English our library is written in. */
-const URDU: [string, string[]][] = [
-  ['ضمانت', ['bail']],
-  ['قبل از گرفتاری', ['pre-arrest', 'bail']],
-  ['قتل', ['qatl', 'murder', '302']],
-  ['طلاق', ['talaq', 'divorce']],
-  ['خلع', ['khula']],
-  ['نان نفقہ', ['maintenance']],
-  ['خرچہ', ['maintenance']],
-  ['حضانت', ['custody']],
-  ['تحویل', ['custody']],
-  ['کرایہ', ['rent', 'tenant']],
-  ['بے دخلی', ['ejectment', 'eviction']],
-  ['وراثت', ['inheritance', 'succession']],
-  ['جائیداد', ['property']],
-  ['زمین', ['land']],
-  ['معاہدہ', ['contract', 'agreement']],
-  ['دھوکہ', ['cheating', 'fraud']],
-  ['چیک', ['cheque', '489-f']],
-  ['حکم امتناعی', ['injunction']],
-  ['اپیل', ['appeal']],
-  ['نظرثانی', ['revision', 'review']],
-  ['رٹ', ['writ', '199']],
-  ['آئین', ['constitution']],
-  ['ایف آئی آر', ['fir', '154']],
-  ['منشیات', ['narcotics']],
-  ['گواہ', ['witness']],
-  ['شہادت', ['evidence']],
-  ['میعاد', ['limitation']],
-  ['ہراسانی', ['harassment']],
-  ['ملازمت', ['service', 'employment']],
-  ['پنشن', ['pension']],
-  ['ٹیکس', ['tax']],
-  ['ڈکیتی', ['dacoity', 'robbery']],
-  ['چوری', ['theft']],
-  ['اغوا', ['abduction', 'kidnapping']],
-  ['زنا', ['zina']],
-  ['دفعہ', ['section']],
-];
-
 /** Search words for a question: English words (minus filler), section numbers, and Urdu terms mapped to English. */
 export function queryTerms(question: string): string[] {
   const out = new Set<string>();
-  for (const [ur, en] of URDU) if (question.includes(ur)) en.forEach((w) => out.add(w));
+  urduToEnglish(question).forEach((w) => out.add(w));
   for (const raw of question.toLowerCase().split(/[^a-z0-9-]+/)) {
     const w = raw.replace(/^-+|-+$/g, '');
     if (!w || STOP.has(w)) continue;
@@ -142,13 +108,31 @@ export interface RetrievalSources {
   loadIndex(): Promise<OfficialJudgment[]>;
   loadText(id: string): Promise<JudgmentText | null>;
   statutes: Statute[];
+  /** meaning-based ranking, when available (null = not available: keyword ranking only) */
+  semantic?: (set: 'caselaw' | 'sections', text: string, k: number) => Promise<SemanticHit[] | null>;
 }
+
+/** Keyword ranking and meaning ranking merged (reciprocal-rank fusion); keyword ranking alone without hits. */
+export function blendRanked<T>(byWords: T[], hits: SemanticHit[] | null, all: T[], idOf: (x: T) => string, max: number): T[] {
+  if (!hits?.length) return byWords.slice(0, max);
+  const byId = new Map(all.map((x) => [idOf(x), x] as const));
+  const byMeaning = hits.map((h) => h.id).filter((id) => byId.has(id)).slice(0, 20);
+  return fuseRanks([byMeaning, byWords.slice(0, 20).map(idOf)])
+    .slice(0, max)
+    .map((id) => byId.get(id)!);
+}
+
+const sectionId = (h: StatuteHit) => `${h.statute.id}#${h.section.no}`;
 
 /** Up to 3 judgment passages and 2 statute summaries for a question, tagged P1…P5. */
 export async function retrievePassages(question: string, src: RetrievalSources): Promise<Passage[]> {
   const terms = queryTerms(question);
-  const index = await src.loadIndex().catch(() => [] as OfficialJudgment[]);
-  const judgments = rankJudgments(index, terms);
+  const [index, judgmentHits, sectionHits] = await Promise.all([
+    src.loadIndex().catch(() => [] as OfficialJudgment[]),
+    src.semantic?.('caselaw', question, 20).catch(() => null) ?? null,
+    src.semantic?.('sections', question, 10).catch(() => null) ?? null,
+  ]);
+  const judgments = blendRanked(rankJudgments(index, terms, 20), judgmentHits, index, (j) => j.id, MAX_JUDGMENTS);
   const texts = await Promise.all(judgments.map((j) => src.loadText(j.id).catch(() => null)));
   const out: Omit<Passage, 'tag'>[] = [];
   judgments.forEach((j, i) => {
@@ -156,7 +140,8 @@ export async function retrievePassages(question: string, src: RetrievalSources):
     const text = bestParagraphs(body, terms) || j.summary.slice(0, PASSAGE_CHARS);
     if (text) out.push({ kind: 'judgment', id: j.id, citation: citationLine(j), href: officialHref(j.id), text });
   });
-  for (const { statute, section } of rankStatuteSections(src.statutes, terms)) {
+  const allSections = src.statutes.flatMap((statute) => statute.sections.map((section) => ({ statute, section })));
+  for (const { statute, section } of blendRanked(rankStatuteSections(src.statutes, terms, 20), sectionHits, allSections, sectionId, MAX_STATUTES)) {
     out.push({
       kind: 'statute',
       id: `${statute.id}#${section.no}`,

@@ -6,6 +6,8 @@ import { formatPk } from '../../lib/dates';
 import { useLang } from '../../lib/i18n';
 import { loadStatuteIndex, searchStatuteIndex, type IndexedStatute, type IndexSource, type StatuteIndex } from '../../lib/statuteIndex';
 import type { Jurisdiction } from '../../types';
+import { fuseRanks } from '../../lib/semantic/vectors';
+import { MeaningBadge, useSmartCached, useSmartHits } from '../search/SmartSearch';
 import { Badge, btn, EmptyState, inputCls } from '../ui';
 import { Loading } from '../ui/Loading';
 
@@ -36,7 +38,7 @@ function SourceLine({ s }: { s: IndexSource }) {
   return <li>{t('laws.sourceCount', { name: s.name, n: fmt(s.count), date: s.updatedAt ? formatPk(s.updatedAt) : '—' })}</li>;
 }
 
-function LawRow({ l }: { l: IndexedStatute }) {
+function LawRow({ l, meaning = false }: { l: IndexedStatute; meaning?: boolean }) {
   const { t } = useLang();
   const site = host(l.url);
   return (
@@ -46,6 +48,7 @@ function LawRow({ l }: { l: IndexedStatute }) {
         <Badge tone="bronze">{l.province}</Badge>
         <Badge>{t(`laws.kind.${l.kind}`, undefined, l.kind)}</Badge>
         {l.repealed && <Badge tone="danger">{t('laws.repealed')}</Badge>}
+        {meaning && <MeaningBadge />}
         {l.no && <span>{l.no}</span>}
         {l.date && <span>· {t('laws.promulgated', { date: formatPk(l.date) })}</span>}
         {l.dept && <span className="hidden sm:inline">· {l.dept}</span>}
@@ -66,9 +69,9 @@ function LawRow({ l }: { l: IndexedStatute }) {
 
 /**
  * Every law listed on the official code websites, filtered by the Laws page's search box and province,
- * linking to the law's own official page (and PDF where known).
+ * linking to the law's own official page (and PDF where known). With `smart` on, ranked by meaning.
  */
-export function OfficialIndex({ query, jurisdiction }: { query: string; jurisdiction: Jurisdiction | '' }) {
+export function OfficialIndex({ query, jurisdiction, smart = false, onSearching }: { query: string; jurisdiction: Jurisdiction | ''; smart?: boolean; onSearching?: (busy: boolean) => void }) {
   const { t } = useLang();
   const [idx, setIdx] = useState<StatuteIndex | null>(null);
   const [failed, setFailed] = useState(false);
@@ -84,11 +87,30 @@ export function OfficialIndex({ query, jurisdiction }: { query: string; jurisdic
 
   // Islamabad laws are federal laws on the Pakistan Code
   const province = jurisdiction === 'ICT' ? 'Federal' : jurisdiction;
-  const rows = useMemo(() => {
+  const keywordRows = useMemo(() => {
     if (!idx) return [];
     const found = searchStatuteIndex(idx.laws, query, province);
     return kind ? found.filter((l) => l.kind === kind) : found;
   }, [idx, query, province, kind]);
+  // Smart search: ranked by meaning, blended with the keyword matches. Off, but with the model already on this
+  // device, a search with almost no keyword matches gets a few laws close in meaning added at the end.
+  const smartCached = useSmartCached();
+  // the keyword index only knows English letters and numbers: an Urdu query matches nothing by words (it would
+  // otherwise "match" every law, as if the box were empty)
+  const byWordsRows = useMemo(() => (query.trim() && !/[a-z0-9]/i.test(query) ? [] : keywordRows), [query, keywordRows]);
+  const auto = !smart && smartCached && byWordsRows.length < 3;
+  const { hits, searching } = useSmartHits('statutes', query, smart ? 'on' : auto ? 'auto' : 'off', 200);
+  useEffect(() => onSearching?.(searching), [searching, onSearching]);
+  const { rows, onlyMeaning } = useMemo(() => {
+    if (!idx || !hits) return { rows: keywordRows, onlyMeaning: new Set<string>() };
+    const byId = new Map(idx.laws.filter((l) => (!province || l.province === province) && (!kind || l.kind === kind)).map((l) => [l.id, l] as const));
+    const byMeaning = hits.filter((h) => byId.has(h.id)).map((h) => h.id);
+    const byWords = new Set(byWordsRows.map((l) => l.id));
+    const only = new Set(byMeaning.filter((id) => !byWords.has(id)));
+    if (!smart) return { rows: [...byWordsRows, ...byMeaning.filter((id) => only.has(id)).slice(0, 10).map((id) => byId.get(id)!)], onlyMeaning: only };
+    const order = fuseRanks([byMeaning.slice(0, 60), byWordsRows.slice(0, 60).map((l) => l.id)]);
+    return { rows: order.map((id) => byId.get(id)!), onlyMeaning: only };
+  }, [idx, hits, keywordRows, byWordsRows, province, kind, smart]);
   const sources = idx ? idx.sources.filter((s) => !province || s.province === province) : [];
   const total = idx ? (province ? idx.laws.filter((l) => l.province === province).length : idx.laws.length) : 0;
 
@@ -132,7 +154,7 @@ export function OfficialIndex({ query, jurisdiction }: { query: string; jurisdic
             <>
               <ul aria-label={t('laws.listAria')} className="rounded-2xl border border-line bg-paper px-5">
                 {rows.slice(0, shown).map((l) => (
-                  <LawRow key={l.id} l={l} />
+                  <LawRow key={l.id} l={l} meaning={onlyMeaning.has(l.id)} />
                 ))}
               </ul>
               {rows.length > shown && (

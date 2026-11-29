@@ -3,11 +3,13 @@
  * - Page navigations: network-first, falling back to the last cached copy (or the dashboard shell).
  * - Cross-origin requests and non-GET requests are left alone.
  * - /status/ (public client status links): network only, never cached.
+ * - The Smart search model's own cache (src/lib/semantic/protocol.ts) survives updates: it is a one-time download.
  */
 const VERSION = 'lb-v2';
 const STATIC = `${VERSION}-static`;
 const PAGES = `${VERSION}-pages`;
 const FALLBACK = '/app/';
+const KEEP = ['wakeel-smart-search'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -23,7 +25,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => !k.startsWith(VERSION)).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => !k.startsWith(VERSION) && !KEEP.includes(k)).map((k) => caches.delete(k))))
       // drop any status page an older worker may have cached
       .then(() => caches.open(PAGES))
       .then((c) => c.keys().then((reqs) => Promise.all(reqs.filter((r) => new URL(r.url).pathname.startsWith('/status')).map((r) => c.delete(r)))))

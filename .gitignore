@@ -58,3 +58,7 @@ playwright-report/
 /public/ocr/worker.min.js
 /public/ocr/core/
 .claude/worktrees/
+
+# Smart search model and ONNX runtime: downloaded / copied before each build (scripts/fetch-search-model.mjs)
+/public/search/model/
+/public/search/runtime/
