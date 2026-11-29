@@ -25,7 +25,7 @@ test('dark mode toggles on the app and never leaks to the landing page', async (
 
 test('cases can be shown as a board grouped by status', async ({ page }) => {
   await page.goto('/app/cases/');
-  await page.getByRole('button', { name: 'Board' }).click();
+  await page.getByRole('button', { name: 'Board', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Judgment reserved column' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Pending column' }).getByText('Muhammad Usman v. The State', { exact: true })).toBeVisible();
 });

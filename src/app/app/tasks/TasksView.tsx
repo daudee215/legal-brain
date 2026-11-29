@@ -1,7 +1,7 @@
 'use client';
 
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { AlertTriangle, CalendarDays, Plus, Trash2, UserRound, Users, X } from 'lucide-react';
+import { AlertTriangle, CalendarDays, Pencil, Plus, Trash2, UserRound, Users, X } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useRole } from '../../../components/shell/RoleProvider';
@@ -9,7 +9,9 @@ import { btn, Card, CardTitle, EmptyState, inputCls } from '../../../components/
 import { Loading } from '../../../components/ui/Loading';
 import { useToast } from '../../../components/ui/Toast';
 import { addDays, formatPk, todayKey } from '../../../lib/dates';
-import { addTask, deleteTask, setTaskDone } from '../../../lib/mutations';
+import { attempt, Field, FormModal } from '../../../components/ui/Modal';
+import { useLang } from '../../../lib/i18n';
+import { addTask, deleteTask, setTaskDone, updateTask } from '../../../lib/mutations';
 import { listMembers } from '../../../lib/repo';
 import { getDb } from '../../../lib/store';
 import { useData } from '../../../lib/useData';
@@ -48,8 +50,9 @@ function CheckBox({ done, onToggle, label }: { done: boolean; onToggle: () => vo
   );
 }
 
-function TaskItem({ t, today, cases, members, showAssignee, onMsg }: { t: Task; today: string; cases: Case[]; members: Member[]; showAssignee: boolean; onMsg: (m: string) => void }) {
+function TaskItem({ t, today, cases, members, showAssignee, onMsg, onEdit }: { t: Task; today: string; cases: Case[]; members: Member[]; showAssignee: boolean; onMsg: (m: string) => void; onEdit: (t: Task) => void }) {
   const reduce = useReducedMotion();
+  const { t: tr } = useLang();
   const overdue = !t.done && !!t.due && t.due < today;
   const dueToday = !t.done && t.due === today;
   const c = cases.find((x) => x.id === t.caseId);
@@ -93,6 +96,15 @@ function TaskItem({ t, today, cases, members, showAssignee, onMsg }: { t: Task; 
         </div>
       </div>
       <button
+        type="button"
+        className="self-start rounded-md p-1 text-ink-soft opacity-60 transition hover:bg-line/60 hover:text-ink focus-visible:opacity-100 group-hover:opacity-100"
+        aria-label={tr('edit.task.editAria', { title: t.title }, `Edit task: ${t.title}`)}
+        title={tr('edit.edit', undefined, 'Edit')}
+        onClick={() => onEdit(t)}
+      >
+        <Pencil className="h-4 w-4" aria-hidden />
+      </button>
+      <button
         className="self-start rounded-md p-1 text-ink-soft opacity-60 transition hover:bg-danger/10 hover:text-danger group-hover:opacity-100"
         aria-label={`Delete task: ${t.title}`}
         onClick={() => {
@@ -116,6 +128,7 @@ export function TasksView() {
   const view: View = solo ? 'due' : picked;
   const [mine, setMine] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<Task | null>(null);
   const [form, setForm] = useState({ title: '', assigneeId: '', caseId: '', due: '' });
   const [err, setErr] = useState('');
   const data = useData(async () => {
@@ -264,7 +277,7 @@ export function TasksView() {
               <ul className="space-y-2">
                 <AnimatePresence initial={false}>
                   {col.rows.map((t) => (
-                    <TaskItem key={t.id} t={t} today={today} cases={cases} members={members} showAssignee={view === 'due'} onMsg={toast.show} />
+                    <TaskItem key={t.id} t={t} today={today} cases={cases} members={members} showAssignee={view === 'due'} onMsg={toast.show} onEdit={setEditing} />
                   ))}
                 </AnimatePresence>
               </ul>
@@ -273,7 +286,65 @@ export function TasksView() {
           ))}
         </div>
       )}
+      {editing && (
+        <TaskEditModal
+          task={editing}
+          cases={cases}
+          members={members}
+          solo={solo}
+          onClose={() => setEditing(null)}
+          onDone={(m) => {
+            setEditing(null);
+            toast.show(m);
+          }}
+        />
+      )}
       {toast.node}
     </>
+  );
+}
+
+/** Change a task's wording, assignee, case or due date. */
+function TaskEditModal({ task, cases, members, solo, onClose, onDone }: { task: Task; cases: Case[]; members: Member[]; solo: boolean; onClose: () => void; onDone: (m: string) => void }) {
+  const { t } = useLang();
+  const [form, setForm] = useState({ title: task.title, assigneeId: task.assigneeId, caseId: task.caseId ?? '', due: task.due ?? '' });
+  const [err, setErr] = useState('');
+  return (
+    <FormModal
+      title={t('edit.task.title', undefined, 'Edit task')}
+      onClose={onClose}
+      error={err}
+      onSubmit={() => attempt(() => updateTask(task.id, form), setErr, () => onDone(t('edit.task.saved', undefined, 'Task updated')))}
+    >
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <Field label={t('edit.task.what', undefined, 'What needs doing')} className="sm:col-span-2">
+          <input className={inputCls} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+        </Field>
+        {!solo && (
+          <Field label={t('edit.task.assignee', undefined, 'Assign to')}>
+            <select className={inputCls} value={form.assigneeId} onChange={(e) => setForm({ ...form, assigneeId: e.target.value })}>
+              {members.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
+        <Field label={t('edit.task.due', undefined, 'Due')}>
+          <input type="date" className={inputCls} value={form.due} onChange={(e) => setForm({ ...form, due: e.target.value })} />
+        </Field>
+        <Field label={t('edit.task.case', undefined, 'Case (optional)')} className="sm:col-span-2">
+          <select className={inputCls} value={form.caseId} onChange={(e) => setForm({ ...form, caseId: e.target.value })}>
+            <option value="">{t('edit.task.noCase', undefined, 'No case')}</option>
+            {cases.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.title}
+              </option>
+            ))}
+          </select>
+        </Field>
+      </div>
+    </FormModal>
   );
 }

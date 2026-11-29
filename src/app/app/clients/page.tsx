@@ -1,18 +1,30 @@
 'use client';
 
-import { MapPin, Phone } from 'lucide-react';
+import { MapPin, Pencil, Phone } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
+import { ClientFormModal } from '../../../components/clients/ClientForm';
 import { ConflictCheck } from '../../../components/clients/ConflictCheck';
+import { useRole } from '../../../components/shell/RoleProvider';
 import { Card, EmptyState, inputCls, PageHeader, StatusBadge } from '../../../components/ui';
 import { Loading } from '../../../components/ui/Loading';
+import { iconBtnCls } from '../../../components/ui/Modal';
+import { useToast } from '../../../components/ui/Toast';
+import { useLang } from '../../../lib/i18n';
+import { can } from '../../../lib/permissions';
 import { listCases, listClients } from '../../../lib/repo';
 import { searchItems } from '../../../lib/search';
 import { useData } from '../../../lib/useData';
+import type { Client } from '../../../types';
 
 export default function ClientsPage() {
+  const { role } = useRole();
+  const { t } = useLang();
+  const toast = useToast();
   const [q, setQ] = useState('');
+  const [editing, setEditing] = useState<Client | null>(null);
   const data = useData(async () => ({ clients: await listClients(), cases: await listCases() }));
+  const canEdit = can(role, 'cases.edit');
 
   const rows = data ? searchItems(data.clients, q, (c) => [c.name, c.city, c.phone]) : [];
 
@@ -37,7 +49,20 @@ export default function ClientsPage() {
             const cs = data.cases.filter((c) => c.clientId === cl.id);
             return (
               <Card key={cl.id}>
-                <p className="font-serif text-lg font-semibold">{cl.name}</p>
+                <div className="flex items-start justify-between gap-2">
+                  <p className="font-serif text-lg font-semibold">{cl.name}</p>
+                  {canEdit && (
+                    <button
+                      type="button"
+                      className={iconBtnCls}
+                      aria-label={t('edit.client.editAria', { name: cl.name }, `Edit client ${cl.name}`)}
+                      title={t('edit.edit', undefined, 'Edit')}
+                      onClick={() => setEditing(cl)}
+                    >
+                      <Pencil className="h-4 w-4" aria-hidden />
+                    </button>
+                  )}
+                </div>
                 <p className="mt-1 flex items-center gap-1.5 text-sm text-ink-soft">
                   <Phone className="h-3.5 w-3.5" /> {cl.phone}
                 </p>
@@ -59,6 +84,18 @@ export default function ClientsPage() {
           })}
         </div>
       )}
+      {editing && data && (
+        <ClientFormModal
+          client={editing}
+          caseCount={data.cases.filter((c) => c.clientId === editing.id).length}
+          onClose={() => setEditing(null)}
+          onDone={(m) => {
+            setEditing(null);
+            toast.show(m);
+          }}
+        />
+      )}
+      {toast.node}
     </>
   );
 }

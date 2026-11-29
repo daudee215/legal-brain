@@ -1,6 +1,9 @@
 'use client';
 
-import { BookMarked, ExternalLink, Loader2, Trash2, Upload } from 'lucide-react';
+import { BookMarked, ExternalLink, Loader2, Pencil, Trash2, Upload } from 'lucide-react';
+import { attempt, Field, FormModal } from '../../../components/ui/Modal';
+import { updateBook } from '../../../lib/mutations';
+import type { Book } from '../../../types';
 import { useRef, useState } from 'react';
 import { useLang } from '../../../lib/i18n';
 import { hasFile, useDocFile } from '../../../components/docs/DocFiles';
@@ -26,6 +29,7 @@ function LibraryPageBody({ db }: { db: Snapshot }) {
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState('');
+  const [editing, setEditing] = useState<Book | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const { open } = useDocFile(toast);
   const books = searchItems(
@@ -141,6 +145,7 @@ function LibraryPageBody({ db }: { db: Snapshot }) {
                 </button>
                 <div className="mt-2 flex items-start justify-between gap-2">
                   <p className="text-xs text-ink-soft">
+                    {b.author ? `${b.author} · ` : ''}
                     {b.pages ? t('library.pagesDot', { n: b.pages.toLocaleString() }, `${b.pages.toLocaleString()} pages · `) : ''}
                     {t('library.addedOn', { date: formatPk(b.addedOn) }, `added ${formatPk(b.addedOn)}`)}
                   </p>
@@ -150,6 +155,15 @@ function LibraryPageBody({ db }: { db: Snapshot }) {
                         <ExternalLink className="h-3.5 w-3.5" />
                       </button>
                     )}
+                    <button
+                      type="button"
+                      className="rounded p-1 hover:bg-line/50"
+                      aria-label={t('edit.book.editAria', { title: b.title }, `Edit details of ${b.title}`)}
+                      title={t('edit.edit', undefined, 'Edit')}
+                      onClick={() => setEditing(b)}
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
                     <button type="button" className="rounded p-1 hover:bg-danger/10 hover:text-danger" aria-label={t('library.removeAria', { title: b.title }, `Remove ${b.title}`)} onClick={() => void remove(b.id)}>
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -160,7 +174,53 @@ function LibraryPageBody({ db }: { db: Snapshot }) {
           })}
         </div>
       )}
+      {editing && (
+        <BookEditModal
+          book={editing}
+          onClose={() => setEditing(null)}
+          onDone={(m) => {
+            setEditing(null);
+            toast.show(m);
+          }}
+        />
+      )}
+      {toast.node}
     </RoleGate>
+  );
+}
+
+/** Correct a book's title, author or page count. The PDF on the shelf is not touched. */
+function BookEditModal({ book, onClose, onDone }: { book: Book; onClose: () => void; onDone: (m: string) => void }) {
+  const { t } = useLang();
+  const [title, setTitle] = useState(book.title);
+  const [author, setAuthor] = useState(book.author);
+  const [pages, setPages] = useState(book.pages ? String(book.pages) : '');
+  const [err, setErr] = useState('');
+  return (
+    <FormModal
+      title={t('edit.book.title', undefined, 'Edit book details')}
+      onClose={onClose}
+      error={err}
+      onSubmit={() =>
+        attempt(
+          () => updateBook(book.id, { title, author, pages: pages.trim() ? Number(pages) : 0 }),
+          setErr,
+          () => onDone(t('edit.book.saved', undefined, 'Book details saved')),
+        )
+      }
+    >
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <Field label={t('edit.book.name', undefined, 'Title')} className="sm:col-span-2">
+          <input className={inputCls} value={title} onChange={(e) => setTitle(e.target.value)} />
+        </Field>
+        <Field label={t('edit.book.author', undefined, 'Author / publisher')}>
+          <input className={inputCls} value={author} onChange={(e) => setAuthor(e.target.value)} />
+        </Field>
+        <Field label={t('edit.book.pages', undefined, 'Pages')}>
+          <input className={inputCls} inputMode="numeric" value={pages} onChange={(e) => setPages(e.target.value)} />
+        </Field>
+      </div>
+    </FormModal>
   );
 }
 

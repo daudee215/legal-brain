@@ -1,9 +1,13 @@
 'use client';
 
-import { ChevronLeft, ChevronRight, Gavel, NotebookPen } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Gavel, NotebookPen, Pencil } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
+import { DiaryEditModal } from '../../../components/diary/DiaryEdit';
 import { useRole } from '../../../components/shell/RoleProvider';
+import { iconBtnCls } from '../../../components/ui/Modal';
+import { useLang } from '../../../lib/i18n';
+import { addDiary } from '../../../lib/mutations';
 import { btn, Card, CardTitle, EmptyState, inputCls, PageHeader } from '../../../components/ui';
 import { Loading } from '../../../components/ui/Loading';
 import { useToast } from '../../../components/ui/Toast';
@@ -31,7 +35,12 @@ function DiaryPageBody({ db }: { db: Snapshot }) {
   const [today, setToday] = useState<string | null>(null);
   const [sel, setSel] = useState<string | null>(null);
   const [ym, setYm] = useState<[number, number] | null>(null);
-  const [entries, setEntries] = useState<DiaryEntry[]>(db.diary);
+  const { t } = useLang();
+  // Notes come straight from the practice data, so a saved, edited or deleted note shows at once.
+  const entries = db.diary;
+  const [editing, setEditing] = useState<DiaryEntry | null>(null);
+  const canWrite = can(role, 'diary.write');
+  const [err, setErr] = useState('');
   const [text, setText] = useState('');
   const [caseId, setCaseId] = useState('');
 
@@ -140,7 +149,20 @@ function DiaryPageBody({ db }: { db: Snapshot }) {
                   const author = db.chamber.members.find((x) => x.id === n.authorId);
                   return (
                     <li key={n.id} className="rounded-xl border border-line bg-cream/50 p-3 text-sm">
-                      <p>{n.text}</p>
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="min-w-0">{n.text}</p>
+                        {canWrite && (
+                          <button
+                            type="button"
+                            className={`${iconBtnCls} shrink-0`}
+                            aria-label={t('edit.diary.editAria', { date: formatPk(n.date) }, `Edit note of ${formatPk(n.date)}`)}
+                            title={t('edit.edit', undefined, 'Edit')}
+                            onClick={() => setEditing(n)}
+                          >
+                            <Pencil className="h-4 w-4" aria-hidden />
+                          </button>
+                        )}
+                      </div>
                       <p className="mt-1 text-xs text-ink-soft">
                         {author?.name} · {formatTime(n.date)}
                         {c && (
@@ -171,12 +193,16 @@ function DiaryPageBody({ db }: { db: Snapshot }) {
                 onSubmit={(e) => {
                   e.preventDefault();
                   if (!text.trim()) return;
-                  setEntries([
-                    { id: `local-${Date.now()}`, date: `${sel}T${new Date().toTimeString().slice(0, 5)}:00+05:00`, caseId: caseId || undefined, authorId: member.id, text: text.trim() },
-                    ...entries,
-                  ]);
-                  setText('');
-                  toast.show('Saved in demo only — real saving arrives in Phase 2');
+                  try {
+                    // The time now in Pakistan, on the day picked in the calendar.
+                    const hhmm = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Karachi', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date()).replace(/^24/, '00');
+                    addDiary({ text, authorId: member.id, caseId: caseId || undefined, date: `${sel}T${hhmm}:00+05:00` });
+                    setText('');
+                    setErr('');
+                    toast.show(t('edit.diary.added', undefined, 'Note saved'));
+                  } catch (x) {
+                    setErr((x as Error).message);
+                  }
                 }}
               >
                 <textarea rows={3} className={inputCls} placeholder="Comments, follow-ups, feedback…" value={text} onChange={(e) => setText(e.target.value)} aria-label="Note" />
@@ -193,11 +219,23 @@ function DiaryPageBody({ db }: { db: Snapshot }) {
                     Save note
                   </button>
                 </div>
+                {err && <p className="text-sm text-danger">{err}</p>}
               </form>
             </Card>
           )}
         </div>
       </div>
+      {editing && (
+        <DiaryEditModal
+          entry={editing}
+          cases={db.cases}
+          onClose={() => setEditing(null)}
+          onDone={(m) => {
+            setEditing(null);
+            toast.show(m);
+          }}
+        />
+      )}
       {toast.node}
     </>
   );
