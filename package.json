@@ -10,6 +10,7 @@
     "test": "vitest run",
     "e2e": "playwright test",
     "precedents": "node scripts/build-precedents.mjs",
+    "statutes": "node scripts/fetch-statutes.mjs",
     "prebuild": "node scripts/copy-ocr.mjs",
     "predev": "node scripts/copy-ocr.mjs"
   },
