@@ -1,9 +1,9 @@
 'use client';
 
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { BookMarked, Check, Copy, Pencil, Plus, Search, Tag, Trash2, X } from 'lucide-react';
+import { BookMarked, Check, Copy, Library, Pencil, Plus, Search, Tag, Trash2, X } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { btn, Card, CardTitle, EmptyState, inputCls, Notice, PageHeader } from '../../../components/ui';
 import { Loading } from '../../../components/ui/Loading';
 import { useToast } from '../../../components/ui/Toast';
@@ -13,6 +13,37 @@ import { getDb, updateDb } from '../../../lib/store';
 import { useData } from '../../../lib/useData';
 import type { Case, Precedent } from '../../../types';
 import { RoleGate } from '../../../components/shell/RoleGate';
+import { tabFromUrl } from '../../../components/shell/Redirect';
+import { useLang } from '../../../lib/i18n';
+import { CitedView } from './CitedView';
+
+const TAB_IDS = ['bank', 'cited'] as const;
+type Tab = (typeof TAB_IDS)[number];
+
+function Tabs({ tab, onPick }: { tab: Tab; onPick: (t: Tab) => void }) {
+  const { t } = useLang();
+  const tabs = [
+    { id: 'bank' as const, label: t('prec.tabBank'), icon: BookMarked },
+    { id: 'cited' as const, label: t('prec.tabCited'), icon: Library },
+  ];
+  return (
+    <div role="tablist" aria-label={t('prec.tabsAria')} className="mb-6 flex flex-wrap gap-2">
+      {tabs.map(({ id, label, icon: Icon }) => (
+        <button
+          key={id}
+          role="tab"
+          aria-selected={tab === id}
+          onClick={() => onPick(id)}
+          className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition ${
+            tab === id ? 'border-bronze bg-bronze text-ivory shadow-sm' : 'border-line bg-paper text-ink hover:border-bronze/40'
+          }`}
+        >
+          <Icon className="h-4 w-4" aria-hidden /> {label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 type Draft = { citation: string; title: string; court: string; year: string; tags: string; note: string; caseIds: string[] };
 const EMPTY: Draft = { citation: '', title: '', court: '', year: '', tags: '', note: '', caseIds: [] };
@@ -107,7 +138,7 @@ function PrecedentForm({ initial, cases, onSave, onCancel }: { initial: Draft; c
   );
 }
 
-function PrecedentsPageInner() {
+function BankView({ tabs }: { tabs: React.ReactNode }) {
   const toast = useToast();
   const reduce = useReducedMotion();
   const [q, setQ] = useState('');
@@ -161,6 +192,7 @@ function PrecedentsPageInner() {
           </button>
         }
       />
+      {tabs}
       <Notice>Store your own notes on each authority — don&apos;t paste reporter headnotes or copyrighted text.</Notice>
 
       {editing === 'new' && (
@@ -283,6 +315,35 @@ function PrecedentsPageInner() {
       {toast.node}
     </>
   );
+}
+
+function CitedTab({ tabs }: { tabs: React.ReactNode }) {
+  const bank = useData(async () => getDb().precedents);
+  return (
+    <>
+      <PageHeader title="Precedents" subtitle="Citations you rely on, and the ones Pakistani courts cite most." />
+      {tabs}
+      <CitedView bank={bank ?? []} />
+    </>
+  );
+}
+
+function PrecedentsPageInner() {
+  const [tab, setTab] = useState<Tab>('bank');
+  useEffect(() => {
+    const t = tabFromUrl(TAB_IDS);
+    if (t) setTab(t);
+  }, []);
+  const pick = (t: Tab) => {
+    setTab(t);
+    try {
+      window.history.replaceState(null, '', t === 'bank' ? '/app/precedents/' : '/app/precedents/?tab=cited');
+    } catch {
+      /* ignore */
+    }
+  };
+  const tabs = <Tabs tab={tab} onPick={pick} />;
+  return tab === 'cited' ? <CitedTab tabs={tabs} /> : <BankView tabs={tabs} />;
 }
 
 export default function PrecedentsPage() {
