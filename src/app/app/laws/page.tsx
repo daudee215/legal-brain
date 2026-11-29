@@ -3,7 +3,9 @@
 import { BookOpen } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
+import { OfficialIndex } from '../../../components/laws/OfficialIndex';
 import { SummaryNotice } from '../../../components/laws/SummaryNotice';
+import { useLang } from '../../../lib/i18n';
 import { Badge, Card, EmptyState, inputCls, PageHeader } from '../../../components/ui';
 import { searchItems } from '../../../lib/search';
 import { JURISDICTIONS, type Jurisdiction } from '../../../types';
@@ -12,6 +14,7 @@ import { useData } from '../../../lib/useData';
 import { Loading } from '../../../components/ui/Loading';
 
 function LawsPageBody({ db }: { db: Snapshot }) {
+  const { t } = useLang();
   const [q, setQ] = useState('');
   const [j, setJ] = useState<Jurisdiction | ''>('');
   const rows = useMemo(
@@ -47,8 +50,9 @@ function LawsPageBody({ db }: { db: Snapshot }) {
           </button>
         ))}
       </div>
+      <h2 className="mb-3 text-xl font-semibold tracking-tight">{t('laws.keyTitle')}</h2>
       {rows.length === 0 ? (
-        <EmptyState title="No laws match your search" body="Try fewer words or a section number." />
+        <EmptyState title={t('laws.keyEmptyTitle')} body={t('laws.keyEmptyBody')} />
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {rows.map((s) => (
@@ -74,6 +78,7 @@ function LawsPageBody({ db }: { db: Snapshot }) {
           ))}
         </div>
       )}
+      <OfficialIndex query={q} jurisdiction={j} />
     </>
   );
 }

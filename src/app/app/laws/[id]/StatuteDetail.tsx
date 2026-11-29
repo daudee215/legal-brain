@@ -7,20 +7,25 @@ import { Badge, Card, EmptyState } from '../../../../components/ui';
 import { Loading } from '../../../../components/ui/Loading';
 import { loadOfficialJudgments, officialHref } from '../../../../lib/caselaw';
 import { formatPk } from '../../../../lib/dates';
+import { useLang } from '../../../../lib/i18n';
 import { getStatute } from '../../../../lib/repo';
+import { findOfficialEntry, loadStatuteIndex } from '../../../../lib/statuteIndex';
 import { useData } from '../../../../lib/useData';
 
 export function StatuteDetail({ id }: { id: string }) {
+  const { t } = useLang();
   const data = useData(async () => {
     const s = await getStatute(id);
     if (!s) return { s: undefined } as const;
-    const official = await loadOfficialJudgments().catch(() => []);
+    const [official, index] = await Promise.all([loadOfficialJudgments().catch(() => []), loadStatuteIndex().catch(() => null)]);
     const sc = official.filter((j) => j.statutesCited.includes(s.id));
-    return { s, sc };
+    // this law's own page on the official code, when the index has it
+    const entry = index ? findOfficialEntry(index.laws, s) : undefined;
+    return { s, sc, entry };
   }, [id]);
   if (!data) return <Loading />;
   if (!data.s) return <EmptyState title="Law not found" />;
-  const { s, sc } = data;
+  const { s, sc, entry } = data;
 
   return (
     <div className="space-y-6">
@@ -35,9 +40,16 @@ export function StatuteDetail({ id }: { id: string }) {
         <h1 className="text-3xl font-bold">
           {s.title}, {s.year}
         </h1>
-        <a href={s.sourceUrl} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1 text-sm text-bronze hover:underline">
-          Official source <ExternalLink className="h-3.5 w-3.5" />
-        </a>
+        <div className="mt-2 flex flex-wrap gap-4 text-sm">
+          <a href={entry?.url ?? s.sourceUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-bronze hover:underline">
+            Official source <ExternalLink className="h-3.5 w-3.5" />
+          </a>
+          {entry?.pdf && (
+            <a href={entry.pdf} target="_blank" rel="noopener noreferrer" aria-label={t('laws.pdfAria', { title: entry.title })} className="inline-flex items-center gap-1 text-bronze hover:underline">
+              {t('laws.pdf')} <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+            </a>
+          )}
+        </div>
       </div>
       <SummaryNotice jurisdiction={s.jurisdiction} />
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[220px_1fr]">

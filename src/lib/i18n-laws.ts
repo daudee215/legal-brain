@@ -1,0 +1,47 @@
+import type { Entry } from './i18n-dict';
+
+/** Strings for the official statute index on the Laws page. Keys are prefixed `laws.`. */
+export const LAWS = {
+  'laws.keyTitle': { en: 'Key statutes with section summaries', ur: 'اہم قوانین، دفعات کے خلاصے کے ساتھ' },
+  'laws.keyEmptyTitle': { en: 'No summarised statute matches', ur: 'خلاصے والا کوئی قانون نہیں ملا' },
+  'laws.keyEmptyBody': { en: 'Try fewer words or a section number, or see the full list from the official codes below.', ur: 'کم الفاظ یا دفعہ نمبر لکھیں، یا نیچے سرکاری کوڈز کی مکمل فہرست دیکھیں۔' },
+  'laws.indexTitle': { en: 'All laws on the official codes', ur: 'سرکاری کوڈز پر موجود تمام قوانین' },
+  'laws.indexNote': {
+    en: 'Titles, numbers and links taken from the official government code websites. Open a law to read its official text there.',
+    ur: 'عنوان، نمبر اور لنک سرکاری حکومتی کوڈ ویب سائٹس سے لیے گئے ہیں۔ سرکاری متن پڑھنے کے لیے قانون کھولیں۔',
+  },
+  'laws.sourcesAria': { en: 'Official sources', ur: 'سرکاری ذرائع' },
+  'laws.sourceCount': { en: '{name}: {n} laws, updated {date}', ur: '{name}: {n} قوانین، تازہ کاری {date}' },
+  'laws.sourceDown': {
+    en: '{name} could not be reached when this list was refreshed, so its laws are not listed here yet — search {site} directly.',
+    ur: 'فہرست تازہ کرتے وقت {name} تک رسائی نہیں ہو سکی، اس لیے اس کے قوانین ابھی یہاں شامل نہیں — براہِ راست {site} پر تلاش کریں۔',
+  },
+  'laws.sourceStale': {
+    en: '{name} could not be reached on the last refresh; its {n} laws below are from {date}.',
+    ur: 'پچھلی تازہ کاری میں {name} تک رسائی نہیں ہو سکی؛ نیچے دیے گئے اس کے {n} قوانین {date} کے ہیں۔',
+  },
+  'laws.kindAria': { en: 'Type of law', ur: 'قانون کی قسم' },
+  'laws.allKinds': { en: 'All types', ur: 'تمام اقسام' },
+  'laws.kind.Act': { en: 'Act', ur: 'ایکٹ' },
+  'laws.kind.Ordinance': { en: 'Ordinance', ur: 'آرڈیننس' },
+  'laws.kind.Order': { en: 'Order', ur: 'آرڈر' },
+  'laws.kind.Regulation': { en: 'Regulation', ur: 'ریگولیشن' },
+  'laws.kind.Rules': { en: 'Rules', ur: 'رولز' },
+  'laws.kind.Code': { en: 'Code', ur: 'کوڈ' },
+  'laws.count': { en: '{n} laws', ur: '{n} قوانین' },
+  'laws.countOne': { en: '1 law', ur: '1 قانون' },
+  'laws.listAria': { en: 'Laws on the official codes', ur: 'سرکاری کوڈز پر قوانین' },
+  'laws.promulgated': { en: 'Promulgated {date}', ur: 'نفاذ {date}' },
+  'laws.repealed': { en: 'Repealed', ur: 'منسوخ' },
+  'laws.officialPage': { en: 'Official page', ur: 'سرکاری صفحہ' },
+  'laws.officialPageAria': { en: 'Open {title} on {site}', ur: '{title} کو {site} پر کھولیں' },
+  'laws.pdf': { en: 'PDF', ur: 'پی ڈی ایف' },
+  'laws.pdfAria': { en: 'Official PDF of {title}', ur: '{title} کی سرکاری PDF' },
+  'laws.showMore': { en: 'Show more ({n} left)', ur: 'مزید دکھائیں ({n} باقی)' },
+  'laws.loading': { en: 'Loading the official laws list…', ur: 'سرکاری قوانین کی فہرست لوڈ ہو رہی ہے…' },
+  'laws.loadFailedTitle': { en: 'Couldn’t load the official laws list', ur: 'سرکاری قوانین کی فہرست لوڈ نہیں ہو سکی' },
+  'laws.loadFailedBody': { en: 'Check your connection and reload the page.', ur: 'اپنا کنکشن چیک کریں اور صفحہ دوبارہ لوڈ کریں۔' },
+  'laws.emptyTitle': { en: 'No laws on the official codes match', ur: 'سرکاری کوڈز پر کوئی قانون نہیں ملا' },
+  'laws.emptyBody': { en: 'Try fewer words, another province or all types.', ur: 'کم الفاظ لکھیں، کوئی اور صوبہ یا تمام اقسام منتخب کریں۔' },
+  'laws.ictNote': { en: 'Islamabad Capital Territory laws are on the Pakistan Code, so the federal list is shown.', ur: 'اسلام آباد کیپیٹل ٹیریٹری کے قوانین پاکستان کوڈ پر ہیں، اس لیے وفاقی فہرست دکھائی جا رہی ہے۔' },
+} satisfies Record<string, Entry>;
