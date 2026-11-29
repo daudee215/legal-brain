@@ -5,6 +5,7 @@ import {
   Hourglass,
   Settings,
   Smartphone,
+  Sparkles,
   Briefcase,
   CalendarDays,
   FilePen,
@@ -16,6 +17,7 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-react';
+import { cloudEnabled } from '../../lib/cloud/client';
 import { can, type Action } from '../../lib/permissions';
 import { TEAM_PAGES, type Plan } from '../../lib/plans';
 import type { Role } from '../../types';
@@ -31,6 +33,8 @@ export interface NavItem {
   group: NavGroup;
   /** Short hint shown in the command palette. */
   hint: string;
+  /** Needs the cloud (a Supabase project configured for this build): hidden in device-only builds. */
+  cloudOnly?: boolean;
 }
 
 export const NAV: NavItem[] = [
@@ -45,6 +49,7 @@ export const NAV: NavItem[] = [
   { href: '/app/case-law/', label: 'Case Law', icon: Gavel, group: 'Research', hint: 'Judgments & precedents' },
   { href: '/app/precedents/', label: 'Precedents', icon: BookMarked, action: 'precedents', group: 'Research', hint: 'Your citation bank' },
   { href: '/app/library/', label: 'Law Books', icon: Library, action: 'library', group: 'Research', hint: 'Your private library' },
+  { href: '/app/assistant/', label: 'AI Assistant', icon: Sparkles, action: 'assistant', group: 'Research', hint: 'Research questions with citations', cloudOnly: true },
   { href: '/app/drafting/', label: 'Legal Drafting', icon: FilePen, action: 'drafting', group: 'Office', hint: 'Petitions & applications' },
   { href: '/app/chamber/', label: 'Chamber', icon: Users, action: 'team.view', group: 'Office', hint: 'Team & roles' },
   { href: '/app/munshi/', label: 'Munshi Mode', icon: Smartphone, group: 'Office', hint: 'Simple Urdu screen for the clerk' },
@@ -56,9 +61,9 @@ export function navLabelKey(href: string, plan: Plan): string {
   return plan === 'firm' && href === '/app/chamber/' ? 'nav.firm' : `nav.${href}`;
 }
 
-/** Pages this person sees: their role allows it, and solo practices skip the team pages. */
-export function navFor(role: Role, plan: Plan): NavItem[] {
-  return NAV.filter((n) => (!n.action || can(role, n.action)) && !(plan === 'solo' && TEAM_PAGES.includes(n.href))).map((n) =>
+/** Pages this person sees: their role allows it, solo practices skip the team pages, device-only builds skip cloud pages. */
+export function navFor(role: Role, plan: Plan, cloud: boolean = cloudEnabled): NavItem[] {
+  return NAV.filter((n) => (!n.action || can(role, n.action)) && !(plan === 'solo' && TEAM_PAGES.includes(n.href)) && (cloud || !n.cloudOnly)).map((n) =>
     plan === 'firm' && n.href === '/app/chamber/' ? { ...n, label: 'Firm', hint: 'Partners, staff & roles' } : n,
   );
 }

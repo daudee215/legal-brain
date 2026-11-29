@@ -31,8 +31,10 @@ import { EDIT } from './i18n-edit';
 import { PRECEDENTS } from './i18n-precedents';
 import { DRAFTING } from './i18n-drafting';
 import { LAWS } from './i18n-laws';
+import { ASSISTANT } from './i18n-assistant';
 
 export const DICT = {
+  ...ASSISTANT,
   ...DRAFTING,
   ...LAWS,
   ...PRECEDENTS,

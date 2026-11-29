@@ -40,10 +40,10 @@ test('the senior can pick a colour scheme and it applies across the app', async 
   await expect(page.locator('html')).toHaveAttribute('data-accent', 'emerald');
 });
 
-test('the AI assistant says it is coming soon and gives no answers', async ({ page }) => {
+test('the AI assistant asks a signed-out visitor to sign in and gives no canned answers', async ({ page }) => {
   await page.goto('/app/assistant/');
-  await expect(page.getByText('The AI assistant is coming soon')).toBeVisible();
-  await expect(page.getByRole('textbox')).toHaveCount(0);
+  await expect(page.getByText('Sign in to use the AI assistant')).toBeVisible();
+  await expect(page.getByRole('main').getByRole('textbox')).toHaveCount(0);
 });
 
 test('the senior can give one clerk their own rights, and the change can be undone', async ({ page }) => {
