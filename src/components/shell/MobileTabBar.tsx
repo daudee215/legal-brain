@@ -23,7 +23,7 @@ export function MobileTabBar({ onMenu }: { onMenu: () => void }) {
   return (
     <nav
       aria-label="Quick"
-      className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-paper/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(0,0,0,0.06)] backdrop-blur lg:hidden print:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-paper pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(0,0,0,0.06)] backdrop-blur lg:hidden print:hidden"
     >
       {TABS.map((tab) => {
         const active = isActive(pathname, tab.href);
@@ -33,14 +33,14 @@ export function MobileTabBar({ onMenu }: { onMenu: () => void }) {
             key={tab.href}
             href={tab.href}
             aria-current={active ? 'page' : undefined}
-            className={`${item} ${active ? 'text-bronze' : 'text-ink/60 active:bg-ink/5'}`}
+            className={`${item} ${active ? 'text-bronze' : 'text-ink/80 active:bg-ink/5'}`}
           >
             <Icon className={`h-5 w-5 ${active ? 'scale-110' : ''}`} aria-hidden />
             <span className="max-w-full truncate">{t(`tab.${tab.href}`, undefined, SHORT[tab.href] ?? tab.label)}</span>
           </Link>
         );
       })}
-      <button onClick={onMenu} className={`${item} text-ink/60 active:bg-ink/5`} aria-label={t('shell.menu')}>
+      <button onClick={onMenu} className={`${item} text-ink/80 active:bg-ink/5`} aria-label={t('shell.menu')}>
         <Menu className="h-5 w-5" aria-hidden />
         <span>{t('tab.more', undefined, 'More')}</span>
       </button>
