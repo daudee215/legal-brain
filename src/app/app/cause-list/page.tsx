@@ -14,6 +14,7 @@ import { matchCauseList, saveCauseListHits, type CauseListHit } from '../../../l
 import { addDays, formatPk, formatTime, todayKey, weekday } from '../../../lib/dates';
 import { extractPdfText, isPdf } from '../../../lib/docText';
 import { hearingsOn, listCases, listCourts, type HearingRow } from '../../../lib/repo';
+import { useLang } from '../../../lib/i18n';
 import { useData } from '../../../lib/useData';
 import type { Case, Court } from '../../../types';
 
@@ -215,6 +216,7 @@ export default function CauseListPage() {
   const rows = useData(async () => (day ? hearingsOn(day) : []), [day]);
   const lib = useData(async () => ({ cases: await listCases({}), courts: await listCourts() }));
   const auto = useAutoCauseLists();
+  const { t: tr } = useLang();
 
   if (!day || !rows || !lib) return <Loading />;
   const t = todayKey();
@@ -236,10 +238,9 @@ export default function CauseListPage() {
     <>
       <PageHeader title="Daily Cause List" subtitle={`${weekday(day)}, ${formatPk(day)} — ${rows.length} of your cases fixed`} />
       <Notice>
-        Lists for the Islamabad and Peshawar High Courts are fetched automatically. For other courts, upload the court&apos;s published cause list
-        below to find your cases with serial number and court room. Always double-check against the official list.{' '}
+        {tr('cause.autoCourts')} {tr('cause.autoOther')}{' '}
         <a href="#full-list" className="font-medium text-bronze underline-offset-2 hover:underline">
-          Browse the full Islamabad and Peshawar lists ↓
+          {tr('cause.browseFull')}
         </a>
       </Notice>
       <div className="mb-6 flex flex-wrap items-center gap-3">

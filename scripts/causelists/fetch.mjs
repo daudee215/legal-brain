@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { addDays, log, pktToday, sleep, targetDays } from './lib/common.mjs';
 import { mergeFrom, pruneAndIndex, writeDay } from './lib/output.mjs';
 import { fetchIhc } from './adapters/ihc.mjs';
+import { fetchFcc } from './adapters/fcc.mjs';
 import { fetchPhc } from './adapters/phc.mjs';
 import { fetchShc } from './adapters/shc.mjs';
 import { fetchLhc, fetchPunjab } from './adapters/pakistan-only.mjs';
@@ -28,6 +29,11 @@ export const COURTS = [
   { id: 'ict-east', fetch: (d) => fetchIhc(d, 'ict-east') },
   { id: 'ict-west', fetch: (d) => fetchIhc(d, 'ict-west') },
   { id: 'phc', fetch: (d) => fetchPhc(d) },
+  { id: 'phc-abbottabad', fetch: (d) => fetchPhc(d, { court: 'phc-abbottabad' }) },
+  { id: 'phc-dikhan', fetch: (d) => fetchPhc(d, { court: 'phc-dikhan' }) },
+  { id: 'phc-mingora', fetch: (d) => fetchPhc(d, { court: 'phc-mingora' }) },
+  { id: 'phc-bannu', fetch: (d) => fetchPhc(d, { court: 'phc-bannu' }) },
+  { id: 'fcc', fetch: (d) => fetchFcc(d) },
   { id: 'shc', fetch: (d) => fetchShc(d) },
   { id: 'lhc', pk: true, fetch: (d) => fetchLhc(d) },
   { id: 'cjl', pk: true, fetch: (d) => fetchPunjab(d) },
