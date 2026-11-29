@@ -61,6 +61,7 @@ test('sign up creates a chamber and opens it', async ({ page }) => {
   await page.getByLabel('Email').fill(senior.email);
   await page.getByLabel('Password').fill(password);
   await page.getByLabel('Chamber name').fill(chamber);
+  await page.getByRole('checkbox', { name: /I agree to the/ }).check();
   await page.getByRole('button', { name: 'Create account & chamber' }).click();
   await expect(page).toHaveURL(/\/app\/$/, { timeout: 20_000 });
   await synced(page);

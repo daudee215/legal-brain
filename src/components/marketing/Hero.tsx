@@ -70,10 +70,10 @@ export function Hero() {
         </motion.p>
 
         <h1 className="mx-auto max-w-7xl text-balance text-[1.8rem] font-extrabold uppercase leading-[1.06] tracking-tight sm:text-[2.75rem] lg:text-[3.4rem]">
-          <WordsReveal text="Pakistan’s first unified platform" />{' '}
+          <WordsReveal text="Save fees. Save time." />{' '}
           {/* Two lines from tablet up; on phones the headline balances itself into even lines */}
           <br className="hidden sm:inline" />
-          <WordsReveal text="for legal knowledge and practice." wordClassName="bronze-text" delay={0.3} />
+          <WordsReveal text="Your practice, courts and law in one place." wordClassName="bronze-text" delay={0.3} />
         </h1>
 
         <motion.p
@@ -82,8 +82,8 @@ export function Hero() {
           transition={{ duration: 0.8, ease: EASE, delay: 0.6 }}
           className="mx-auto mt-6 max-w-2xl text-base text-ink-soft sm:text-lg"
         >
-          Cases, cause lists, laws, judgments, drafting and an AI assistant — in one secure dashboard for you and your chamber. From the
-          Supreme Court to the civil courts.
+          Cases, cause lists, judgments and drafts in one secure dashboard for you and your chamber. Free judgments from the courts’ own
+          websites instead of another subscription, and your dates in one place instead of trips to check them.
         </motion.p>
 
         <motion.div
@@ -130,8 +130,8 @@ export function Hero() {
             className="order-2 hidden pb-24 text-left text-sm text-ink-soft lg:order-1 lg:block"
           >
             <p className="max-w-[230px]">
-              Built with practising advocates for <span className="font-semibold text-ink">every Pakistani court</span> — hearings,
-              precedents and paperwork, finally in one place.
+              Built with practising advocates for <span className="font-semibold text-ink">Pakistani courts</span> — hearings,
+              precedents and paperwork in one place.
             </p>
             <p className="mt-4 inline-flex items-center gap-2 text-xs text-ok">
               <ShieldCheck className="h-4 w-4" /> Private to your chamber
@@ -157,8 +157,8 @@ export function Hero() {
             transition={{ duration: 0.9, ease: EASE, delay: 1 }}
             className="order-3 hidden justify-end gap-4 pb-24 lg:flex"
           >
-            <Laurel title="Made for" sub="Pakistani courts" />
-            <Laurel title="Every legal resource" sub="in one place" />
+            <Laurel title="Save fees" sub="free court judgments" />
+            <Laurel title="Save time" sub="every date in one place" />
           </motion.div>
         </div>
 

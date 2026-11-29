@@ -1,8 +1,8 @@
 /**
  * Runs OCR (tesseract.js, English model) on one page image, in the browser.
  * The library is loaded with a dynamic import() only when `startOcr` is called, so it stays out of the
- * main bundle. Its worker, core and language data are fetched from tesseract.js's default CDNs on first
- * use and cached by the library (IndexedDB), so the ~10 MB download happens once.
+ * main bundle. Its worker, engine and English model are served from this site (public/ocr, see
+ * scripts/copy-ocr.mjs), never from a CDN, and cached by the library (IndexedDB) after the first scan.
  */
 
 export type OcrPhase = 'loading' | 'reading';
@@ -27,7 +27,7 @@ interface TesseractModule {
   createWorker: (
     langs: string,
     oem: number,
-    options: { logger: (m: { status: string; progress: number }) => void },
+    options: { logger: (m: { status: string; progress: number }) => void; workerPath?: string; corePath?: string; langPath?: string },
   ) => Promise<TesseractWorker>;
 }
 
@@ -43,6 +43,9 @@ export function startOcr(image: Blob, onProgress: (p: OcrProgress) => void): Ocr
     if (cancelled) throw new Error('cancelled');
     onProgress({ phase: 'loading', progress: 0 });
     const w = await createWorker('eng', 1, {
+      workerPath: '/ocr/worker.min.js',
+      corePath: '/ocr/core/',
+      langPath: '/ocr/lang',
       logger: (m) => {
         if (cancelled) return;
         onProgress({ phase: m.status === 'recognizing text' ? 'reading' : 'loading', progress: Math.max(0, Math.min(1, m.progress || 0)) });

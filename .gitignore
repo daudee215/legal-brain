@@ -53,3 +53,7 @@ playwright-report/
 
 # downloaded court PDFs (input to scripts/import-*-judgments.mjs)
 .cache/
+
+# OCR engine copied from node_modules at build time (scripts/copy-ocr.mjs)
+/public/ocr/worker.min.js
+/public/ocr/core/

@@ -33,7 +33,8 @@ import { IMG } from './images';
 
 /* ---------- Statement: words light up as you scroll ---------- */
 function Word({ children, progress, range }: { children: string; progress: MotionValue<number>; range: [number, number] }) {
-  const opacity = useTransform(progress, range, [0.18, 1]);
+  // Unlit words stay readable (3:1 for large text, WCAG AA); they brighten as you scroll.
+  const opacity = useTransform(progress, range, [0.58, 1]);
   return (
     <motion.span style={{ opacity }} className="mr-[0.25em] inline-block">
       {children}
@@ -45,7 +46,7 @@ export function Statement() {
   const ref = useRef<HTMLDivElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start 0.85', 'end 0.35'] });
   const text =
-    'Wakeel Pro is your trusted legal companion, bringing every document, record and precedent together to help you manage, navigate and organise your cases with ease.';
+    'Wakeel Pro saves you fees and saves you time, bringing your cases, hearings, judgments and documents together so you can run your practice with ease.';
   const words = text.split(' ');
   // The mark "inks in" behind the words as they light up: fades, turns upright and settles.
   const markOpacity = useTransform(scrollYProgress, [0, 0.6, 1], [0, 0.07, 0.055]);
@@ -75,10 +76,10 @@ export function Statement() {
 /* ---------- Stats ---------- */
 export function Stats() {
   const stats: [number, string, string][] = [
-    [10, '', 'Tools in one dashboard'],
-    [7, '+', 'Superior courts organised'],
-    [995, '+', 'Federal laws to index'],
+    [6000, '+', 'Free judgments from official court websites'],
+    [5, '', 'Superior courts in the case-law library'],
     [3, '', 'Chamber roles built in'],
+    [2, '', 'Languages: English and Urdu'],
   ];
   return (
     <section className="border-y border-line bg-paper/60">
@@ -215,8 +216,8 @@ function StatuteShowcase() {
               The exact section, <span className="text-bronze-soft">in seconds.</span>
             </h3>
             <p className="mt-4 max-w-md text-ivory/70">
-              Federal and provincial Acts, Rules and the Constitution, searchable to the section. Ask in plain words and the answer names the
-              section it relies on.
+              Key Acts and Codes, section by section, with the judgments that cite them. More federal and provincial laws are being added from
+              the official sources.
             </p>
             <Link href="/app/laws/" className="mt-6 inline-flex items-center gap-2 rounded-md bg-bronze px-5 py-3 text-sm font-medium text-ivory transition hover:-translate-y-0.5">
               Try it in the demo <ArrowRight className="h-4 w-4" />
@@ -225,11 +226,11 @@ function StatuteShowcase() {
           <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 sm:p-5" aria-hidden>
             <div className="flex items-center gap-2 rounded-xl border border-bronze/40 bg-night px-4 py-3 text-sm">
               <Search className="h-4 w-4 text-bronze-soft" />
-              <span className="text-ivory/85">Can my client sue for a declaration of title?</span>
+              <span className="text-ivory/85">declaration of title</span>
             </div>
             <div className="mt-4 rounded-xl bg-white/[0.05] p-4 text-sm leading-relaxed text-ivory/80">
               <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-bronze-soft">
-                <Sparkles className="h-3.5 w-3.5" /> Answer
+                <BookOpen className="h-3.5 w-3.5" /> Section
               </p>
               A person entitled to a legal character, or to a right as to property, may sue for a declaration of that right. Where further relief
               is available, it must be asked for in the same suit.
@@ -285,15 +286,15 @@ export function WhoWeServe() {
 
 /* ---------- Feature bento ---------- */
 const FEATURES = [
-  { icon: CalendarDays, title: 'Daily cause lists', body: 'Which of your cases are fixed today — court, bench, room and serial number, grouped and ready.', span: 'lg:col-span-2', img: IMG.justiceTexture },
-  { icon: Sparkles, title: 'AI legal assistant', body: 'Ask in plain language. Answers cite the exact section or judgment, drawn from your own documents.', span: '' },
+  { icon: CalendarDays, title: 'Daily cause lists', body: 'Which of your cases are fixed today — court, bench, room and serial number — without checking each court website. Courts are being added one by one.', span: 'lg:col-span-2', img: IMG.justiceTexture },
+  { icon: Sparkles, title: 'AI legal assistant (coming soon)', body: 'Ask in plain language and get answers that cite the section or judgment, so you can check them yourself.', span: '' },
   { icon: Briefcase, title: 'Case & client management', body: 'Every matter, hearing, order and fee in one timeline — table or board view.', span: '' },
   { icon: FilePen, title: 'Drafting in minutes', body: 'Bail petitions, plaints, writs, vakalatnamas — fill once, print a court-ready draft.', span: 'lg:col-span-2', img: IMG.signing },
-  { icon: Gavel, title: 'Case law database', body: 'Judgments from the Supreme Court, FCC and High Courts by issue, section or party.', span: '' },
-  { icon: Bell, title: 'Alerts & news', body: 'Hearing reminders the night before, new judgments relevant to your matters.', span: '' },
+  { icon: Gavel, title: 'Case law, free', body: 'Over 6,000 judgments of the Supreme Court and High Courts from the courts’ own websites — search by party, subject or case number. No extra subscription.', span: '' },
+  { icon: Bell, title: 'Hearing reminders', body: 'Your next dates in one place, with reminders, so a hearing is never missed.', span: '' },
   { icon: NotebookPen, title: 'Digital diary', body: 'Your court diary, notes and follow-ups — never lose a date again.', span: '' },
-  { icon: Library, title: 'Law Books Library', body: 'Search through a digital library of law books, or upload your own.', span: '' },
-  { icon: FolderLock, title: 'Secure documents', body: 'Pleadings, orders and evidence — private to your chamber, encrypted.', span: 'lg:col-span-2' },
+  { icon: Library, title: 'Law Books Library', body: 'Upload the law books you own and search inside them from court.', span: '' },
+  { icon: FolderLock, title: 'Secure documents', body: 'Pleadings, orders and evidence — private to your chamber, encrypted in transit and at rest. Build an indexed paper book in minutes.', span: 'lg:col-span-2' },
 ];
 
 export function Bento() {
@@ -301,7 +302,7 @@ export function Bento() {
     <section id="features" className="mx-auto max-w-7xl px-4 py-24 lg:px-8">
       <Reveal className="mx-auto max-w-3xl text-center">
         <p className="text-xs font-semibold uppercase tracking-[0.25em] text-bronze">Everything in one place</p>
-        <h2 className="mt-3 text-4xl font-bold sm:text-5xl">Ten tools. One login. Zero paper chasing.</h2>
+        <h2 className="mt-3 text-4xl font-bold sm:text-5xl">One login. Less paper chasing. More time for your cases.</h2>
       </Reveal>
       <StatuteShowcase />
       <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -372,7 +373,7 @@ export function Chambers() {
             clients&apos; data never leaves your chamber.
           </p>
           <ul className="mt-6 space-y-2 text-sm text-ivory/80">
-            {['Private per chamber', 'Two-step login', 'Encrypted document storage', 'Full activity history'].map((t) => (
+            {['Private per chamber', 'Optional two-step login', 'Encrypted document storage', 'Activity history'].map((t) => (
               <li key={t} className="flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4 text-ok" /> {t}
               </li>
@@ -400,9 +401,9 @@ export function Chambers() {
 /* ---------- How it works ---------- */
 export function HowItWorks() {
   const steps = [
-    ['Create your chamber', 'Sign up with your bar council and licence number. Invite juniors and your clerk.'],
-    ['Add your cases', 'Case number, court, next date, client — two minutes each. Import from Excel later.'],
-    ['Walk into court ready', 'Morning cause list, reminders the night before, drafts and precedents one tap away.'],
+    ['Create your chamber', 'Sign up with your email. Invite your juniors and your clerk with a link.'],
+    ['Add your cases', 'Case number, court, next date, client — about two minutes each.'],
+    ['Walk into court ready', 'Today’s cause list, your next dates, drafts and precedents one tap away.'],
   ];
   return (
     <section className="mx-auto max-w-7xl px-4 py-24 lg:px-8">
@@ -429,9 +430,9 @@ export function HowItWorks() {
 /* ---------- Pricing preview ---------- */
 export function Pricing() {
   const plans = [
-    { id: 'solo', name: 'Solo', tag: 'For individual advocates', cta: 'Start solo', feats: ['Just you — one private login', 'Unlimited cases & clients', 'Cause list, laws & case law', 'Drafting & AI assistant'] },
+    { id: 'solo', name: 'Solo', tag: 'For individual advocates', cta: 'Start solo', feats: ['Just you — one private login', 'Unlimited cases & clients', 'Cause list, laws & case law', 'Drafting templates'] },
     { id: 'chamber', name: 'Chamber', tag: 'For seniors with juniors & clerks', cta: 'Create your chamber', feats: ['Everything in Solo', '3 people, you included', 'Invite links for juniors & clerks', 'Shared documents & diary'], featured: true },
-    { id: 'firm', name: 'Firm', tag: 'For multi-partner firms', cta: 'Set up your firm', feats: ['Everything in Chamber', '10 people, you included', 'Several senior partners', 'Data import & training'] },
+    { id: 'firm', name: 'Firm', tag: 'For multi-partner firms', cta: 'Set up your firm', feats: ['Everything in Chamber', '10 people, you included', 'Several senior partners', 'One shared workspace for the firm'] },
   ];
   return (
     <section id="pricing" className="bg-paper/60 py-24">
@@ -449,7 +450,7 @@ export function Pricing() {
                   p.featured ? 'border-night bg-night text-ivory shadow-2xl shadow-night/30' : 'card-fx border-line bg-paper'
                 }`}
               >
-                {p.featured && <span className="absolute -top-3 left-8 rounded-full bg-bronze px-3 py-1 text-xs font-semibold text-ivory">Most popular</span>}
+                {p.featured && <span className="absolute -top-3 left-8 rounded-full bg-bronze px-3 py-1 text-xs font-semibold text-ivory">Recommended</span>}
                 <p className={`font-serif text-3xl font-bold ${p.featured ? 'text-ivory' : ''}`}>{p.name}</p>
                 <p className={`mt-1 text-sm ${p.featured ? 'text-ivory/60' : 'text-ink-soft'}`}>{p.tag}</p>
                 <p className="mt-6 font-serif text-4xl font-bold">
@@ -481,12 +482,12 @@ export function Pricing() {
 
 /* ---------- FAQ ---------- */
 const FAQS = [
-  ['Is my clients’ data safe?', 'Every chamber’s data is private to that chamber, protected by two-step login, row-level security and encrypted storage. Nobody outside your chamber — including other lawyers on Wakeel Pro — can see it.'],
+  ['Is my clients’ data safe?', 'Every chamber’s data is private to that chamber, protected by database row-level security, encrypted storage and optional two-step login. Nobody outside your chamber — including other lawyers on Wakeel Pro — can see it.'],
   ['Does it connect to the court websites?', 'Each case links straight to the official case-status page. Automatic syncing of published cause lists is rolling out court by court, starting with the High Courts.'],
   ['Can I use it on my phone in court?', 'Yes. Wakeel Pro works on any phone browser and can be installed on your home screen like an app.'],
-  ['Can I upload my own law books and templates?', 'Yes. Your templates and books go on a private shelf for your chamber only, and become fully searchable.'],
-  ['Does the AI give legal advice?', 'No. It helps you research and prepare, always citing its sources so you can verify. The judgment is always yours.'],
-  ['Will it support Urdu?', 'Urdu search and Urdu drafts are on the roadmap.'],
+  ['Can I upload my own law books?', 'Yes. Books you upload go on a private shelf that only you can see, and their text becomes searchable.'],
+  ['Does the AI give legal advice?', 'The AI assistant is coming soon. It will not give legal advice: it will help you research and prepare, citing its sources so you can check them. The judgment is always yours.'],
+  ['Will it support Urdu?', 'Yes. The whole app can be switched to Urdu. Urdu drafting templates are being added.'],
 ];
 
 export function FAQ() {
@@ -550,7 +551,7 @@ export function Footer() {
   const cols: [string, [string, string][]][] = [
     ['Product', [['#features', 'Features'], ['#preview', 'Dashboard'], ['#pricing', 'Pricing'], ['/app/', 'Live demo']]],
     ['Chambers', [['#chambers', 'Roles'], ['/signup/', 'Create a chamber'], ['/login/', 'Log in']]],
-    ['Contact us', [['mailto:support@wakeelpropk.com', 'support@wakeelpropk.com'], ['#faq', 'FAQ'], ['/terms/', 'Terms of Service'], ['/privacy/', 'Privacy Policy']]],
+    ['Contact us', [['mailto:support@wakeelpropk.com', 'support@wakeelpropk.com'], ['#faq', 'FAQ'], ['/terms/', 'Terms of Service'], ['/privacy/', 'Privacy Policy'], ['/cookies/', 'Cookie Policy'], ['/refunds/', 'Refund Policy']]],
   ];
   return (
     <footer className="relative overflow-hidden border-t border-line bg-paper/60">

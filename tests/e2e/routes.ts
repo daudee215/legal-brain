@@ -38,4 +38,6 @@ export const ROUTES = [
   '/app/admin/',
   '/terms/',
   '/privacy/',
+  '/cookies/',
+  '/refunds/',
 ];

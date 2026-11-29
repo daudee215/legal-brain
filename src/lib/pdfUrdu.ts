@@ -48,28 +48,22 @@ export interface PdfBuildOpts {
 const PX_PER_PT = 3 * (96 / 72);
 const URDU_STACK = '"Noto Nastaliq Urdu", "Urdu Typesetting", "Jameel Noori Nastaleeq", "Noto Naskh Arabic", serif';
 const FONT_WAIT_MS = 6000;
-/** Same stylesheet globals.css imports. */
-const URDU_CSS = 'https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400..700&display=swap';
+/** Served from this site; globals.css declares the same face. */
+const URDU_FONT_URL = '/fonts/noto-nastaliq-urdu-arabic.woff2';
 
-/**
- * Make sure a @font-face for Noto Nastaliq Urdu exists. The @import in globals.css can end up below other rules
- * in the bundled CSS, where browsers ignore it, so add the stylesheet as a <link> when the face is missing.
- */
+/** Make sure a face for Noto Nastaliq Urdu exists (globals.css declares it; add it here if that CSS is missing). */
 function linkUrduCss(): Promise<void> {
   let has = false;
   document.fonts.forEach((f) => {
     if (/Noto Nastaliq Urdu/i.test(f.family)) has = true;
   });
-  if (has || document.querySelector('link[data-urdu-font]')) return Promise.resolve();
-  return new Promise((resolve) => {
-    const l = document.createElement('link');
-    l.rel = 'stylesheet';
-    l.href = URDU_CSS;
-    l.dataset.urduFont = '1';
-    l.onload = () => resolve();
-    l.onerror = () => resolve();
-    document.head.appendChild(l);
-  });
+  if (has || typeof FontFace === 'undefined') return Promise.resolve();
+  const face = new FontFace('Noto Nastaliq Urdu', `url(${URDU_FONT_URL})`, { weight: '400 700', display: 'swap' });
+  document.fonts.add(face);
+  return face.load().then(
+    () => undefined,
+    () => undefined,
+  );
 }
 
 let fontReady: Promise<void> | undefined;

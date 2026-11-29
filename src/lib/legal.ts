@@ -6,12 +6,12 @@
 
 export const OPERATOR = 'Wakeel Pro';
 export const SUPPORT_EMAIL = 'support@wakeelpropk.com';
-export const LEGAL_UPDATED = '2026-11-28';
+export const LEGAL_UPDATED = '2026-11-29';
 export const DATA_REGION = { en: 'Singapore', ur: 'سنگاپور' };
 
 export type LegalSection = { h: string; p: string[] };
 export type LegalDoc = { title: string; intro: string; sections: LegalSection[] };
-export type LegalKind = 'terms' | 'privacy';
+export type LegalKind = 'terms' | 'privacy' | 'cookies' | 'refunds';
 
 const E = SUPPORT_EMAIL;
 
@@ -58,7 +58,7 @@ const privacyEn: LegalDoc = {
         `Supabase: login, database and file storage (${DATA_REGION.en}).`,
         'GitHub: hosts the website itself (it never receives your practice data) and keeps the encrypted nightly backups.',
         'Our email provider: sends password reset emails and the morning hearing emails you switch on.',
-        'Google Fonts: supplies the lettering of the website; it sees your internet address but nothing else.',
+        'Fonts, pictures and the photo-reading tool are served from our own website, so browsing Wakeel Pro does not send your internet address to any other company.',
         'Reading dates from photos happens on your own device. WhatsApp reminders are sent from your own WhatsApp; we never see those messages.',
       ],
     },
@@ -124,6 +124,14 @@ const termsEn: LegalDoc = {
       p: [
         'Do not use Wakeel Pro for anything unlawful, do not try to reach another chamber’s data, do not try to get around the security or role rules, and do not copy the library in bulk or overload the service.',
         'Only upload documents you are allowed to keep, such as your own case files and books you own.',
+        'Do not scrape, crawl or copy the library, its search results or its summaries with bots or scripts, and do not republish them on another website or app.',
+      ],
+    },
+    {
+      h: 'Copyright',
+      p: [
+        'Judgments and laws are public records, but the way Wakeel Pro collects, organises and presents them, and the app itself, belong to us.',
+        `If you believe something on Wakeel Pro infringes your copyright, write to ${E} with the page, the work and your contact details. We will look into it and remove material that infringes.`,
       ],
     },
     {
@@ -199,7 +207,7 @@ const privacyUr: LegalDoc = {
         `Supabase: لاگ اِن، ڈیٹا بیس اور فائل اسٹوریج (${DATA_REGION.ur})۔`,
         'GitHub: ویب سائٹ چلاتا ہے (آپ کی پریکٹس کا ڈیٹا اسے کبھی نہیں ملتا) اور رات کے خفیہ بیک اپ رکھتا ہے۔',
         'ہمارا ای میل فراہم کنندہ: پاس ورڈ بدلنے کی ای میل اور صبح کی پیشیوں کی ای میل بھیجتا ہے جو آپ آن کریں۔',
-        'Google Fonts: ویب سائٹ کے حروف فراہم کرتا ہے؛ یہ آپ کا انٹرنیٹ پتا دیکھتا ہے، اور کچھ نہیں۔',
+        'حروف، تصویریں اور تصویر سے متن پڑھنے کا آلہ ہماری اپنی ویب سائٹ سے آتے ہیں، اس لیے Wakeel Pro دیکھتے ہوئے آپ کا انٹرنیٹ پتا کسی دوسری کمپنی کو نہیں جاتا۔',
         'تصاویر سے تاریخ پڑھنا آپ کے اپنے آلے پر ہوتا ہے۔ واٹس ایپ یاد دہانیاں آپ کے اپنے واٹس ایپ سے جاتی ہیں؛ ہم وہ پیغامات کبھی نہیں دیکھتے۔',
       ],
     },
@@ -265,6 +273,14 @@ const termsUr: LegalDoc = {
       p: [
         'Wakeel Pro کو کسی غیر قانونی کام کے لیے استعمال نہ کریں، کسی دوسرے چیمبر کے ڈیٹا تک پہنچنے کی کوشش نہ کریں، حفاظتی یا عہدوں کے اصولوں کو توڑنے کی کوشش نہ کریں، اور لائبریری کی بڑے پیمانے پر نقل نہ کریں یا سروس پر بوجھ نہ ڈالیں۔',
         'صرف وہ کاغذات اپ لوڈ کریں جنہیں رکھنے کی آپ کو اجازت ہو، جیسے اپنے کیس کی فائلیں اور اپنی ملکیت کی کتابیں۔',
+        'لائبریری، اس کے تلاش کے نتائج یا خلاصوں کو بوٹس یا اسکرپٹس سے نہ کھینچیں، نہ نقل کریں، اور نہ کسی دوسری ویب سائٹ یا ایپ پر شائع کریں۔',
+      ],
+    },
+    {
+      h: 'حقِ اشاعت (کاپی رائٹ)',
+      p: [
+        'فیصلے اور قوانین سرکاری ریکارڈ ہیں، لیکن Wakeel Pro انہیں جس طرح جمع، ترتیب اور پیش کرتا ہے، اور خود ایپ، ہماری ملکیت ہے۔',
+        `اگر آپ سمجھتے ہیں کہ Wakeel Pro پر کوئی چیز آپ کے کاپی رائٹ کی خلاف ورزی ہے تو صفحہ، کام اور اپنے رابطے کی تفصیل کے ساتھ ${E} پر لکھیں۔ ہم جائزہ لے کر خلاف ورزی والا مواد ہٹا دیں گے۔`,
       ],
     },
     {
@@ -297,7 +313,173 @@ const termsUr: LegalDoc = {
   ],
 };
 
+const cookiesEn: LegalDoc = {
+  title: 'Cookie Policy',
+  intro: `This page explains what ${OPERATOR} stores in your browser and why. In short: we do not use advertising, analytics or tracking cookies, so we do not need to ask for cookie consent.`,
+  sections: [
+    {
+      h: 'No tracking',
+      p: [
+        'We do not use Google Analytics or any other analytics, advertising pixels, social-media trackers or cookies from other companies.',
+        'We do not follow you across other websites and we do not build a profile of you for advertising.',
+      ],
+    },
+    {
+      h: 'What we store in your browser, and why',
+      p: [
+        'Your sign-in: so you stay signed in between visits. Without it you would have to sign in on every page.',
+        'Your practice data: a copy of your chamber’s cases, documents and settings is kept on your device so the app opens quickly and works in court without internet. You can lock it with the app lock in Settings.',
+        'Your preferences: language (English or Urdu), light or dark theme, how lists are shown, reminder choices, your bookmarks and which dashboard cards you hid.',
+        'These use your browser’s own storage (local storage and IndexedDB), not tracking cookies. They are strictly necessary for the app to work, which is why no consent banner is needed.',
+      ],
+    },
+    {
+      h: 'How to remove it',
+      p: [
+        'Signing out removes your sign-in. Deleting your account from Your account also clears this device.',
+        'You can also clear it yourself at any time in your browser’s settings (site data for wakeelpropk.com). The app will then ask you to sign in again.',
+      ],
+    },
+    {
+      h: 'If this changes',
+      p: [
+        'If we ever add analytics or any cookie that is not strictly necessary, we will ask for your consent first and update this page.',
+        `Questions: ${E}.`,
+      ],
+    },
+  ],
+};
+
+const cookiesUr: LegalDoc = {
+  title: 'کوکی پالیسی',
+  intro: `یہ صفحہ بتاتا ہے کہ ${OPERATOR} آپ کے براؤزر میں کیا محفوظ کرتا ہے اور کیوں۔ مختصراً: ہم اشتہاری، تجزیاتی یا ٹریکنگ کوکیز استعمال نہیں کرتے، اس لیے کوکی کی اجازت مانگنے کی ضرورت نہیں۔`,
+  sections: [
+    {
+      h: 'کوئی ٹریکنگ نہیں',
+      p: [
+        'ہم گوگل اینالیٹکس یا کوئی اور تجزیاتی آلہ، اشتہاری پکسل، سوشل میڈیا ٹریکر یا دوسری کمپنیوں کی کوکیز استعمال نہیں کرتے۔',
+        'ہم دوسری ویب سائٹس پر آپ کا پیچھا نہیں کرتے اور اشتہارات کے لیے آپ کا کوئی خاکہ نہیں بناتے۔',
+      ],
+    },
+    {
+      h: 'ہم آپ کے براؤزر میں کیا رکھتے ہیں، اور کیوں',
+      p: [
+        'آپ کا لاگ اِن: تاکہ آپ ہر بار آنے پر سائن اِن رہیں۔ اس کے بغیر ہر صفحے پر دوبارہ سائن اِن کرنا پڑتا۔',
+        'آپ کا ڈیٹا: آپ کے چیمبر کے مقدمات، کاغذات اور سیٹنگز کی ایک نقل آپ کے آلے پر رہتی ہے تاکہ ایپ جلد کھلے اور عدالت میں انٹرنیٹ کے بغیر بھی چلے۔ آپ اسے سیٹنگز میں ایپ لاک سے محفوظ کر سکتے ہیں۔',
+        'آپ کی ترجیحات: زبان (انگریزی یا اردو)، روشن یا گہرا رنگ، فہرستیں کیسے دکھیں، یاد دہانی کے انتخاب، آپ کے بُک مارکس اور ڈیش بورڈ کے وہ کارڈ جو آپ نے چھپائے۔',
+        'یہ سب آپ کے براؤزر کی اپنی اسٹوریج (لوکل اسٹوریج اور IndexedDB) میں ہوتا ہے، ٹریکنگ کوکیز میں نہیں۔ یہ ایپ چلنے کے لیے لازمی ہیں، اسی لیے اجازت کے بینر کی ضرورت نہیں۔',
+      ],
+    },
+    {
+      h: 'اسے کیسے ہٹائیں',
+      p: [
+        'سائن آؤٹ کرنے سے آپ کا لاگ اِن ہٹ جاتا ہے۔ "آپ کا اکاؤنٹ" سے اکاؤنٹ مٹانے پر یہ آلہ بھی صاف ہو جاتا ہے۔',
+        'آپ کسی بھی وقت براؤزر کی سیٹنگز میں wakeelpropk.com کا سائٹ ڈیٹا خود بھی صاف کر سکتے ہیں۔ پھر ایپ دوبارہ سائن اِن کا کہے گی۔',
+      ],
+    },
+    {
+      h: 'اگر یہ بدلے',
+      p: [
+        'اگر ہم کبھی تجزیاتی آلہ یا کوئی ایسی کوکی شامل کریں جو لازمی نہ ہو، تو پہلے آپ کی اجازت لیں گے اور یہ صفحہ بدلیں گے۔',
+        `سوالات: ${E}۔`,
+      ],
+    },
+  ],
+};
+
+const refundsEn: LegalDoc = {
+  title: 'Refund Policy',
+  intro: `${OPERATOR} is free during the preview, so nothing is charged today. This policy sets out how refunds will work once paid plans and AI credits start. We will tell you the prices at least 30 days before anything becomes paid.`,
+  sections: [
+    {
+      h: 'During the preview',
+      p: ['Every plan is free while Wakeel Pro is in preview. We do not take card or bank details and nothing is charged.'],
+    },
+    {
+      h: 'Plans (Solo, Chamber, Firm)',
+      p: [
+        'You can cancel at any time. You keep access until the end of the period you have paid for, and you are not charged again.',
+        'If you ask within 7 days of your first payment for a plan, we refund that payment in full.',
+        'After that, a part-used month or year is not refunded, except where the law requires it.',
+      ],
+    },
+    {
+      h: 'AI credits',
+      p: [
+        'Credits you buy can be refunded within 7 days of purchase if none of them have been used.',
+        'Credits that have been used are not refundable. Credits included in a plan are not sold separately and have no cash value.',
+      ],
+    },
+    {
+      h: 'Mistakes and double charges',
+      p: ['If you were charged by mistake or twice for the same thing, we refund the extra amount in full, whenever you tell us.'],
+    },
+    {
+      h: 'How to ask for a refund',
+      p: [
+        `Write to ${E} from the email you sign in with, saying what was charged and when. We answer within 7 days.`,
+        'Approved refunds go back to the way you paid (for example JazzCash, Easypaisa or bank) within 14 working days.',
+      ],
+    },
+    {
+      h: 'Your rights under the law',
+      p: ['Nothing in this policy takes away a right you have under the consumer protection laws of Pakistan.'],
+    },
+  ],
+};
+
+const refundsUr: LegalDoc = {
+  title: 'رقم کی واپسی کی پالیسی',
+  intro: `${OPERATOR} پریویو کے دوران مفت ہے، اس لیے آج کوئی رقم وصول نہیں کی جاتی۔ یہ پالیسی بتاتی ہے کہ پیڈ پلان اور AI کریڈٹ شروع ہونے کے بعد رقم کی واپسی کیسے ہوگی۔ کسی چیز کی فیس شروع ہونے سے کم از کم 30 دن پہلے ہم آپ کو قیمت بتائیں گے۔`,
+  sections: [
+    {
+      h: 'پریویو کے دوران',
+      p: ['پریویو کے دوران ہر پلان مفت ہے۔ ہم کارڈ یا بینک کی تفصیل نہیں لیتے اور کوئی رقم وصول نہیں کی جاتی۔'],
+    },
+    {
+      h: 'پلان (سولو، چیمبر، فرم)',
+      p: [
+        'آپ کسی بھی وقت منسوخ کر سکتے ہیں۔ جس مدت کی ادائیگی ہو چکی اس کے آخر تک رسائی رہے گی، اور دوبارہ رقم نہیں کٹے گی۔',
+        'اگر آپ کسی پلان کی پہلی ادائیگی کے 7 دن کے اندر کہیں تو ہم وہ پوری رقم واپس کر دیں گے۔',
+        'اس کے بعد جزوی استعمال شدہ مہینے یا سال کی رقم واپس نہیں ہوگی، سوائے اس کے کہ قانون تقاضا کرے۔',
+      ],
+    },
+    {
+      h: 'AI کریڈٹ',
+      p: [
+        'خریدے گئے کریڈٹ کی رقم خریداری کے 7 دن کے اندر واپس ہو سکتی ہے اگر ان میں سے کوئی استعمال نہ ہوا ہو۔',
+        'استعمال شدہ کریڈٹ کی رقم واپس نہیں ہوتی۔ پلان میں شامل کریڈٹ الگ سے فروخت نہیں ہوتے اور ان کی کوئی نقد قیمت نہیں۔',
+      ],
+    },
+    {
+      h: 'غلطی یا دوہری کٹوتی',
+      p: ['اگر غلطی سے یا ایک ہی چیز کے لیے دو بار رقم کٹ جائے تو جب بھی آپ بتائیں، زائد رقم پوری واپس کی جائے گی۔'],
+    },
+    {
+      h: 'رقم کی واپسی کیسے مانگیں',
+      p: [
+        `جس ای میل سے آپ سائن اِن کرتے ہیں اس سے ${E} پر لکھیں کہ کیا اور کب کٹا۔ ہم 7 دن کے اندر جواب دیتے ہیں۔`,
+        'منظور شدہ رقم 14 کاروباری دنوں میں اسی طریقے سے واپس جائے گی جس سے ادائیگی کی گئی تھی (مثلاً جاز کیش، ایزی پیسہ یا بینک)۔',
+      ],
+    },
+    {
+      h: 'قانون کے تحت آپ کے حقوق',
+      p: ['اس پالیسی کی کوئی بات پاکستان کے صارفین کے تحفظ کے قوانین کے تحت آپ کا کوئی حق ختم نہیں کرتی۔'],
+    },
+  ],
+};
+
 export const LEGAL: Record<LegalKind, { en: LegalDoc; ur: LegalDoc }> = {
   terms: { en: termsEn, ur: termsUr },
   privacy: { en: privacyEn, ur: privacyUr },
+  cookies: { en: cookiesEn, ur: cookiesUr },
+  refunds: { en: refundsEn, ur: refundsUr },
 };
+
+/** Every legal page, for footers and cross-links. */
+export const LEGAL_PAGES: { kind: LegalKind; href: string; en: string; ur: string }[] = [
+  { kind: 'terms', href: '/terms/', en: 'Terms of Service', ur: 'شرائطِ استعمال' },
+  { kind: 'privacy', href: '/privacy/', en: 'Privacy Policy', ur: 'پرائیویسی پالیسی' },
+  { kind: 'cookies', href: '/cookies/', en: 'Cookie Policy', ur: 'کوکی پالیسی' },
+  { kind: 'refunds', href: '/refunds/', en: 'Refund Policy', ur: 'رقم کی واپسی' },
+];

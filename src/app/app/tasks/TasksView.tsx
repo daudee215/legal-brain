@@ -58,7 +58,7 @@ function TaskItem({ t, today, cases, members, showAssignee, onMsg }: { t: Task; 
     <motion.li
       layout={!reduce}
       initial={reduce ? false : { opacity: 0, y: 8 }}
-      animate={{ opacity: t.done ? 0.6 : 1, y: 0 }}
+      animate={{ opacity: 1, y: 0 }}
       exit={reduce ? undefined : { opacity: 0, x: 24 }}
       transition={{ duration: 0.3 }}
       className={`group flex gap-3 rounded-xl border p-3 ${overdue ? 'border-danger/40 bg-danger/[0.05]' : 'border-line bg-paper'}`}

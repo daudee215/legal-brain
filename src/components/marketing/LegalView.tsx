@@ -4,19 +4,13 @@ import { Languages } from 'lucide-react';
 import Link from 'next/link';
 import { formatPk } from '../../lib/dates';
 import { LanguageProvider, useLang } from '../../lib/i18n';
-import { LEGAL, LEGAL_UPDATED, SUPPORT_EMAIL, type LegalKind } from '../../lib/legal';
+import { LEGAL, LEGAL_PAGES, LEGAL_UPDATED, SUPPORT_EMAIL, type LegalKind } from '../../lib/legal';
 import { Logo } from '../shell/Logo';
-
-const OTHER: Record<LegalKind, { href: string; en: string; ur: string }> = {
-  terms: { href: '/privacy/', en: 'Privacy Policy', ur: 'پرائیویسی پالیسی' },
-  privacy: { href: '/terms/', en: 'Terms of Service', ur: 'شرائطِ استعمال' },
-};
 
 function View({ kind }: { kind: LegalKind }) {
   const { lang, setLang, dir } = useLang();
   const ur = lang === 'ur';
   const doc = LEGAL[kind][ur ? 'ur' : 'en'];
-  const other = OTHER[kind];
 
   return (
     <div dir={dir} className="min-h-dvh bg-cream text-ink">
@@ -72,9 +66,13 @@ function View({ kind }: { kind: LegalKind }) {
         {ur && <p className="mt-10 text-sm text-ink-soft">اگر انگریزی اور اردو متن میں فرق ہو تو انگریزی متن معتبر ہوگا۔</p>}
 
         <footer className="mt-12 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-6 text-sm text-ink-soft">
-          <Link href={other.href} className="font-medium text-bronze hover:underline">
-            {ur ? other.ur : other.en}
-          </Link>
+          <nav aria-label={ur ? 'قانونی صفحات' : 'Legal pages'} className="flex flex-wrap gap-x-4 gap-y-1">
+            {LEGAL_PAGES.filter((x) => x.kind !== kind).map((x) => (
+              <Link key={x.kind} href={x.href} className="font-medium text-bronze hover:underline">
+                {ur ? x.ur : x.en}
+              </Link>
+            ))}
+          </nav>
           <a href={`mailto:${SUPPORT_EMAIL}`} className="hover:text-bronze" dir="ltr">
             {SUPPORT_EMAIL}
           </a>
@@ -84,7 +82,7 @@ function View({ kind }: { kind: LegalKind }) {
   );
 }
 
-/** Terms of Service / Privacy Policy, readable in English or Urdu. Text lives in src/lib/legal.ts. */
+/** Terms, Privacy, Cookie and Refund policies, readable in English or Urdu. Text lives in src/lib/legal.ts. */
 export function LegalView({ kind }: { kind: LegalKind }) {
   return (
     <LanguageProvider>

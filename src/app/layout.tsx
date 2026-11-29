@@ -30,21 +30,21 @@ const reading = localFont({
 
 export const metadata: Metadata = {
   title: 'Wakeel Pro — Practice dashboard for Pakistani lawyers',
-  description: 'Cases, cause lists, laws, judgments, drafting and an AI assistant — one place for your whole practice.',
+  description: 'Save fees and save time: cases, cause lists, free court judgments and drafts in one place for your whole practice.',
   metadataBase: new URL('https://wakeelpropk.com'),
   openGraph: {
     type: 'website',
     url: '/',
     siteName: 'Wakeel Pro',
-    title: 'Wakeel Pro — Pakistan’s first unified platform for legal knowledge and practice',
-    description: 'Cases, cause lists, laws, judgments, drafting and an AI assistant — one secure dashboard for you and your chamber.',
-    images: [{ url: '/og.png', width: 1200, height: 630, alt: 'Wakeel Pro — Pakistan’s first unified platform for legal knowledge and practice' }],
+    title: 'Wakeel Pro — Save fees, save time: your practice, courts and law in one place',
+    description: 'Cases, cause lists, free court judgments and drafts — one secure dashboard for you and your chamber.',
+    images: [{ url: '/og.png', width: 1200, height: 630, alt: 'Wakeel Pro — Save fees, save time: your practice, courts and law in one place' }],
     locale: 'en_PK',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Wakeel Pro — Pakistan’s first unified platform for legal knowledge and practice',
-    description: 'Cases, cause lists, laws, judgments, drafting and an AI assistant — one secure dashboard for you and your chamber.',
+    title: 'Wakeel Pro — Save fees, save time: your practice, courts and law in one place',
+    description: 'Cases, cause lists, free court judgments and drafts — one secure dashboard for you and your chamber.',
     images: ['/og.png'],
   },
   manifest: '/manifest.webmanifest',
@@ -63,11 +63,6 @@ export const viewport: Viewport = { width: 'device-width', initialScale: 1, them
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" className={`${inter.variable} ${display.variable} ${reading.variable}`}>
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400..700&display=swap" />
-      </head>
       <body>
         {children}
         <ErrorReporter />

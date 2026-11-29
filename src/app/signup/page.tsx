@@ -44,6 +44,7 @@ export default function SignupPage() {
   const [position, setPosition] = useState<Position | ''>('');
   const [plan, setPlan] = useState<Plan>('chamber');
   const [bring, setBring] = useState(false);
+  const [agreed, setAgreed] = useState(false);
   const [mine, setMine] = useState<{ cases: number; files: number } | null>(null);
   const [progress, setProgress] = useState('');
   const [busy, setBusy] = useState(false);
@@ -195,6 +196,20 @@ export default function SignupPage() {
               </span>
             </label>
           )}
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" required className="mt-1 h-4 w-4 shrink-0 accent-bronze" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
+            <span>
+              I agree to the{' '}
+              <Link href="/terms/" target="_blank" className="font-medium text-bronze underline">
+                Terms of Service
+              </Link>{' '}
+              and the{' '}
+              <Link href="/privacy/" target="_blank" className="font-medium text-bronze underline">
+                Privacy Policy
+              </Link>
+              , and I am 18 or over.
+            </span>
+          </label>
           <FormError msg={err} />
           {busy && progress && (
             <p role="status" className="rounded-lg bg-cream/70 px-3 py-2 text-sm text-ink">
@@ -204,17 +219,6 @@ export default function SignupPage() {
           <button type="submit" disabled={busy} className={`${btn.primary} w-full py-2.5`}>
             {busy ? COPY[plan].busy : COPY[plan].button}
           </button>
-          <p className="text-center text-xs text-ink-soft">
-            By creating an account you agree to the{' '}
-            <Link href="/terms/" className="font-medium text-bronze hover:underline">
-              Terms of Service
-            </Link>{' '}
-            and{' '}
-            <Link href="/privacy/" className="font-medium text-bronze hover:underline">
-              Privacy Policy
-            </Link>
-            .
-          </p>
         </form>
       )}
     </AuthCard>
