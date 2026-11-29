@@ -1,5 +1,7 @@
 /**
- * Things that belong to one person, not to the chamber: bookmarked judgments and which dashboard cards are hidden.
+ * Things that belong to one person, not to the chamber: bookmarked judgments, which dashboard cards are hidden,
+ * and whether Dashboard / Today show their own schedule or the chamber's.
+ * (Private cases, notes and tasks are kept separately, in lib/privateData.ts.)
  *
  * Kept on this device, and when signed in also in `user_private` (supabase/personal.sql), a table each person can
  * read and write only for themselves, so chamber colleagues (seniors included) never see it.
@@ -7,6 +9,7 @@
  */
 import { useEffect, useState } from 'react';
 import { cloudEnabled, supabase } from './cloud/client';
+import type { ScheduleView } from './privateSplit';
 import { getMode, subscribe } from './store';
 
 export interface Personal {
@@ -14,10 +17,12 @@ export interface Personal {
   bookmarks: string[];
   /** Dashboard cards this person has hidden. */
   hidden: string[];
+  /** Dashboard and Today show this person's own schedule or the whole chamber's (chamber and firm plans). */
+  schedule: ScheduleView;
   updatedAt: string;
 }
 
-const EMPTY: Personal = { bookmarks: [], hidden: [], updatedAt: '' };
+const EMPTY: Personal = { bookmarks: [], hidden: [], schedule: 'chamber', updatedAt: '' };
 const PREFIX = 'lb.me.v1.';
 
 let who = 'local';
@@ -29,7 +34,12 @@ let saveTimer: ReturnType<typeof setTimeout> | null = null;
 function clean(v: unknown): Personal {
   const o = (v && typeof v === 'object' ? v : {}) as Partial<Personal>;
   const strs = (a: unknown) => (Array.isArray(a) ? [...new Set(a.filter((x): x is string => typeof x === 'string'))] : []);
-  return { bookmarks: strs(o.bookmarks), hidden: strs(o.hidden), updatedAt: typeof o.updatedAt === 'string' ? o.updatedAt : '' };
+  return {
+    bookmarks: strs(o.bookmarks),
+    hidden: strs(o.hidden),
+    schedule: o.schedule === 'mine' ? 'mine' : 'chamber',
+    updatedAt: typeof o.updatedAt === 'string' ? o.updatedAt : '',
+  };
 }
 
 function readLocal(id: string): Personal {
@@ -117,6 +127,11 @@ export function toggleBookmark(id: string) {
 
 export function setHidden(card: string, hide: boolean) {
   change((p) => ({ ...p, hidden: hide ? [...new Set([...p.hidden, card])] : p.hidden.filter((h) => h !== card) }));
+}
+
+/** Show my own schedule or the chamber's on Dashboard and Today. */
+export function setSchedule(view: ScheduleView) {
+  change((p) => ({ ...p, schedule: view }));
 }
 
 /** Forget the loaded person (after sign-out), so the next person starts from their own copy. */

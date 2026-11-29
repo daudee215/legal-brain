@@ -6,9 +6,14 @@
  * - "cloud" mode: signed in to a chamber (see lib/cloud/sync.ts).
  *
  * All reads go through repo.ts (which calls getDb()); all writes go through updateDb().
+ *
+ * In a cloud chamber a "private layer" (lib/privateData.ts) may be attached: getDb() then lays the signed-in
+ * person's private items over the chamber's shared copy, and updateDb() splits every edit so private items
+ * go only to their private store and never into the shared copy (see lib/privateSplit.ts).
  */
 import { courts, statutes, templates } from '../data/library';
 import type { Db, Member } from '../types';
+import { emptyPrivate, overlayPrivate, splitPrivate, type PrivatePart } from './privateSplit';
 
 const KEY = 'lb.db.v1';
 export type Mode = 'new' | 'mine' | 'cloud';
@@ -46,6 +51,51 @@ const emptyPractice = (): Db => (fresh ??= newPractice());
 /** When signed in to a chamber, the cloud copy replaces the device copy (see lib/cloud/sync.ts). */
 let cloud: { db: Db; onLocalChange: (db: Db) => void } | null = null;
 const CLOUD_CACHE = 'lb.cloud.cache.v1';
+
+/** The signed-in person's private items in a cloud chamber (lib/privateData.ts provides it). */
+export interface PrivateLayer {
+  /** The signed-in member's id. */
+  meId: string;
+  get(): PrivatePart;
+  /** Keep a new private part (called by updateDb; must not call back into the store). */
+  set(p: PrivatePart): void;
+  /** True once the person's private store has been reached at least once: only then do Law Books move into it. */
+  ready(): boolean;
+}
+let layer: PrivateLayer | null = null;
+let overlaid: { shared: Db; priv: PrivatePart; db: Db } | null = null;
+
+/** Attach (or with null, detach) the private layer. Only takes effect in cloud mode. */
+export function setPrivateLayer(l: PrivateLayer | null) {
+  layer = l;
+  overlaid = null;
+  listeners.forEach((fn) => fn());
+}
+/** The private part changed outside updateDb (loaded or merged from the server): show it. */
+export function privateLayerChanged() {
+  overlaid = null;
+  listeners.forEach((fn) => fn());
+}
+/** The private part in use now, or null outside a cloud chamber (or before it is attached). */
+export function privatePart(): PrivatePart | null {
+  return cloud && layer ? layer.get() : null;
+}
+/** True when items marked private really stay out of the chamber's shared copy (a cloud chamber with the layer on). */
+export function privateActive(): boolean {
+  return !!cloud && !!layer;
+}
+/** True when the private store has been reached (so private items are on the server, not only this device). */
+export function privateReady(): boolean {
+  return !!cloud && !!layer && layer.ready();
+}
+function withPrivate(shared: Db): Db {
+  if (!layer) return shared;
+  const priv = layer.get();
+  if (overlaid && overlaid.shared === shared && overlaid.priv === priv) return overlaid.db;
+  const db = overlayPrivate(shared, priv);
+  overlaid = { shared, priv, db };
+  return db;
+}
 
 export function enterCloud(db: Db, onLocalChange: (db: Db) => void) {
   cloud = { db, onLocalChange };
@@ -153,7 +203,7 @@ export function getMode(): Mode {
 }
 
 export function getDb(): Db {
-  if (cloud) return cloud.db;
+  if (cloud) return withPrivate(cloud.db);
   const raw = readRaw();
   if (!raw) return emptyPractice();
   if (cache && cache.raw === raw) return cache.db;
@@ -188,11 +238,31 @@ function save(db: Db) {
   listeners.forEach((fn) => fn());
 }
 
+/**
+ * The chamber's shared copy only (what is synced to the chamber), without this person's private items.
+ * Outside a cloud chamber it is the same as getDb().
+ */
+export function getSharedDb(): Db {
+  return cloud ? cloud.db : getDb();
+}
+
+/** Save a practice as the person sees it: in a cloud chamber with the private layer, private items go to their store. */
+function saveSplit(next: Db) {
+  if (cloud && layer) {
+    const { shared, priv } = splitPrivate(next, { meId: layer.meId, booksPrivate: layer.ready() });
+    layer.set(priv);
+    overlaid = null;
+    save(shared);
+    return;
+  }
+  save(next);
+}
+
 /** Apply an edit to a copy of the current data and save it. The callback may mutate its argument. */
 export function updateDb(fn: (db: Db) => void | Db): Db {
   const draft = structuredClone(getDb());
   const next = fn(draft) ?? draft;
-  save(next);
+  saveSplit(next);
   return next;
 }
 
@@ -202,6 +272,7 @@ export function updateDb(fn: (db: Db) => void | Db): Db {
  */
 export function startFresh() {
   const base = getDb();
+  if (cloud && layer) layer.set(emptyPrivate());
   save(cloud ? { ...newPractice(), chamber: base.chamber, me: base.me, settings: base.settings } : newPractice());
 }
 
@@ -218,7 +289,7 @@ export function importBackup(json: string) {
   }
   const db = (parsed as Saved)?.db;
   if (!isDb(db)) throw new Error('That file is not a Wakeel Pro backup.');
-  save(upgrade(db));
+  saveSplit(upgrade(db));
 }
 
 export function subscribe(fn: () => void): () => void {

@@ -19,12 +19,15 @@ import { Stagger, StaggerItem } from '../../components/motion';
 import { useRole } from '../../components/shell/RoleProvider';
 import { Card, CardTitle } from '../../components/ui';
 import { Loading } from '../../components/ui/Loading';
+import { ScheduleToggle, useSchedule } from '../../components/ui/Privacy';
 import { useToast } from '../../components/ui/Toast';
 import { useLang } from '../../lib/i18n';
 import { addDays, formatPk, pktHour, todayKey } from '../../lib/dates';
 import { nextCourtDay, remindersFor } from '../../lib/reminders';
 import { can } from '../../lib/permissions';
+import { scheduleDb } from '../../lib/privateSplit';
 import { caseStats, feeSummary, hearingLoad, hearingsOn, listCases, listClients, listCourts, recentActivity, upcomingHearings } from '../../lib/repo';
+import { getDb } from '../../lib/store';
 import { useData } from '../../lib/useData';
 import { setHidden, usePersonal } from '../../lib/personal';
 
@@ -33,23 +36,26 @@ export default function DashboardPage() {
   const { member, role } = useRole();
   const toast = useToast();
   const personal = usePersonal();
+  const schedule = useSchedule();
   const data = useData(async () => {
     const t = todayKey();
+    // Hearings follow the schedule this person picked (Chamber and Firm); the practice totals stay whole.
+    const db = schedule.available ? scheduleDb(getDb(), schedule.view, member.id) : getDb();
     const [today, week, stats, courts, load, fees, activity, cases, nextUp] = await Promise.all([
-      hearingsOn(t),
-      upcomingHearings(addDays(t, 1), 7),
+      hearingsOn(t, db),
+      upcomingHearings(addDays(t, 1), 7, db),
       caseStats(),
       listCourts(),
-      hearingLoad(addDays(t, -30), 61),
+      hearingLoad(addDays(t, -30), 61, db),
       feeSummary(),
       recentActivity(t, 20),
       listCases({}),
-      upcomingHearings(t, 60),
+      upcomingHearings(t, 60, db),
     ]);
     const remindDay = nextCourtDay(t);
-    const remindLeft = remindersFor(remindDay, await hearingsOn(remindDay), await listClients()).filter((r) => !r.sent).length;
+    const remindLeft = remindersFor(remindDay, await hearingsOn(remindDay, db), await listClients()).filter((r) => !r.sent).length;
     return { t, today, week, stats, courts, load, fees, activity, cases, nextUp, remindDay, remindLeft };
-  });
+  }, [schedule.available, schedule.view, member.id]);
 
   if (!data) return <Loading label={tr('dash.loading')} />;
   const { t, today, week, stats, courts, load, fees, activity, cases, nextUp, remindDay, remindLeft } = data;
@@ -85,6 +91,8 @@ export default function DashboardPage() {
           <span className="font-medium text-bronze">{tr('dash.sendReminders')} <span className="inline-block rtl:rotate-180">→</span></span>
         </Link>
       )}
+
+      <ScheduleToggle />
 
       <Stagger className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StaggerItem>

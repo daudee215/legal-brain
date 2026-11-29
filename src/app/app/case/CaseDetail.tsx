@@ -26,6 +26,7 @@ import { CaseCalendarButton } from '../../../components/reminders/CalendarButton
 import { useRole } from '../../../components/shell/RoleProvider';
 import { Badge, btn, Card, CardTitle, EmptyState, StatusBadge } from '../../../components/ui';
 import { Loading } from '../../../components/ui/Loading';
+import { LockBadge } from '../../../components/ui/Privacy';
 import { useToast } from '../../../components/ui/Toast';
 import { formatPk, formatTime, pktDateKey, todayKey } from '../../../lib/dates';
 import { tooBigMessage } from '../../../lib/cloud/storage';
@@ -143,6 +144,10 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge status={c.status} />
           <Badge tone="bronze">{c.category}</Badge>
+          {/* On the dark header the badge sits on a light pill, to keep its contrast. */}
+          <span className="inline-flex rounded-full bg-ivory empty:hidden">
+            <LockBadge item={c} />
+          </span>
           <span className="font-mono text-sm text-ivory/60">{c.caseNo}</span>
         </div>
         <h1 className="mt-3 text-2xl font-bold text-ivory sm:text-3xl">{c.title}</h1>
@@ -423,7 +428,8 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
                       <span className="text-xs text-ink-soft">
                         {d.folder} · {d.sizeKb >= 1024 ? `${(d.sizeKb / 1024).toFixed(1)} MB` : `${d.sizeKb} KB`} · {formatPk(d.uploadedOn)}
                       </span>
-                      <span className="mt-1 block empty:hidden">
+                      <span className="mt-1 flex flex-wrap items-center gap-1.5 empty:hidden">
+                        <LockBadge item={d} db={db} />
                         <UploadBadge doc={d} />
                       </span>
                     </span>
@@ -469,6 +475,7 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
                     <div className="min-w-0 flex-1">
                       <p>{n.text}</p>
                       <p className="text-xs text-ink-soft">
+                        <LockBadge item={n} db={db} />{' '}
                         {formatPk(n.date)} · {db.chamber.members.find((m) => m.id === n.authorId)?.name}
                       </p>
                     </div>

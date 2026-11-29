@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { DiaryEditModal } from '../../../components/diary/DiaryEdit';
 import { useRole } from '../../../components/shell/RoleProvider';
 import { iconBtnCls } from '../../../components/ui/Modal';
+import { LockBadge, ShareSwitch } from '../../../components/ui/Privacy';
 import { useLang } from '../../../lib/i18n';
 import { addDiary } from '../../../lib/mutations';
 import { btn, Card, CardTitle, EmptyState, inputCls, PageHeader } from '../../../components/ui';
@@ -13,6 +14,7 @@ import { Loading } from '../../../components/ui/Loading';
 import { useToast } from '../../../components/ui/Toast';
 import { formatPk, formatTime, pktDateKey, todayKey, weekday } from '../../../lib/dates';
 import { can } from '../../../lib/permissions';
+import { privateCaseIds } from '../../../lib/privateSplit';
 import type { DiaryEntry } from '../../../types';
 import { snapshot, type Snapshot } from '../../../lib/repo';
 import { useData } from '../../../lib/useData';
@@ -43,6 +45,7 @@ function DiaryPageBody({ db }: { db: Snapshot }) {
   const [err, setErr] = useState('');
   const [text, setText] = useState('');
   const [caseId, setCaseId] = useState('');
+  const [shared, setShared] = useState(true);
 
   useEffect(() => {
     const t = todayKey();
@@ -59,6 +62,7 @@ function DiaryPageBody({ db }: { db: Snapshot }) {
   const cells = monthGrid(y, m);
   const dayHearings = db.cases.filter((c) => c.nextHearing && pktDateKey(c.nextHearing) === sel);
   const dayNotes = entries.filter((e) => pktDateKey(e.date) === sel).sort((a, b) => (a.date < b.date ? 1 : -1));
+  const lockedByCase = !!caseId && privateCaseIds(db).has(caseId);
   const shift = (n: number) => {
     const d = new Date(Date.UTC(y, m + n, 1));
     setYm([d.getUTCFullYear(), d.getUTCMonth()]);
@@ -135,6 +139,7 @@ function DiaryPageBody({ db }: { db: Snapshot }) {
                     <Link href={`/app/case/?id=${c.id}`} className="min-w-0 truncate hover:text-bronze">
                       {c.title}
                     </Link>
+                    <LockBadge item={c} />
                   </li>
                 ))}
               </ul>
@@ -164,6 +169,7 @@ function DiaryPageBody({ db }: { db: Snapshot }) {
                         )}
                       </div>
                       <p className="mt-1 text-xs text-ink-soft">
+                        <LockBadge item={n} db={db} />{' '}
                         {author?.name} · {formatTime(n.date)}
                         {c && (
                           <>
@@ -196,8 +202,9 @@ function DiaryPageBody({ db }: { db: Snapshot }) {
                   try {
                     // The time now in Pakistan, on the day picked in the calendar.
                     const hhmm = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Karachi', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date()).replace(/^24/, '00');
-                    addDiary({ text, authorId: member.id, caseId: caseId || undefined, date: `${sel}T${hhmm}:00+05:00` });
+                    addDiary({ text, authorId: member.id, caseId: caseId || undefined, date: `${sel}T${hhmm}:00+05:00`, private: !lockedByCase && !shared });
                     setText('');
+                    setShared(true);
                     setErr('');
                     toast.show(t('edit.diary.added', undefined, 'Note saved'));
                   } catch (x) {
@@ -219,6 +226,7 @@ function DiaryPageBody({ db }: { db: Snapshot }) {
                     Save note
                   </button>
                 </div>
+                <ShareSwitch shared={shared} onChange={setShared} lockedByCase={lockedByCase} />
                 {err && <p className="text-sm text-danger">{err}</p>}
               </form>
             </Card>

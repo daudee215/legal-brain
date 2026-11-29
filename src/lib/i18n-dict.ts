@@ -14,6 +14,7 @@ export interface Entry {
 import { CHAMBER } from './i18n-chamber';
 import { DOCS } from './i18n-docs';
 import { LIBRARY } from './i18n-library';
+import { PRIVATE } from './i18n-private';
 import { BRIEFS } from './i18n-briefs';
 import { CONFLICT } from './i18n-conflict';
 import { MFA } from './i18n-mfa';
@@ -45,6 +46,7 @@ export const DICT = {
   ...CHAMBER,
   ...DOCS,
   ...LIBRARY,
+  ...PRIVATE,
   // Sidebar groups
   'group.Overview': { en: 'Overview', ur: 'جائزہ' },
   'group.Practice': { en: 'Practice', ur: 'پریکٹس' },

@@ -4,17 +4,22 @@
  *
  * Each edit validates like its add function and runs inside one `updateDb` call, so a rejected edit
  * changes nothing.
+ *
+ * `private: true` on a case, client, note or task keeps it out of the chamber's shared data (lib/privateSplit.ts):
+ * the store sends it only to the person's private store. It means nothing outside a cloud chamber.
  */
-import { CASE_CATEGORIES, type Book, type Case, type CaseCategory, type CaseStatus, type Client, type DiaryEntry, type DocFile, type Expense, type FeePayment, type Hearing, type Precedent, type Task } from '../types';
+import { CASE_CATEGORIES, type Db, type Book, type Case, type CaseCategory, type CaseStatus, type Client, type DiaryEntry, type DocFile, type Expense, type FeePayment, type Hearing, type Precedent, type Task } from '../types';
 import { autoKeep } from './promises';
+import { isPrivateItem } from './privateSplit';
 import { getDb, uid, updateDb } from './store';
 
 const nowIso = () => new Date().toISOString();
 /** Starts with a day key (a bare 'YYYY-MM-DD' or a full ISO instant). */
 const DAY = /^\d{4}-\d{2}-\d{2}/;
 
-export function addClient(p: { name: string; phone?: string; city?: string; cnicMasked?: string }): Client {
+export function addClient(p: { name: string; phone?: string; city?: string; cnicMasked?: string; private?: boolean }): Client {
   const c: Client = { id: uid('client'), name: p.name.trim(), phone: p.phone?.trim() ?? '', city: p.city?.trim() ?? '', cnicMasked: p.cnicMasked ?? '', caseIds: [] };
+  if (p.private) c.private = true;
   if (!c.name) throw new Error('Client name is required');
   updateDb((db) => void db.clients.push(c));
   return c;
@@ -59,6 +64,8 @@ export function addCase(p: {
   stage?: string;
   filedOn?: string;
   assignedTo?: string[];
+  /** Only the person adding it will see it (with everything that belongs to it). */
+  private?: boolean;
 }): Case {
   if (!p.title.trim()) throw new Error('Case title is required');
   const db0 = getDb();
@@ -78,6 +85,7 @@ export function addCase(p: {
     assignedTo: p.assignedTo ?? [db0.me.id],
     hearings: [],
   };
+  if (p.private) c.private = true;
   updateDb((db) => {
     db.cases.push(c);
     const cl = db.clients.find((x) => x.id === c.clientId);
@@ -112,6 +120,12 @@ export function updateCase(id: string, patch: Partial<Omit<Case, 'id' | 'hearing
     const before = c.clientId;
     Object.assign(c, p);
     if ('nextHearing' in p && !p.nextHearing) delete c.nextHearing;
+    if (p.private === false) {
+      delete c.private;
+      // Sharing a case shares its client too, so colleagues see who it is for.
+      const cl = db.clients.find((x) => x.id === c.clientId);
+      if (cl?.private) delete cl.private;
+    }
     if (p.clientId !== undefined && p.clientId !== before) {
       const old = db.clients.find((x) => x.id === before);
       if (old) old.caseIds = old.caseIds.filter((x) => x !== id);
@@ -121,8 +135,22 @@ export function updateCase(id: string, patch: Partial<Omit<Case, 'id' | 'hearing
   });
 }
 
+/**
+ * A note, task or file that was private (on its own or through its case) stays private after an edit
+ * that would otherwise make it shared by accident (moved to a shared case, or its private case deleted).
+ */
+function keepPrivate(x: { private?: boolean; caseId?: string }, wasPrivate: boolean, db: Db) {
+  if (wasPrivate && !isPrivateItem(x, db)) x.private = true;
+}
+
 export function deleteCase(id: string) {
   updateDb((db) => {
+    const gone = db.cases.find((c) => c.id === id);
+    if (gone?.private) {
+      // What belonged to a private case stays private once the case is gone.
+      for (const x of [...db.diary, ...db.tasks, ...db.docs]) if (x.caseId === id) x.private = true;
+      db.expenses = db.expenses.filter((e) => e.caseId !== id);
+    }
     db.cases = db.cases.filter((c) => c.id !== id);
     db.clients.forEach((cl) => (cl.caseIds = cl.caseIds.filter((x) => x !== id)));
     db.causeList = db.causeList.filter((e) => e.caseId !== id);
@@ -202,25 +230,31 @@ export function deleteHearing(caseId: string, index: number) {
   });
 }
 
-export function addDiary(p: { text: string; authorId: string; caseId?: string; date?: string }): DiaryEntry {
+export function addDiary(p: { text: string; authorId: string; caseId?: string; date?: string; private?: boolean }): DiaryEntry {
   if (!p.text.trim()) throw new Error('Note is empty');
   const e: DiaryEntry = { id: uid('diary'), date: p.date ?? nowIso(), text: p.text.trim(), authorId: p.authorId, caseId: p.caseId };
+  if (p.private) e.private = true;
   updateDb((db) => void db.diary.push(e));
   return e;
 }
 
 /** Correct a diary note's text or the case it belongs to (pass `caseId: ''` to unlink it). */
-export function updateDiary(id: string, p: { text?: string; caseId?: string }) {
+export function updateDiary(id: string, p: { text?: string; caseId?: string; private?: boolean }) {
   if (p.text !== undefined && !p.text.trim()) throw new Error('Note is empty');
   updateDb((db) => {
     const e = db.diary.find((x) => x.id === id);
     if (!e) throw new Error('Note not found');
+    const was = isPrivateItem(e, db);
     if (p.text !== undefined) e.text = p.text.trim();
     if ('caseId' in p) {
       if (p.caseId && !db.cases.some((c) => c.id === p.caseId)) throw new Error('Case not found');
       if (p.caseId) e.caseId = p.caseId;
       else delete e.caseId;
     }
+    if (p.private !== undefined) {
+      if (p.private) e.private = true;
+      else delete e.private;
+    } else keepPrivate(e, was, db);
   });
 }
 
@@ -322,9 +356,10 @@ export function deleteExpense(id: string) {
   });
 }
 
-export function addTask(p: { title: string; assigneeId: string; caseId?: string; due?: string }): Task {
+export function addTask(p: { title: string; assigneeId: string; caseId?: string; due?: string; private?: boolean }): Task {
   if (!p.title.trim()) throw new Error('Task is empty');
   const t: Task = { id: uid('task'), title: p.title.trim(), assigneeId: p.assigneeId, caseId: p.caseId, due: p.due, done: false, createdAt: nowIso() };
+  if (p.private) t.private = true;
   updateDb((db) => void db.tasks.push(t));
   return t;
 }
@@ -337,12 +372,13 @@ export function setTaskDone(id: string, done: boolean) {
 }
 
 /** Change a task's wording, who does it, its case or its due date (pass '' to clear the case or due date). */
-export function updateTask(id: string, p: { title?: string; assigneeId?: string; caseId?: string; due?: string }) {
+export function updateTask(id: string, p: { title?: string; assigneeId?: string; caseId?: string; due?: string; private?: boolean }) {
   if (p.title !== undefined && !p.title.trim()) throw new Error('Task is empty');
   if (p.due && !DAY.test(p.due)) throw new Error('Due date is not a valid date');
   updateDb((db) => {
     const t = db.tasks.find((x) => x.id === id);
     if (!t) throw new Error('Task not found');
+    const was = isPrivateItem(t, db);
     if (p.assigneeId !== undefined && !db.chamber.members.some((m) => m.id === p.assigneeId)) throw new Error('Pick who will do it');
     if (p.caseId && !db.cases.some((c) => c.id === p.caseId)) throw new Error('Case not found');
     if (p.title !== undefined) t.title = p.title.trim();
@@ -355,6 +391,10 @@ export function updateTask(id: string, p: { title?: string; assigneeId?: string;
       if (p.due) t.due = p.due.slice(0, 10);
       else delete t.due;
     }
+    if (p.private !== undefined) {
+      if (p.private) t.private = true;
+      else delete t.private;
+    } else keepPrivate(t, was, db);
   });
 }
 
@@ -381,6 +421,7 @@ export function updateDocument(id: string, p: { name?: string; folder?: string; 
   updateDb((db) => {
     const d = db.docs.find((x) => x.id === id);
     if (!d) throw new Error('Document not found');
+    const was = isPrivateItem(d, db);
     let name: string | undefined;
     if (p.name !== undefined) {
       name = p.name.trim().replace(/[\\/]+/g, '-');
@@ -396,6 +437,7 @@ export function updateDocument(id: string, p: { name?: string; folder?: string; 
       if (p.caseId) d.caseId = p.caseId;
       else delete d.caseId;
     }
+    keepPrivate(d, was, db);
   });
 }
 

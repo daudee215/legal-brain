@@ -4,8 +4,10 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { chooseChamber, chosenChamber, currentUser, myChambers, signOut as cloudSignOut } from '../../lib/cloud/chamber';
 import { cloudEnabled, supabase } from '../../lib/cloud/client';
 import { needsMfa } from '../../lib/cloud/mfa';
+import { e2eBackend, e2eCloud, e2ePrivateBackend } from '../../lib/cloud/e2eCloud';
 import { watchPendingUploads } from '../../lib/cloud/storage';
-import { getSyncStatus, startSync, stopSync, subscribeSync, type SyncState } from '../../lib/cloud/sync';
+import { getSyncStatus, setBackend, startSync, stopSync, subscribeSync, type SyncState } from '../../lib/cloud/sync';
+import { setPrivateBackend } from '../../lib/privateData';
 import { resetPersonal } from '../../lib/personal';
 import { getMode, subscribe } from '../../lib/store';
 
@@ -48,6 +50,16 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
   const run = useRef(0);
 
   const boot = useCallback(async () => {
+    // Playwright only (lib/cloud/e2eCloud.ts): a pretend chamber kept in this browser.
+    const fake = e2eCloud();
+    if (fake) {
+      setBackend(e2eBackend(fake));
+      setPrivateBackend(e2ePrivateBackend());
+      setEmail(fake.email);
+      setPhase('syncing');
+      void startSync(fake.chamber.id);
+      return;
+    }
     if (!cloudEnabled) return setPhase('off');
     const me = ++run.current;
     const u = await currentUser().catch(() => null);
@@ -87,10 +99,13 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
     setMode(getMode());
     const offStore = subscribe(() => setMode(getMode()));
     const offSync = subscribeSync(() => setSync(getSyncStatus()));
-    if (!cloudEnabled) return () => {
-      offStore();
-      offSync();
-    };
+    if (!cloudEnabled || e2eCloud()) {
+      if (e2eCloud()) void boot();
+      return () => {
+        offStore();
+        offSync();
+      };
+    }
     void boot();
     const { data } = supabase().auth.onAuthStateChange((event) => {
       // Don't call Supabase inside this callback (it holds the auth lock) — defer.

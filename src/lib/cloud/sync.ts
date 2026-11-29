@@ -13,7 +13,8 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Member, Role } from '../../types';
-import { applyRemote, enterCloud, getDb, getMode, leaveCloud, readCloudCache } from '../store';
+import { applyRemote, enterCloud, getDb, getMode, getSharedDb, leaveCloud, readCloudCache } from '../store';
+import { attachPrivate, detachPrivate, moveOutOfShared } from '../privateData';
 import { friendlyError, supabase } from './client';
 import { undoForbidden } from '../roleGuard';
 import { mergeDocs } from './merge';
@@ -216,14 +217,17 @@ function show(data: Half, billing: Half | null) {
     data,
     billing,
   });
+  // This person's private items (lib/privateData.ts) are laid over the shared copy by the store.
+  attachPrivate(s.me.id, s.chamber.id);
   if (getMode() === 'cloud') applyRemote(db);
   else enterCloud(db, onLocalChange);
 }
 
 const toMember = (m: MemberRow): Member => ({ id: m.user_id, name: m.name, email: m.email, role: m.role });
 
+/** The shared copy only: private items never reach the chamber rows. */
 function localHalves(): { data: Half; billing: Half | null } {
-  const { data, billing } = splitDb(getDb());
+  const { data, billing } = splitDb(getSharedDb());
   return { data, billing: isSenior() ? billing : (s?.base.billing ?? null) };
 }
 
@@ -294,7 +298,7 @@ async function pull(): Promise<void> {
     // What this device has that the server hasn't seen yet.
     const meta = cur.loaded ? { base: cur.base } : readMeta(cur.chamberId);
     const hadLocal = getMode() === 'cloud' && !!meta;
-    const local = hadLocal ? splitDb(getDb()) : null;
+    const local = hadLocal ? splitDb(getSharedDb()) : null;
 
     cur.chamber = chamber;
     cur.members = members;
@@ -309,6 +313,7 @@ async function pull(): Promise<void> {
     cur.backoff = 2000;
     show(data, billing);
     writeMeta();
+    moveOutOfShared();
     if (hasLocalChanges()) {
       setState({ status: 'saving', error: '' });
       schedulePush(0);
@@ -451,7 +456,10 @@ export async function startSync(chamberId: string, opts: { backend?: Backend } =
   setState({ status: 'loading', error: '', chamberId, removed: false, undone: [] });
 
   const cached = readCloudCache();
-  if (cached && cached.chamber.id === chamberId && readMeta(chamberId)) enterCloud(cached, onLocalChange);
+  if (cached && cached.chamber.id === chamberId && readMeta(chamberId)) {
+    attachPrivate(cached.me.id, chamberId);
+    enterCloud(cached, onLocalChange);
+  }
 
   if (typeof window !== 'undefined') {
     const online = () => {
@@ -507,6 +515,7 @@ function teardown() {
 /** Stop syncing and go back to this device's own practice. Clears the cloud cache. */
 export function stopSync() {
   teardown();
+  detachPrivate({ forget: true });
   clearMeta();
   leaveCloud();
   setState({ status: 'off', error: '', chamberId: null, removed: false, undone: [] });

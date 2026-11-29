@@ -13,12 +13,15 @@ import { ExportHearingsButton } from '../../../components/reminders/CalendarButt
 import { useRole } from '../../../components/shell/RoleProvider';
 import { Badge, btn, Card, CardTitle, EmptyState, StatusBadge } from '../../../components/ui';
 import { Loading } from '../../../components/ui/Loading';
+import { LockBadge, ScheduleToggle, useSchedule } from '../../../components/ui/Privacy';
 import { useToast } from '../../../components/ui/Toast';
 import { assignCover, findClashes, overdueCases } from '../../../lib/clashes';
 import { addDays, formatPk, formatTime, greeting, pktDateKey, pktHour, todayKey, weekday } from '../../../lib/dates';
 import { nextCourtDay, remindersFor } from '../../../lib/reminders';
 import { can } from '../../../lib/permissions';
+import { scheduleDb } from '../../../lib/privateSplit';
 import { hearingsOn, listCases, listClients, listCourts, listMembers, type HearingRow } from '../../../lib/repo';
+import { getDb } from '../../../lib/store';
 import { useData } from '../../../lib/useData';
 import { briefingMessage, waLink } from '../../../lib/whatsapp';
 import type { Case, Client, Court, Member } from '../../../types';
@@ -58,6 +61,7 @@ function HearingCard({ row, i, canEdit, onRecord, members }: { row: HearingRow; 
         </p>
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
           <StatusBadge status={c.status} />
+          <LockBadge item={c} />
           {people.map((m) => (
             <Badge key={m.id}>{m.name}</Badge>
           ))}
@@ -85,21 +89,24 @@ export default function TodayPage() {
   const canEdit = can(role, 'cases.edit');
   const [recording, setRecording] = useState<string | null>(null);
   const auto = useAutoCauseLists();
+  const schedule = useSchedule();
 
   const data = useData(async () => {
     const t = todayKey();
     const remindDay = nextCourtDay(t);
+    // Everything on this page is the schedule: in a Chamber or Firm, the one this person picked.
+    const db = schedule.available ? scheduleDb(getDb(), schedule.view, member.id) : getDb();
     const [today, tomorrow, remindRows, cases, courts, clients, members] = await Promise.all([
-      hearingsOn(t),
-      hearingsOn(addDays(t, 1)),
-      hearingsOn(remindDay),
-      listCases({}),
+      hearingsOn(t, db),
+      hearingsOn(addDays(t, 1), db),
+      hearingsOn(remindDay, db),
+      listCases({}, db),
       listCourts(),
       listClients(),
       listMembers(),
     ]);
     return { t, today, tomorrow, remindDay, reminders: remindersFor(remindDay, remindRows, clients), cases, courts, clients, members };
-  });
+  }, [schedule.available, schedule.view, member.id]);
 
   if (!data) return <Loading label="Preparing your day" />;
   const { t, today, tomorrow, remindDay, reminders, cases, courts, clients, members } = data;
@@ -165,6 +172,8 @@ export default function TodayPage() {
           </div>
         </div>
       </section>
+
+      <ScheduleToggle />
 
       <AutoCauseListAlert auto={auto} />
 
@@ -289,7 +298,8 @@ export default function TodayPage() {
                 <div className="min-w-0 flex-1">
                   <Link href={`/app/case/?id=${c.id}`} className="font-medium hover:text-bronze">
                     {c.title}
-                  </Link>
+                  </Link>{' '}
+                  <LockBadge item={c} />
                   <p className="text-xs text-ink-soft">
                     {court.shortName} · {c.caseNo}
                     {entry ? ` · Ct ${entry.courtRoom}, Sr. ${entry.srNo}` : ''}

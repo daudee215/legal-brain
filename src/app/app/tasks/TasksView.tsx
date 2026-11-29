@@ -7,11 +7,13 @@ import { useState } from 'react';
 import { useRole } from '../../../components/shell/RoleProvider';
 import { btn, Card, CardTitle, EmptyState, inputCls } from '../../../components/ui';
 import { Loading } from '../../../components/ui/Loading';
+import { LockBadge, ShareSwitch, useSharing } from '../../../components/ui/Privacy';
 import { useToast } from '../../../components/ui/Toast';
 import { addDays, formatPk, todayKey } from '../../../lib/dates';
 import { attempt, Field, FormModal } from '../../../components/ui/Modal';
 import { useLang } from '../../../lib/i18n';
 import { addTask, deleteTask, setTaskDone, updateTask } from '../../../lib/mutations';
+import { isPrivateItem, privateCaseIds } from '../../../lib/privateSplit';
 import { listMembers } from '../../../lib/repo';
 import { getDb } from '../../../lib/store';
 import { useData } from '../../../lib/useData';
@@ -77,6 +79,7 @@ function TaskItem({ t, today, cases, members, showAssignee, onMsg, onEdit }: { t
       <div className="min-w-0 flex-1">
         <p className={`text-sm font-medium ${t.done ? 'text-ink-soft line-through' : ''}`}>{t.title}</p>
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-soft">
+          <LockBadge item={t} db={{ cases }} />
           {t.due && (
             <span className={`inline-flex items-center gap-1 ${overdue ? 'font-semibold text-danger' : dueToday ? 'font-semibold text-bronze' : ''}`}>
               {overdue ? <AlertTriangle className="h-3 w-3" aria-hidden /> : <CalendarDays className="h-3 w-3" aria-hidden />}
@@ -130,6 +133,7 @@ export function TasksView() {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Task | null>(null);
   const [form, setForm] = useState({ title: '', assigneeId: '', caseId: '', due: '' });
+  const [shared, setShared] = useState(true);
   const [err, setErr] = useState('');
   const data = useData(async () => {
     const db = getDb();
@@ -140,6 +144,7 @@ export function TasksView() {
   const { cases, members, today } = data;
   const tasks = data.tasks.filter((t) => !mine || t.assigneeId === member.id);
   const order = (a: Task, b: Task) => Number(a.done) - Number(b.done) || (a.due ?? '9999').localeCompare(b.due ?? '9999');
+  const lockedByCase = !!form.caseId && privateCaseIds({ cases }).has(form.caseId);
   const overdueCount = tasks.filter((t) => !t.done && t.due && t.due < today).length;
 
   const columns: { id: string; title: string; hint?: string; tone?: string; rows: Task[] }[] =
@@ -162,8 +167,9 @@ export function TasksView() {
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      addTask({ title: form.title, assigneeId: form.assigneeId || member.id || members[0]?.id, caseId: form.caseId || undefined, due: form.due || undefined });
+      addTask({ title: form.title, assigneeId: form.assigneeId || member.id || members[0]?.id, caseId: form.caseId || undefined, due: form.due || undefined, private: !lockedByCase && !shared });
       setForm({ title: '', assigneeId: form.assigneeId, caseId: '', due: '' });
+      setShared(true);
       setErr('');
       toast.show('Task added');
     } catch (x) {
@@ -248,6 +254,7 @@ export function TasksView() {
               Due
               <input type="date" className={`${inputCls} mt-1`} value={form.due} onChange={(e) => setForm({ ...form, due: e.target.value })} />
             </label>
+            <ShareSwitch shared={shared} onChange={setShared} lockedByCase={lockedByCase} className="sm:col-span-2 lg:col-span-4" />
             {err && <p className="text-sm text-danger sm:col-span-2 lg:col-span-4">{err}</p>}
             <div className="sm:col-span-2 lg:col-span-4">
               <button type="submit" className={btn.primary}>
@@ -308,13 +315,16 @@ export function TasksView() {
 function TaskEditModal({ task, cases, members, solo, onClose, onDone }: { task: Task; cases: Case[]; members: Member[]; solo: boolean; onClose: () => void; onDone: (m: string) => void }) {
   const { t } = useLang();
   const [form, setForm] = useState({ title: task.title, assigneeId: task.assigneeId, caseId: task.caseId ?? '', due: task.due ?? '' });
+  const [shared, setShared] = useState(() => !isPrivateItem(task, { cases }));
+  const { available } = useSharing();
+  const lockedByCase = !!form.caseId && privateCaseIds({ cases }).has(form.caseId);
   const [err, setErr] = useState('');
   return (
     <FormModal
       title={t('edit.task.title', undefined, 'Edit task')}
       onClose={onClose}
       error={err}
-      onSubmit={() => attempt(() => updateTask(task.id, form), setErr, () => onDone(t('edit.task.saved', undefined, 'Task updated')))}
+      onSubmit={() => attempt(() => updateTask(task.id, { ...form, ...(available && !lockedByCase ? { private: !shared } : {}) }), setErr, () => onDone(t('edit.task.saved', undefined, 'Task updated')))}
     >
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label={t('edit.task.what', undefined, 'What needs doing')} className="sm:col-span-2">
@@ -344,6 +354,7 @@ function TaskEditModal({ task, cases, members, solo, onClose, onDone }: { task: 
             ))}
           </select>
         </Field>
+        <ShareSwitch shared={shared} onChange={setShared} lockedByCase={lockedByCase} className="sm:col-span-2" />
       </div>
     </FormModal>
   );

@@ -7,6 +7,7 @@ import type { Plan } from '../plans';
 import type { Position } from '../positions';
 import { supabase } from './client';
 import { flushSync, hasUnsyncedChanges, stopSync } from './sync';
+import { flushPrivate, hasUnsyncedPrivate } from '../privateData';
 
 const CHOSEN = 'lb.chamber';
 
@@ -65,8 +66,8 @@ export async function setNewPassword(password: string) {
 
 /** Push anything pending, stop syncing, sign out and forget the chosen chamber. */
 export async function signOut(): Promise<void> {
-  if (hasUnsyncedChanges()) {
-    await Promise.race([flushSync(), new Promise((r) => setTimeout(r, 4000))]);
+  if (hasUnsyncedChanges() || hasUnsyncedPrivate()) {
+    await Promise.race([Promise.all([flushSync(), flushPrivate()]), new Promise((r) => setTimeout(r, 4000))]);
   }
   stopSync();
   chooseChamber(null);

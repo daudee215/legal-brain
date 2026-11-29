@@ -17,13 +17,15 @@ import { todayKey, formatPk } from '../../../lib/dates';
 import { BOOK_FOLDER, isPdf, removeDocument, uploadDocument } from '../../../lib/docText';
 import { snapshot, type Snapshot } from '../../../lib/repo';
 import { searchItems } from '../../../lib/search';
-import { uid, updateDb } from '../../../lib/store';
+import { privateReady, uid, updateDb } from '../../../lib/store';
 import { useData } from '../../../lib/useData';
 
 const SPINES = ['bg-night', 'bg-bronze', 'bg-[#5b3b22]', 'bg-[#2f3b2a]'];
 
 function LibraryPageBody({ db }: { db: Snapshot }) {
-  const { member } = useRole();
+  const { member, cloud } = useRole();
+  // In a cloud chamber the shelf (and its PDFs) lives in this person's own private store, once it is reachable.
+  const shelfPrivate = cloud && privateReady();
   const toast = useToast();
   const { t } = useLang();
   const [q, setQ] = useState('');
@@ -55,7 +57,7 @@ function LibraryPageBody({ db }: { db: Snapshot }) {
       }
       setBusy(t('library.adding', { name: f.name }, `Adding ${f.name}…`));
       try {
-        const { doc, pages } = await uploadDocument(f, { folder: BOOK_FOLDER, uploadedBy: member.id }, (p) => setBusy(t('library.addingPct', { name: f.name, pct: Math.round(p * 100) }, `Adding ${f.name} · ${Math.round(p * 100)}%`)));
+        const { doc, pages } = await uploadDocument(f, { folder: BOOK_FOLDER, uploadedBy: member.id, private: shelfPrivate }, (p) => setBusy(t('library.addingPct', { name: f.name, pct: Math.round(p * 100) }, `Adding ${f.name} · ${Math.round(p * 100)}%`)));
         updateDb((d) => {
           d.books.unshift({
             id: uid('book'),
@@ -112,6 +114,7 @@ function LibraryPageBody({ db }: { db: Snapshot }) {
         {t('library.noticeA', undefined, "Law books are copyrighted, so each lawyer's shelf is ")}
         <strong>{t('library.noticeStrong', undefined, 'private to them')}</strong>
         {t('library.noticeB', undefined, ' — only books you own and upload. Pages of a book are searchable when its text can be read; scanned books are stored but not searchable yet.')}
+        {shelfPrivate && <span className="mt-1 block">{t('library.privateStore')}</span>}
       </Notice>
       {busy && <p className="mb-4 text-sm text-ink-soft" role="status">{busy}</p>}
       {err && (

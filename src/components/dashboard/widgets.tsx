@@ -25,6 +25,7 @@ import { useLang } from '../../lib/i18n';
 import { CountUp } from '../motion';
 import { IMG } from '../marketing/images';
 import { Card, CardTitle, EmptyState, StatusBadge, btn } from '../ui';
+import { LockBadge } from '../ui/Privacy';
 import { BarList, Ring, Sparkline } from './charts';
 
 export const pkr = (n: number) => `Rs ${n.toLocaleString('en-PK')}`;
@@ -213,7 +214,8 @@ export function TodayHearings({ rows }: { rows: HearingRow[] }) {
               <div className="min-w-0 ps-2">
                 <Link href={`/app/case/?id=${c.id}`} className="font-medium leading-snug hover:text-bronze">
                   {c.title}
-                </Link>
+                </Link>{' '}
+                <LockBadge item={c} />
                 <p className="text-xs text-ink-soft">
                   {c.caseNo} · {c.stage}
                   {entry ? ` · Ct ${entry.courtRoom}, Sr. ${entry.srNo}` : ''}
@@ -258,6 +260,9 @@ export function UpcomingList({ cases, courts }: { cases: Case[]; courts: Court[]
                     <p className="text-xs text-ink-soft">
                       {courts.find((x) => x.id === c.courtId)?.shortName} · {c.stage}
                     </p>
+                    <span className="mt-1 flex empty:hidden">
+                      <LockBadge item={c} />
+                    </span>
                   </div>
                 </Link>
               </li>

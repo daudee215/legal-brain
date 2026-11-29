@@ -1,6 +1,9 @@
 /**
  * Shared chamber files: the bytes of every uploaded document live in the private Supabase Storage
  * bucket "chamber-files" at `<chamberId>/<docId>-<safe name>`, so every member can open them on any device.
+ * A private document (a private case's file, a Law Book PDF — see lib/privateSplit.ts) goes instead to
+ * `users/<userId>/<docId>-<safe name>`, which only that person can read (policies in supabase/personal.sql).
+ * When a document becomes private (or shared again) its file is moved to the right folder.
  *
  * - This device's IndexedDB (lib/files.ts) stays the cache: a file is read from it first, and a file
  *   downloaded from the chamber is put there under its synced `blobKey`.
@@ -12,7 +15,7 @@
  */
 import type { DocFile } from '../../types';
 import { deleteFile as idbDelete, getFile as idbGet, putFileAt as idbPut } from '../files';
-import { getDb, getMode, updateDb } from '../store';
+import { getDb, getMode, privatePart, subscribe, updateDb } from '../store';
 import { friendlyError, supabase, supabaseKey, supabaseUrl } from './client';
 
 export const BUCKET = 'chamber-files';
@@ -142,6 +145,22 @@ export function storagePathFor(chamberId: string, doc: Pick<DocFile, 'id' | 'nam
   return `${chamberId}/${doc.id}-${safeFileName(doc.name)}`;
 }
 
+/** The folder only `userId` can read. */
+export const privateFolder = (userId: string) => `users/${userId}/`;
+export function privatePathFor(userId: string, doc: Pick<DocFile, 'id' | 'name'>): string {
+  return `${privateFolder(userId)}${doc.id}-${safeFileName(doc.name)}`;
+}
+
+/** True when this document is one of the signed-in person's private items (its file belongs in their own folder). */
+function isPrivateDoc(docId: string): boolean {
+  return !!privatePart()?.docs.some((d) => d.id === docId);
+}
+
+/** Where a document's bytes go now: the chamber folder, or the signed-in person's own folder for a private document. */
+export function pathFor(chamberId: string, doc: Pick<DocFile, 'id' | 'name'>): string {
+  return isPrivateDoc(doc.id) ? privatePathFor(getDb().me.id, doc) : storagePathFor(chamberId, doc);
+}
+
 /** Local cache key for a document's bytes. */
 export const cacheKey = (doc: Pick<DocFile, 'id' | 'blobKey'>) => doc.blobKey ?? `doc:${doc.id}`;
 
@@ -244,7 +263,7 @@ function recordUploaded(chamberId: string, docId: string, path: string, size: nu
 async function uploadOne(chamberId: string, doc: DocFile, blob: Blob, onProgress?: (fraction: number) => void): Promise<boolean> {
   const op: PendingOp = { op: 'upload', chamberId, docId: doc.id };
   enqueue(op); // before trying: a crash or closed tab mid-upload is retried next time
-  const path = storagePathFor(chamberId, doc);
+  const path = pathFor(chamberId, doc);
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     live.set(doc.id, { state: 'failed', error: 'Offline' });
     emit();
@@ -312,6 +331,49 @@ async function runPending(): Promise<void> {
       continue;
     }
     await uploadOne(chamberId, doc, blob);
+  }
+  await relocateAll(chamberId);
+}
+
+// ── Moving a file when its document becomes private or shared again ──────────
+/** A document whose file sits in the wrong folder for its privacy, and where it should go. */
+function misplaced(chamberId: string): { doc: DocFile; to: string }[] {
+  const me = getDb().me.id;
+  const mine = privateFolder(me);
+  const out: { doc: DocFile; to: string }[] = [];
+  for (const doc of getDb().docs) {
+    const at = doc.storagePath;
+    if (!at) continue;
+    const inMine = at.startsWith(mine);
+    // Only files in the chamber folder or this person's own folder are ever moved by this device.
+    if (!inMine && !at.startsWith(`${chamberId}/`)) continue;
+    const want = isPrivateDoc(doc.id);
+    if (want !== inMine) out.push({ doc, to: want ? privatePathFor(me, doc) : storagePathFor(chamberId, doc) });
+  }
+  return out;
+}
+
+async function relocateAll(chamberId: string): Promise<void> {
+  for (const { doc, to } of misplaced(chamberId)) {
+    if (cloudChamberId() !== chamberId) return;
+    const from = doc.storagePath!;
+    try {
+      const got = await getBlob(doc);
+      if (!got) continue;
+      await remote().upload(to, got.blob);
+      if (cloudChamberId() !== chamberId) return;
+      updateDb((db) => {
+        const d = db.docs.find((x) => x.id === doc.id);
+        if (d && d.storagePath === from) d.storagePath = to;
+      });
+      try {
+        await remote().remove(from);
+      } catch (e) {
+        if (isNetworkError(e)) enqueue({ op: 'delete', chamberId, path: from });
+      }
+    } catch {
+      /* offline or refused: tried again next time */
+    }
   }
 }
 
@@ -423,8 +485,20 @@ export function watchPendingUploads(): () => void {
   if (!stopWatch) {
     const online = () => void retryPending();
     window.addEventListener('online', online);
+    // A document made private (or shared again): move its file to the right folder soon after.
+    let t: ReturnType<typeof setTimeout> | null = null;
+    const off = subscribe(() => {
+      const id = cloudChamberId();
+      if (!id || t || misplaced(id).length === 0) return;
+      t = setTimeout(() => {
+        t = null;
+        void retryPending();
+      }, 1500);
+    });
     stopWatch = () => {
       window.removeEventListener('online', online);
+      off();
+      if (t) clearTimeout(t);
       stopWatch = null;
     };
   }

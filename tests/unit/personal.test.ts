@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { _personalForTest, setHidden, toggleBookmark } from '../../src/lib/personal';
+import { _personalForTest, setHidden, setSchedule, toggleBookmark } from '../../src/lib/personal';
 
 describe('personal data (bookmarks, hidden cards)', () => {
   beforeEach(() => {
@@ -28,5 +28,12 @@ describe('personal data (bookmarks, hidden cards)', () => {
     expect(_personalForTest().get().hidden).toEqual(['fees']);
     setHidden('fees', false);
     expect(_personalForTest().get().hidden).toEqual([]);
+  });
+
+  it('remembers My or Chamber schedule (Chamber until the person picks)', () => {
+    expect(_personalForTest().get().schedule).toBe('chamber');
+    setSchedule('mine');
+    expect(_personalForTest().get().schedule).toBe('mine');
+    expect(JSON.parse(window.localStorage.getItem('lb.me.v1.local') ?? '{}').schedule).toBe('mine');
   });
 });

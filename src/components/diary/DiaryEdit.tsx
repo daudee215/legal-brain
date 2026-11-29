@@ -4,15 +4,20 @@ import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useLang } from '../../lib/i18n';
 import { deleteDiary, updateDiary } from '../../lib/mutations';
+import { isPrivateItem, privateCaseIds } from '../../lib/privateSplit';
 import type { Case, DiaryEntry } from '../../types';
 import { btn, inputCls } from '../ui';
 import { attempt, Field, FormModal } from '../ui/Modal';
+import { ShareSwitch, useSharing } from '../ui/Privacy';
 
 /** Correct a diary note's text or linked case, or delete it. */
 export function DiaryEditModal({ entry, cases, onClose, onDone }: { entry: DiaryEntry; cases: Case[]; onClose: () => void; onDone: (msg: string) => void }) {
   const { t } = useLang();
   const [text, setText] = useState(entry.text);
   const [caseId, setCaseId] = useState(entry.caseId ?? '');
+  const [shared, setShared] = useState(() => !isPrivateItem(entry, { cases }));
+  const { available } = useSharing();
+  const lockedByCase = !!caseId && privateCaseIds({ cases }).has(caseId);
   const [confirming, setConfirming] = useState(false);
   const [err, setErr] = useState('');
   return (
@@ -20,7 +25,7 @@ export function DiaryEditModal({ entry, cases, onClose, onDone }: { entry: Diary
       title={t('edit.diary.title', undefined, 'Edit note')}
       onClose={onClose}
       error={err}
-      onSubmit={() => attempt(() => updateDiary(entry.id, { text, caseId }), setErr, () => onDone(t('edit.diary.saved', undefined, 'Note updated')))}
+      onSubmit={() => attempt(() => updateDiary(entry.id, { text, caseId, ...(available && !lockedByCase ? { private: !shared } : {}) }), setErr, () => onDone(t('edit.diary.saved', undefined, 'Note updated')))}
       extra={
         confirming ? (
           <span className="flex flex-wrap items-center gap-2 text-sm">
@@ -57,6 +62,7 @@ export function DiaryEditModal({ entry, cases, onClose, onDone }: { entry: Diary
             ))}
           </select>
         </Field>
+        <ShareSwitch shared={shared} onChange={setShared} lockedByCase={lockedByCase} />
       </div>
     </FormModal>
   );

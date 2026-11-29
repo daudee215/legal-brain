@@ -5,6 +5,7 @@ import { CalendarClock, GripVertical } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { formatPk } from '../../lib/dates';
+import { LockBadge } from '../ui/Privacy';
 import { CASE_STATUSES, type Case, type CaseStatus, type Client, type Court } from '../../types';
 
 const LABEL: Record<CaseStatus, string> = {
@@ -103,6 +104,7 @@ export function KanbanBoard({
                         <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px]">
                           <span className="rounded-full bg-bronze/10 px-2 py-0.5 font-medium text-bronze">{c.category}</span>
                           <span className="rounded-full bg-line/60 px-2 py-0.5 text-ink">{courts.find((x) => x.id === c.courtId)?.shortName}</span>
+                          <LockBadge item={c} />
                         </div>
                         <div className="mt-2.5 flex items-center justify-between border-t border-line/70 pt-2 text-[11px] text-ink-soft">
                           <span className="truncate">{clients.find((x) => x.id === c.clientId)?.name}</span>

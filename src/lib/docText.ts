@@ -120,6 +120,8 @@ export interface DocMeta {
   folder: string;
   caseId?: string;
   uploadedBy: string;
+  /** Keep the file only for the person uploading it (in a cloud chamber: their private store and storage folder). */
+  private?: boolean;
 }
 
 /**
@@ -142,6 +144,7 @@ export async function saveDocument(blob: Blob, name: string, meta: DocMeta, onPr
     blobKey,
     mime: blob.type || undefined,
   };
+  if (meta.private) doc.private = true;
   try {
     updateDb((db) => {
       db.docs.unshift(doc);

@@ -10,6 +10,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { useRole } from '../../../components/shell/RoleProvider';
 import { btn, DataTable, EmptyState, inputCls, PageHeader, StatusBadge } from '../../../components/ui';
 import { Loading } from '../../../components/ui/Loading';
+import { LockBadge } from '../../../components/ui/Privacy';
 import { useToast } from '../../../components/ui/Toast';
 import { formatPk } from '../../../lib/dates';
 import { useLang } from '../../../lib/i18n';
@@ -159,7 +160,15 @@ function CasesInner() {
             { header: 'Category', cell: (c) => c.category },
             { header: 'Court', cell: (c) => data.courts.find((x) => x.id === c.courtId)?.shortName },
             { header: 'Next hearing', cell: (c) => <span className="whitespace-nowrap">{c.nextHearing ? formatPk(c.nextHearing) : '—'}</span> },
-            { header: 'Status', cell: (c) => <StatusBadge status={c.status} /> },
+            {
+              header: 'Status',
+              cell: (c) => (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <StatusBadge status={c.status} />
+                  <LockBadge item={c} />
+                </div>
+              ),
+            },
             ...(canEdit
               ? [
                   {

@@ -8,6 +8,7 @@ import { CASE_CATEGORIES, type Case, type CaseCategory, type Client, type Court,
 import { ConflictHint } from '../clients/ConflictHint';
 import { inputCls } from '../ui';
 import { Field, FormModal } from '../ui/Modal';
+import { ShareSwitch } from '../ui/Privacy';
 
 const NEW_CLIENT = '__new';
 
@@ -45,6 +46,7 @@ export function CaseFormModal({
   const [clientName, setClientName] = useState('');
   const [clientPhone, setClientPhone] = useState('');
   const [assigned, setAssigned] = useState<string[]>(initial?.assignedTo ?? []);
+  const [shared, setShared] = useState(!initial?.private);
   const [error, setError] = useState('');
 
   const save = () => {
@@ -56,7 +58,7 @@ export function CaseFormModal({
       let cid = clientId === NEW_CLIENT ? '' : clientId;
       if (clientId === NEW_CLIENT && clientName.trim()) {
         const court = courts.find((x) => x.id === courtId);
-        cid = addClient({ name: clientName, phone: clientPhone, city: court?.city }).id;
+        cid = addClient({ name: clientName, phone: clientPhone, city: court?.city, ...(shared ? {} : { private: true }) }).id;
       }
       const nextHearing = date ? pktIso(date, time || '09:00') : undefined;
       if (initial) {
@@ -71,10 +73,14 @@ export function CaseFormModal({
           nextHearing,
           clientId: cid,
           ...(members.length ? { assignedTo: assigned } : {}),
+          ...(shared !== !initial.private ? { private: !shared } : {}),
         });
-        onSaved({ ...initial, title: title.trim(), caseNo: caseNo.trim(), category, courtId, judge: judge.trim(), stage: stage.trim(), nextHearing, clientId: cid });
+        const saved: Case = { ...initial, title: title.trim(), caseNo: caseNo.trim(), category, courtId, judge: judge.trim(), stage: stage.trim(), nextHearing, clientId: cid };
+        if (shared) delete saved.private;
+        else saved.private = true;
+        onSaved(saved);
       } else {
-        onSaved(addCase({ title, caseNo, category, courtId, clientId: cid, nextHearing }));
+        onSaved(addCase({ title, caseNo, category, courtId, clientId: cid, nextHearing, ...(shared ? {} : { private: true }) }));
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : t('edit.case.couldNotSave', undefined, 'Could not save the case'));
@@ -175,6 +181,7 @@ export function CaseFormModal({
             </div>
           </fieldset>
         )}
+        <ShareSwitch kind="case" shared={shared} onChange={setShared} className="sm:col-span-2" />
         <ConflictHint names={clientId === NEW_CLIENT ? [clientName] : []} title={editing ? '' : title} ignoreClientId={clientId === NEW_CLIENT ? undefined : clientId} />
       </div>
     </FormModal>

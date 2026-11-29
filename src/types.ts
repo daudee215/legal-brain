@@ -55,6 +55,8 @@ export interface Client {
   cnicMasked: string;
   city: string;
   caseIds: string[];
+  /** Only the person who added it can see it: kept in their private store, never in the chamber's shared data. */
+  private?: boolean;
 }
 export interface Hearing {
   date: string;
@@ -79,6 +81,8 @@ export interface Case {
   result?: string;
   /** Day key of the hearing the client was last reminded about (WhatsApp). */
   remindedFor?: string;
+  /** Only the person who added the case can see it, with its hearings, fees, deadlines, notes, tasks and files: kept in their private store, never in the chamber's shared data. */
+  private?: boolean;
 }
 export interface CauseListEntry {
   date: string;
@@ -132,6 +136,8 @@ export interface DiaryEntry {
   caseId?: string;
   authorId: string;
   text: string;
+  /** Only the person who added it can see it: kept in their private store, never in the chamber's shared data. */
+  private?: boolean;
 }
 export interface NewsItem {
   id: string;
@@ -183,6 +189,8 @@ export interface Book {
   ownerId: string;
   pages: number;
   addedOn: string;
+  /** Only the person who added it can see it: kept in their private store, never in the chamber's shared data. */
+  private?: boolean;
 }
 export interface DocFile {
   id: string;
@@ -199,6 +207,8 @@ export interface DocFile {
   size?: number;
   /** Path in the chamber's Supabase Storage bucket ("<chamberId>/<docId>-<name>"), set once the upload finished. */
   storagePath?: string;
+  /** Only the person who added it can see it: kept in their private store, never in the chamber's shared data. */
+  private?: boolean;
 }
 export interface CaseStats {
   total: number;
@@ -267,6 +277,8 @@ export interface Task {
   due?: string; // day key
   done: boolean;
   createdAt: string;
+  /** Only the person who added it can see it: kept in their private store, never in the chamber's shared data. */
+  private?: boolean;
 }
 /** A limitation countdown started when an order/judgment is passed. Copy dates extend it (s.12 Limitation Act). */
 export interface Deadline {
