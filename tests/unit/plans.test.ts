@@ -29,7 +29,7 @@ describe('plans', () => {
     expect(solo).not.toContain('/app/chamber/');
     expect(solo).not.toContain('/app/munshi/');
     expect(solo).toContain('/app/cases/');
-    expect(solo).toContain('/app/assistant/');
+    expect(solo).toContain('/app/laws/');
     const chamber = navFor('senior', 'chamber').map((n) => n.href);
     expect(chamber).toContain('/app/chamber/');
     expect(chamber).toContain('/app/munshi/');

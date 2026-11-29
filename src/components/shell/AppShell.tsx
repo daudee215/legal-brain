@@ -12,7 +12,7 @@ import { AppLock } from './AppLock';
 import { CloudProvider, useCloud } from './CloudProvider';
 import { ChamberSetup, Unreachable } from './CloudGate';
 import { CommandPalette } from './CommandPalette';
-import { DemoBanner } from './DemoBanner';
+import { DeviceBanner } from './DeviceBanner';
 import { MfaGate } from './MfaChallenge';
 import { MobileTabBar } from './MobileTabBar';
 import { RoleProvider, useRole } from './RoleProvider';
@@ -167,7 +167,7 @@ function Shell({ children }: { children: React.ReactNode }) {
 
       <div className="flex min-w-0 flex-1 flex-col overflow-x-clip">
         <Topbar onMenu={() => setOpen(true)} onSearch={() => setPalette(true)} />
-        <DemoBanner />
+        <DeviceBanner />
         <UndoneNotice />
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-24 pt-5 lg:px-8 lg:py-8">
           <motion.div

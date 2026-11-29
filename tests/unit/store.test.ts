@@ -1,27 +1,51 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { seed } from '../../src/data/seed';
-import { exportBackup, getDb, getMode, importBackup, resetToDemo, startFresh, subscribe, uid, updateDb } from '../../src/lib/store';
+import { samplePractice as seed, loadSamplePractice, savedSamplePractice } from '../fixtures/samplePractice';
+import { exportBackup, getDb, getMode, importBackup, startFresh, subscribe, uid, updateDb } from '../../src/lib/store';
 import { listCases } from '../../src/lib/repo';
 
 beforeEach(() => {
   window.localStorage.clear();
-  resetToDemo();
+  loadSamplePractice();
 });
 
 describe('store', () => {
-  it('starts in demo mode with the seed', () => {
-    expect(getMode()).toBe('demo');
+  it('a fresh device is an empty practice of your own, with the reference library and nothing invented', () => {
+    window.localStorage.clear();
+    expect(getMode()).toBe('new');
+    const db = getDb();
+    expect(db.cases).toEqual([]);
+    expect(db.clients).toEqual([]);
+    expect(db.notifications).toEqual([]);
+    expect(db.chamber.name).toBe('My practice');
+    expect(db.chamber.members).toEqual([db.me]);
+    expect(db.me.role).toBe('senior');
+    expect(db.statutes.length).toBeGreaterThan(0);
+    expect(db.templates.length).toBeGreaterThan(0);
+    expect(db.courts.length).toBeGreaterThan(0);
+    expect(getDb()).toBe(db); // same object until something is saved
+    expect(window.localStorage.getItem('lb.db.v1')).toBeNull(); // reading saves nothing
+  });
+
+  it('the first edit on a fresh device saves it as "mine"', () => {
+    window.localStorage.clear();
+    updateDb((db) => void db.diary.push({ id: 'x', date: '2026-11-23', authorId: db.me.id, text: 'first note' }));
+    expect(getMode()).toBe('mine');
+    expect(getDb().diary).toHaveLength(1);
+  });
+
+  it('the sample practice fixture loads in the saved format', () => {
+    expect(getMode()).toBe('mine');
     expect(getDb().cases).toHaveLength(seed.cases.length);
   });
 
-  it('an edit switches to "mine", persists, and repo reads see it', async () => {
+  it('an edit persists, and repo reads see it', async () => {
     updateDb((db) => {
       db.cases[0].stage = 'Final arguments';
     });
     expect(getMode()).toBe('mine');
     expect(JSON.parse(window.localStorage.getItem('lb.db.v1')!).db.cases[0].stage).toBe('Final arguments');
     expect((await listCases())[0].stage).toBe('Final arguments');
-    expect(seed.cases[0].stage).not.toBe('Final arguments'); // seed never mutated
+    expect(seed.cases[0].stage).not.toBe('Final arguments'); // fixture never mutated
   });
 
   it('notifies subscribers on change and stops after unsubscribe', () => {
@@ -34,30 +58,44 @@ describe('store', () => {
     expect(fn).toHaveBeenCalledTimes(1);
   });
 
-  it('startFresh empties practice data but keeps the reference library', () => {
+  it('startFresh replaces the practice with an empty one but keeps the reference library', () => {
     startFresh();
     const db = getDb();
     expect(db.cases).toEqual([]);
     expect(db.clients).toEqual([]);
     expect(db.fees).toEqual([]);
+    expect(db.chamber.members).toHaveLength(1);
+    expect(db.chamber.name).toBe('My practice');
     expect(db.statutes.length).toBeGreaterThan(0);
     expect(db.courts.length).toBeGreaterThan(0);
     expect(getMode()).toBe('mine');
   });
 
+  it('older saves lose the sample judgments and news they carried', () => {
+    const old = JSON.parse(savedSamplePractice());
+    old.db.judgments = [{ id: 'j1', title: 'Tariq Bashir v. The State (illustrative)' }];
+    old.db.news = [{ id: 'nw1', source: 'Demo News' }];
+    window.localStorage.setItem('lb.db.v1', JSON.stringify(old));
+    const db = getDb() as unknown as Record<string, unknown>;
+    expect(db.judgments).toBeUndefined();
+    expect(db.news).toBeUndefined();
+    expect(getDb().cases).toHaveLength(seed.cases.length);
+  });
+
   it('backup round-trips and rejects garbage', () => {
     updateDb((db) => void (db.cases[0].stage = 'Evidence'));
     const json = exportBackup();
-    resetToDemo();
+    loadSamplePractice();
     expect(getDb().cases[0].stage).not.toBe('Evidence');
     importBackup(json);
     expect(getDb().cases[0].stage).toBe('Evidence');
     expect(() => importBackup('{"nope":1}')).toThrow();
   });
 
-  it('survives corrupt storage by falling back to the demo', () => {
+  it('survives corrupt storage by showing an empty practice', () => {
     window.localStorage.setItem('lb.db.v1', '{not json');
-    expect(getDb().cases).toHaveLength(seed.cases.length);
+    expect(getDb().cases).toEqual([]);
+    expect(getMode()).toBe('new');
   });
 
   it('uid makes distinct ids with a prefix', () => {

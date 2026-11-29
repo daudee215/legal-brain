@@ -1,6 +1,6 @@
 'use client';
 
-import { CheckCircle2, Cloud, CloudOff, Database, Download, FileSpreadsheet, HardDrive, RotateCcw, Sparkles, Upload } from 'lucide-react';
+import { CheckCircle2, Cloud, CloudOff, Database, Download, FileSpreadsheet, HardDrive, RotateCcw, Upload } from 'lucide-react';
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { Badge, btn, Card, CardTitle, inputCls } from '../../../components/ui';
@@ -9,7 +9,7 @@ import { Loading } from '../../../components/ui/Loading';
 import { useToast } from '../../../components/ui/Toast';
 import { formatPk, formatTime } from '../../../lib/dates';
 import { cellText, FIELDS, guessMapping, parseCsv, planImport, runImport, type Cell, type Field, type ImportSummary, type Mapping } from '../../../lib/importCases';
-import { exportBackup, getDb, getMode, importBackup, resetToDemo, startFresh } from '../../../lib/store';
+import { exportBackup, getDb, getMode, importBackup, startFresh } from '../../../lib/store';
 import { useData } from '../../../lib/useData';
 import { cloudEnabled } from '../../../lib/cloud/client';
 import { storageUsed } from '../../../lib/cloud/storage';
@@ -258,71 +258,50 @@ function SettingsPageInner() {
           <Card>
             <div className="flex flex-wrap items-start gap-4">
               <div className={`flex h-12 w-12 items-center justify-center rounded-xl ${mine ? 'bg-ok/15 text-ok' : 'bg-bronze/15 text-bronze'}`}>
-                {mine ? <HardDrive className="h-6 w-6" aria-hidden /> : <Sparkles className="h-6 w-6" aria-hidden />}
+                <HardDrive className="h-6 w-6" aria-hidden />
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-xl font-semibold">{mine ? 'Your practice — saved on this device' : 'Demo practice'}</h2>
-                  <Badge tone={mine ? 'ok' : 'bronze'}>{mine ? 'Saved' : 'Demo'}</Badge>
+                  <h2 className="text-xl font-semibold">{mine ? 'Your practice — saved on this device' : 'Your practice — nothing saved yet'}</h2>
+                  <Badge tone={mine ? 'ok' : 'bronze'}>{mine ? 'Saved' : 'Empty'}</Badge>
                 </div>
                 <p className="mt-1 text-sm text-ink-soft">
                   {mine
                     ? data.savedAt
                       ? `Last saved ${formatPk(data.savedAt)} at ${formatTime(data.savedAt)} · ${data.cases} cases, ${data.clients} clients`
                       : `${data.cases} cases, ${data.clients} clients`
-                    : 'You are exploring sample cases. Nothing is saved until you make your first change or start your own practice.'}
+                    : 'Add your first case, client or diary note and it is saved in this browser. Sign up to keep it safe on our server and use it on your phone.'}
                 </p>
               </div>
             </div>
-            <div className="mt-5 flex flex-wrap gap-2">
-              <button
-                className={btn.bronze}
-                onClick={() =>
-                  setConfirm({
-                    title: 'Start your own practice?',
-                    body: (
-                      <>
-                        <p>All demo cases, clients, diary entries, fees, tasks and documents will be removed so you can enter your own.</p>
-                        <p>Laws, judgments, drafting templates, courts and news stay — they are your reference library.</p>
-                      </>
-                    ),
-                    confirm: 'Start fresh',
-                    run: () => {
-                      startFresh();
-                      toast.show('Fresh practice ready — add your first case');
-                    },
-                  })
-                }
-              >
-                <Sparkles className="h-4 w-4" aria-hidden /> Start my own practice
-              </button>
-              {mine && (
+            {mine && (
+              <div className="mt-5 flex flex-wrap gap-2">
                 <button
                   className={btn.ghost}
                   onClick={() =>
                     setConfirm({
-                      title: 'Go back to the demo?',
+                      title: 'Start fresh?',
                       body: (
                         <>
                           <p>
-                            <strong className="text-danger">This deletes your saved practice from this device.</strong> It cannot be undone.
+                            <strong className="text-danger">Every case, client, diary entry, fee, task and document record on this device will be deleted.</strong> It cannot be undone.
                           </p>
-                          <p>Download a backup first if you may want it back.</p>
+                          <p>Download a backup first if you may want it back. Laws, drafting templates and courts stay — they are the reference library.</p>
                         </>
                       ),
-                      confirm: 'Delete and show demo',
+                      confirm: 'Delete and start fresh',
                       danger: true,
                       run: () => {
-                        resetToDemo();
-                        toast.show('Back to the demo practice');
+                        startFresh();
+                        toast.show('Fresh practice ready — add your first case');
                       },
                     })
                   }
                 >
-                  <RotateCcw className="h-4 w-4" aria-hidden /> Back to demo
+                  <RotateCcw className="h-4 w-4" aria-hidden /> Start fresh
                 </button>
-              )}
-            </div>
+              </div>
+            )}
           </Card>
           )}
           {!inCloud && cloudEnabled && <CloudSignInCard />}

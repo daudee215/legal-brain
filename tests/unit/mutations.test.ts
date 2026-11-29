@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { addCase, addClient, addDiary, addExpense, addPayment, addTask, recordOutcome, setTaskDone, upsertFee } from '../../src/lib/mutations';
-import { getDb, resetToDemo, startFresh } from '../../src/lib/store';
+import { getDb } from '../../src/lib/store';
+import { loadSamplePractice } from '../fixtures/samplePractice';
 
 beforeEach(() => {
   window.localStorage.clear();
-  resetToDemo();
-  startFresh();
+  loadSamplePractice({ empty: true });
 });
 
 describe('mutations', () => {

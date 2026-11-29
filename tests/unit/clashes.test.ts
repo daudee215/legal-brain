@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { assignCover, findClashes, overdueCases } from '../../src/lib/clashes';
 import { addCase } from '../../src/lib/mutations';
-import { getDb, resetToDemo, startFresh } from '../../src/lib/store';
+import { getDb } from '../../src/lib/store';
 import type { Case, Court } from '../../src/types';
+import { loadSamplePractice } from '../fixtures/samplePractice';
 
 const courts: Court[] = [
   { id: 'lhc', name: 'Lahore High Court', shortName: 'LHC', level: 'HC', city: 'Lahore', statusUrl: '' },
@@ -81,8 +82,7 @@ describe('overdueCases', () => {
 describe('assignCover', () => {
   beforeEach(() => {
     window.localStorage.clear();
-    resetToDemo();
-    startFresh();
+    loadSamplePractice({ empty: true });
   });
 
   it('adds the member to the case once', () => {

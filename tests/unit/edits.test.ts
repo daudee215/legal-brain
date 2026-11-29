@@ -24,13 +24,13 @@ import {
   updateTask,
   upsertFee,
 } from '../../src/lib/mutations';
-import { getDb, resetToDemo, startFresh, updateDb } from '../../src/lib/store';
+import { getDb, updateDb } from '../../src/lib/store';
 import { dataChangeProblem } from '../../src/lib/roleGuard';
+import { loadSamplePractice } from '../fixtures/samplePractice';
 
 beforeEach(() => {
   window.localStorage.clear();
-  resetToDemo();
-  startFresh();
+  loadSamplePractice({ empty: true });
 });
 
 const kase = () => addCase({ title: 'X v. Y', caseNo: 'S. 1/2026', category: 'Civil', courtId: 'lhc', nextHearing: '2026-11-23T09:00:00+05:00' });

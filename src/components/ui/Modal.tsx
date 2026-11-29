@@ -106,7 +106,7 @@ export function Field({ label, className = '', children }: { label: string; clas
   );
 }
 
-/** Small pencil-style icon button with a full accessible name, e.g. "Edit client Muhammad Usman". */
+/** Small pencil-style icon button with a full accessible name, e.g. "Edit client Ali Raza". */
 export const iconBtnCls = 'rounded-lg p-1.5 text-ink-soft transition hover:bg-line/50 hover:text-ink';
 
 /** Run a mutation; on success close and toast, on failure show its message in the form. */

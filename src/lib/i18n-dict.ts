@@ -85,6 +85,7 @@ export const DICT = {
   'shell.expandSidebar': { en: 'Expand sidebar', ur: 'سائیڈ بار کھولیں' },
   'shell.collapseSidebar': { en: 'Collapse sidebar', ur: 'سائیڈ بار بند کریں' },
   'shell.advPrefix': { en: 'Adv.', ur: 'ایڈووکیٹ' },
+  'shell.notSignedIn': { en: 'Not signed in', ur: 'سائن اِن نہیں' },
   'shell.menu': { en: 'Menu', ur: 'مینو' },
   'shell.openMenu': { en: 'Open menu', ur: 'مینو کھولیں' },
   'shell.closeMenu': { en: 'Close menu', ur: 'مینو بند کریں' },
@@ -129,12 +130,14 @@ export const DICT = {
     ur: 'کچھ تبدیلیاں ابھی سرور تک نہیں پہنچیں (انٹرنیٹ؟)۔ ابھی لاگ آؤٹ کرنے سے یہ اس ڈیوائس سے مٹ جائیں گی۔ پھر بھی لاگ آؤٹ کریں؟',
   },
 
-  // Demo banner
-  'demo.text': { en: 'You’re exploring demo data. Your first edit saves a private copy on this device.', ur: 'آپ ڈیمو ڈیٹا دیکھ رہے ہیں۔ پہلی تبدیلی پر ایک نجی کاپی اسی ڈیوائس پر محفوظ ہو جائے گی۔' },
-  'demo.start': { en: 'Start my own practice', ur: 'اپنی پریکٹس شروع کریں' },
-  'demo.shared': { en: 'Create a shared chamber', ur: 'مشترکہ چیمبر بنائیں' },
-  'demo.or': { en: 'or', ur: 'یا' },
-  'demo.hide': { en: 'Hide demo notice', ur: 'ڈیمو نوٹس چھپائیں' },
+  // Not signed in: the practice is kept only in this browser
+  'device.text': {
+    en: 'Not signed in — this practice is saved only in this browser. Sign up to keep it safe and use it on your phone.',
+    ur: 'آپ سائن اِن نہیں ہیں — یہ پریکٹس صرف اسی براؤزر میں محفوظ ہے۔ اسے محفوظ رکھنے اور فون پر استعمال کرنے کے لیے سائن اپ کریں۔',
+  },
+  'device.signup': { en: 'Sign up', ur: 'سائن اپ کریں' },
+  'device.login': { en: 'Log in', ur: 'لاگ اِن کریں' },
+  'device.hide': { en: 'Hide this notice', ur: 'یہ پیغام چھپائیں' },
 
   // Create or join a chamber (signed in, no chamber yet)
   'setup.title': { en: 'Set up your chamber', ur: 'اپنا چیمبر بنائیں' },
@@ -197,7 +200,7 @@ export const DICT = {
   'dash.todayMany': { en: 'You have {n} hearings today', ur: 'آج آپ کی {n} پیشیاں ہیں' },
   'dash.week': { en: 'and {n} more coming up this week.', ur: 'اور اس ہفتے {n} مزید آنے والی ہیں۔' },
   'dash.openCause': { en: "Open today's cause list", ur: 'آج کی کاز لسٹ کھولیں' },
-  'dash.ask': { en: 'Ask AI Assistant', ur: 'اے آئی اسسٹنٹ سے پوچھیں' },
+  'dash.caseLaw': { en: 'Search case law', ur: 'فیصلے تلاش کریں' },
   'dash.nextUp': { en: 'Next up', ur: 'اگلی پیشی' },
   'dash.todaysHearings': { en: "Today's hearings", ur: 'آج کی پیشیاں' },
   'dash.fullCause': { en: 'Full cause list', ur: 'مکمل کاز لسٹ' },

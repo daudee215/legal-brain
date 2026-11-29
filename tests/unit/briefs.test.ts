@@ -1,6 +1,6 @@
 import { PDFDocument } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
-import { seed } from '../../src/data/seed';
+import { samplePractice as seed } from '../fixtures/samplePractice';
 import {
   buildPrepInput,
   buildReportInput,

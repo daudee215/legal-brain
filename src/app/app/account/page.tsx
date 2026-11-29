@@ -174,7 +174,7 @@ export default function AccountPage() {
 
       <Card className="border-danger/30">
         <CardTitle>{t('acct.delete.title')}</CardTitle>
-        <div className="mt-3">{signedIn ? <DeleteAccount /> : <p className="text-sm text-ink-soft">{t('acct.delete.demo')}</p>}</div>
+        <div className="mt-3">{signedIn ? <DeleteAccount /> : <p className="text-sm text-ink-soft">{t('acct.delete.device')}</p>}</div>
       </Card>
       {toast.node}
     </div>

@@ -1,6 +1,6 @@
 /**
- * Data access for the whole app. Phase 0 reads the in-memory seed;
- * Phase 2 swaps these bodies for Supabase queries — pages don't change.
+ * Data access for the whole app: reads the current practice (this device's copy or the chamber's cloud copy)
+ * from store.ts, so pages never touch storage directly.
  */
 import { getDb } from './store';
 import { addDays, pktDateKey } from './dates';
@@ -102,12 +102,6 @@ export async function listStatutes(db: Db = getDb()) {
 export async function getStatute(id: string, db: Db = getDb()) {
   return db.statutes.find((s) => s.id === id);
 }
-export async function listJudgments(db: Db = getDb()) {
-  return [...db.judgments].sort((a, b) => (a.date < b.date ? 1 : -1));
-}
-export async function getJudgment(id: string, db: Db = getDb()) {
-  return db.judgments.find((j) => j.id === id);
-}
 export async function listTemplates(db: Db = getDb()) {
   return db.templates;
 }
@@ -117,9 +111,6 @@ export async function getTemplate(id: string, db: Db = getDb()) {
 export async function listDiary(dayKey?: string, db: Db = getDb()) {
   const rows = dayKey ? db.diary.filter((d) => pktDateKey(d.date) === dayKey) : db.diary;
   return [...rows].sort((a, b) => (a.date < b.date ? 1 : -1));
-}
-export async function listNews(db: Db = getDb()) {
-  return [...db.news].sort((a, b) => (a.date < b.date ? 1 : -1));
 }
 export async function listNotifications(db: Db = getDb()) {
   return [...db.notifications].sort((a, b) => (a.date < b.date ? 1 : -1));
@@ -143,8 +134,7 @@ export async function listMembers(db: Db = getDb()) {
   return db.chamber.members;
 }
 /**
- * Everything a demo page reads, fetched through the functions above.
- * Phase 2 replaces page-level use of this with targeted queries.
+ * Everything a page reads, fetched through the functions above.
  */
 export async function snapshot(db: Db = getDb()) {
   const me = await getMe(db);
@@ -155,10 +145,8 @@ export async function snapshot(db: Db = getDb()) {
     cases: await listCases({}, db),
     clients: await listClients(db),
     statutes: await listStatutes(db),
-    judgments: await listJudgments(db),
     templates: await listTemplates(db),
     diary: await listDiary(undefined, db),
-    news: await listNews(db),
     notifications: await listNotifications(db),
     books: await listBooks(me.id, db),
     docs: await listDocs(undefined, db),

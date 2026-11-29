@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { AuthCard } from '../../components/marketing/AuthCard';
-import { DemoNote, Field, FormError, NotConfigured } from '../../components/marketing/AuthBits';
+import { DeviceNote, Field, FormError, NotConfigured } from '../../components/marketing/AuthBits';
 import { btn } from '../../components/ui';
 import { acceptInvite, chooseChamber, currentUser, peekInvite, signIn, signOut, signUp, type InvitePeek } from '../../lib/cloud/chamber';
 import { cloudEnabled, friendlyError } from '../../lib/cloud/client';
@@ -75,7 +75,7 @@ export default function JoinPage() {
           </Link>
         </>
       }
-      note={cloudEnabled ? <DemoNote /> : undefined}
+      note={cloudEnabled ? <DeviceNote /> : undefined}
     >
       {!cloudEnabled ? (
         <NotConfigured />

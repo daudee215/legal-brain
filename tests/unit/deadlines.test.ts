@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { addDeadline, computeDeadline, deleteDeadline, markFiled, sortByUrgency, updateDeadline } from '../../src/lib/deadlines';
-import { getDb, resetToDemo, startFresh } from '../../src/lib/store';
+import { getDb } from '../../src/lib/store';
 import type { Deadline } from '../../src/types';
+import { loadSamplePractice } from '../fixtures/samplePractice';
 
 const base: Deadline = { id: 'x', caseId: 'k1', remedyId: 'appeal-dc-decree', orderDate: '2026-11-01' };
 
@@ -54,8 +55,7 @@ describe('computeDeadline', () => {
 describe('deadline writers', () => {
   beforeEach(() => {
     window.localStorage.clear();
-    resetToDemo();
-    startFresh();
+    loadSamplePractice({ empty: true });
   });
 
   it('add, update copy dates, mark filed, delete', () => {

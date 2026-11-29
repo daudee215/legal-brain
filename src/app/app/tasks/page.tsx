@@ -5,7 +5,6 @@ import { useEffect, useState } from 'react';
 import { LimitationCalculator } from '../../../components/deadlines/LimitationCalculator';
 import { tabFromUrl } from '../../../components/shell/Redirect';
 import { Notice, PageHeader } from '../../../components/ui';
-import { useToast } from '../../../components/ui/Toast';
 import { DeadlinesView } from './DeadlinesView';
 import { TasksView } from './TasksView';
 
@@ -20,7 +19,6 @@ const IDS = TABS.map((x) => x.id);
 /** Deadlines and tasks in one place: what has to be done, and the last day to file. */
 export default function DeadlinesAndTasksPage() {
   const [tab, setTab] = useState<Tab>('tasks');
-  const toast = useToast();
   useEffect(() => {
     const t = tabFromUrl(IDS);
     if (t) setTab(t);
@@ -56,11 +54,10 @@ export default function DeadlinesAndTasksPage() {
       {tab === 'deadlines' && <DeadlinesView />}
       {tab === 'calculator' && (
         <>
-          <Notice>Demo values — the limitation periods below must be verified by an advocate before relying on them.</Notice>
-          <LimitationCalculator onMsg={toast.show} />
+          <Notice>Check the limitation periods below against the Limitation Act 1908 and the relevant rules before relying on them.</Notice>
+          <LimitationCalculator />
         </>
       )}
-      {toast.node}
     </>
   );
 }

@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { seed } from '../../src/data/seed';
+import { samplePractice as seed, loadSamplePractice } from '../fixtures/samplePractice';
 import type { Backend, Kind } from '../../src/lib/cloud/sync';
 import { getSyncStatus, startSync, stopSync, uploadLocal } from '../../src/lib/cloud/sync';
 import type { Half } from '../../src/lib/cloud/split';
-import { getDb, getMode, readCloudCache, resetToDemo, startFresh, updateDb } from '../../src/lib/store';
+import { getDb, getMode, readCloudCache, startFresh, updateDb } from '../../src/lib/store';
 import type { Case, Role } from '../../src/types';
 
 const kase = (id: string): Case => ({ ...structuredClone(seed.cases[0]), id, title: `Case ${id}` });
@@ -58,7 +58,7 @@ const ids = (h: Half) => (h.cases as Case[]).map((c) => c.id).sort();
 beforeEach(() => {
   vi.useFakeTimers();
   window.localStorage.clear();
-  resetToDemo();
+  loadSamplePractice();
 });
 afterEach(() => {
   stopSync();

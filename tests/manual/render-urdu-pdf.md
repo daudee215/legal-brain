@@ -3,7 +3,7 @@
 Unit tests (`tests/unit/pdfUrdu.test.ts`) use a fake renderer because jsdom has no canvas. They prove that Urdu
 strings go to the renderer and never to pdf-lib's `drawText`, but not that the Nastaliq looks right. Check that by eye.
 
-1. `npm run dev` and open http://localhost:3000/app/cases/k1/ (any case works).
+1. `npm run dev` and open http://localhost:3000/app/case/?id=k1 (any case works).
 2. **Case status**: next to **Status PDF**, click the small arrow and pick **اردو**. Open the downloaded
    `Case status - … (Urdu).pdf`. Check:
    - the title, labels and footer are joined Nastaliq (not separate letters, no boxes, no "?");

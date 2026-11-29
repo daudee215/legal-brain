@@ -1,8 +1,8 @@
-import { seed } from '../../../../data/seed';
+import { templates } from '../../../../data/library';
 import { DraftEditor } from './DraftEditor';
 
 export function generateStaticParams() {
-  return seed.templates.map((t) => ({ id: t.id }));
+  return templates.map((t) => ({ id: t.id }));
 }
 
 export default async function DraftPage({ params }: { params: Promise<{ id: string }> }) {

@@ -90,15 +90,6 @@ export function EmptyState({ title, body, action }: { title: string; body?: stri
   );
 }
 
-export function DemoBadge({ text = 'Demo data — not legal advice' }: { text?: string }) {
-  return (
-    <span className="inline-flex items-center gap-1 rounded-full border border-bronze/30 bg-bronze/10 px-2.5 py-0.5 text-[11px] font-medium text-bronze">
-      <Info className="h-3 w-3" aria-hidden />
-      {text}
-    </span>
-  );
-}
-
 export function Notice({ children }: { children: React.ReactNode }) {
   return (
     <div className="mb-6 flex gap-3 rounded-xl border border-bronze/30 bg-bronze/10 px-4 py-3 text-sm text-ink">

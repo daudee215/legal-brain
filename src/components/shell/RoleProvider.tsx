@@ -19,8 +19,10 @@ interface RoleCtx {
   ready: boolean;
   /** Signed in to a shared chamber: the role is the real one and can't be previewed. */
   cloud: boolean;
-  /** Solo, Chamber or Firm. The demo is always a chamber. */
+  /** Solo, Chamber or Firm. A practice on this device (not signed in) is a chamber. */
   plan: Plan;
+  /** The practice's name ('' until loaded, so the server and first client render agree). */
+  chamberName: string;
 }
 
 const Ctx = createContext<RoleCtx | null>(null);
@@ -28,6 +30,7 @@ const Ctx = createContext<RoleCtx | null>(null);
 export function RoleProvider({ children, initialRole = 'senior' }: { children: React.ReactNode; initialRole?: Role }) {
   const [role, setRoleState] = useState<Role>(initialRole);
   const [members, setMembers] = useState<Member[] | null>(null);
+  const [chamberName, setChamberName] = useState('');
   const { view } = useCloud();
   const cloud = view === 'on';
   const [me, setMe] = useState<Member | null>(null);
@@ -53,6 +56,7 @@ export function RoleProvider({ children, initialRole = 'senior' }: { children: R
         applyChamberSettings(s, myId);
         setSettingsV((v) => v + 1);
       }
+      setChamberName(getDb().chamber.name);
       return listMembers().then((m) => {
         if (alive) setMembers(m);
       });
@@ -93,11 +97,11 @@ export function RoleProvider({ children, initialRole = 'senior' }: { children: R
   }, []);
 
   const value = useMemo<RoleCtx>(() => {
-    if (cloud && me) return { role: me.role, setRole: () => {}, member: me, ready: true, cloud: true, plan };
+    if (cloud && me) return { role: me.role, setRole: () => {}, member: me, ready: true, cloud: true, plan, chamberName };
     const member = members?.find((m) => m.role === role) ?? { id: '', name: '', email: '', role };
-    return { role, setRole, member, ready: members !== null && view !== 'loading' && !(cloud && !me), cloud: false, plan: 'chamber' };
+    return { role, setRole, member, ready: members !== null && view !== 'loading' && !(cloud && !me), cloud: false, plan: 'chamber', chamberName };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [role, setRole, members, cloud, me, view, settingsV, plan]);
+  }, [role, setRole, members, cloud, me, view, settingsV, plan, chamberName]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

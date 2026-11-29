@@ -99,10 +99,11 @@ export function Stats() {
 
 /* ---------- Product preview (tilts flat on scroll) ---------- */
 function MiniDashboard() {
+  // A drawn illustration, not data: no names, cases or figures.
   const rows = [
-    ['09:00', 'LHC · Ct 12', 'Muhammad Usman v. The State', 'Arguments on bail'],
-    ['10:30', 'Family Ct-III', 'Fatima Bibi v. Kamran Ali', 'Evidence'],
-    ['11:00', 'LHC · Ct 21', 'Zahid Traders v. Federation', 'Reply awaited'],
+    ['09:00', 'Court & room', 'Your cases appear here'],
+    ['10:30', 'Court & room', 'In the order of the cause list'],
+    ['11:00', 'Court & room', 'With the stage of each case'],
   ];
   const bars = [38, 64, 46, 82, 58, 92, 70, 54, 76, 60, 88, 72];
   return (
@@ -110,7 +111,7 @@ function MiniDashboard() {
       <aside className="hidden border-r border-white/10 p-4 md:block">
         <Logo light />
         <ul className="mt-6 space-y-1 text-xs text-ivory/70">
-          {['Dashboard', 'Cause List', 'Cases & Clients', 'Case Law', 'Drafting', 'AI Assistant', 'Diary'].map((l, i) => (
+          {['Dashboard', 'Cause List', 'Cases & Clients', 'Case Law', 'Laws', 'Drafting', 'Diary'].map((l, i) => (
             <li key={l} className={`rounded-md px-2.5 py-1.5 ${i === 0 ? 'bg-ivory font-semibold text-night' : ''}`}>
               {l}
             </li>
@@ -123,17 +124,13 @@ function MiniDashboard() {
         </div>
         <div className="rounded-xl bg-gradient-to-br from-[#3a2a1d] to-[#2a1d13] p-5">
           <p className="text-[11px] uppercase tracking-widest text-bronze-soft">Good morning</p>
-          <p className="mt-1 font-serif text-2xl font-bold">Advocate Ayesha</p>
-          <p className="mt-1 text-xs text-ivory/60">3 hearings today · 5 this week · 2 deadlines</p>
+          <p className="mt-1 font-serif text-2xl font-bold">Advocate</p>
+          <p className="mt-1 text-xs text-ivory/60">Today’s hearings · this week · deadlines</p>
         </div>
         <div className="grid grid-cols-3 gap-3">
-          {[
-            ['12', 'Active cases'],
-            ['3', 'Today'],
-            ['Rs 1.2M', 'Fees pending'],
-          ].map(([v, l]) => (
+          {['Active cases', 'Today', 'Fees pending'].map((l) => (
             <div key={l} className="rounded-lg border border-white/10 bg-white/5 p-3">
-              <p className="font-serif text-lg font-bold sm:text-xl">{v}</p>
+              <span className="mb-2 block h-5 w-10 rounded bg-ivory/15 sm:h-6" />
               <p className="text-[10px] text-ivory/50">{l}</p>
             </div>
           ))}
@@ -188,8 +185,8 @@ export function ProductPreview() {
           </motion.div>
         </div>
         <div className="mt-10 text-center">
-          <Link href="/app/" className="inline-flex items-center gap-2 rounded-md bg-ivory px-6 py-3 text-sm font-medium text-night transition hover:-translate-y-0.5">
-            Open the live demo <ArrowRight className="h-4 w-4" />
+          <Link href="/signup/" className="inline-flex items-center gap-2 rounded-md bg-ivory px-6 py-3 text-sm font-medium text-night transition hover:-translate-y-0.5">
+            Start free <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
       </div>
@@ -220,7 +217,7 @@ function StatuteShowcase() {
               the official sources.
             </p>
             <Link href="/app/laws/" className="mt-6 inline-flex items-center gap-2 rounded-md bg-bronze px-5 py-3 text-sm font-medium text-ivory transition hover:-translate-y-0.5">
-              Try it in the demo <ArrowRight className="h-4 w-4" />
+              Look up a section <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
           <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 sm:p-5" aria-hidden>
@@ -536,9 +533,6 @@ export function CTA() {
               <Link href="/signup/" className="group inline-flex items-center gap-2 rounded-md bg-ivory px-6 py-3.5 text-sm font-medium text-night transition hover:-translate-y-0.5">
                 Create your account <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
               </Link>
-              <Link href="/app/" className="rounded-md border border-white/30 px-6 py-3.5 text-sm font-medium text-ivory transition hover:bg-white/10">
-                Try the demo
-              </Link>
             </div>
           </div>
         </div>
@@ -549,7 +543,7 @@ export function CTA() {
 
 export function Footer() {
   const cols: [string, [string, string][]][] = [
-    ['Product', [['#features', 'Features'], ['#preview', 'Dashboard'], ['#pricing', 'Pricing'], ['/app/', 'Live demo']]],
+    ['Product', [['#features', 'Features'], ['#preview', 'Dashboard'], ['#pricing', 'Pricing'], ['/app/laws/', 'Laws & statutes']]],
     ['Chambers', [['#chambers', 'Roles'], ['/signup/', 'Create a chamber'], ['/login/', 'Log in']]],
     ['Contact us', [['mailto:support@wakeelpropk.com', 'support@wakeelpropk.com'], ['#faq', 'FAQ'], ['/terms/', 'Terms of Service'], ['/privacy/', 'Privacy Policy'], ['/cookies/', 'Cookie Policy'], ['/refunds/', 'Refund Policy']]],
   ];

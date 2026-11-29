@@ -4,7 +4,7 @@ import { Bell, Gavel, Landmark, Newspaper, Settings } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
-import { Badge, btn, Card, DemoBadge, EmptyState, PageHeader } from '../../../components/ui';
+import { Badge, btn, Card, EmptyState, PageHeader } from '../../../components/ui';
 import { Loading } from '../../../components/ui/Loading';
 import { formatPk, formatTime } from '../../../lib/dates';
 import type { AppNotification } from '../../../types';
@@ -25,11 +25,10 @@ function NewsInnerBody({ db }: { db: Snapshot }) {
 
   if (!mounted) return <Loading />;
   const unread = notes.filter((n) => !n.read).length;
-  const news = [...db.news].sort((a, b) => (a.date < b.date ? 1 : -1));
 
   return (
     <>
-      <PageHeader title="Legal News & Notifications" subtitle="Hearing reminders, new judgments and what's happening in the profession." />
+      <PageHeader title="News & Notifications" subtitle="Your notifications, and legal news once it arrives." />
       <div className="mb-6 flex gap-1 rounded-xl border border-line bg-paper p-1 text-sm sm:w-fit">
         {(['news', 'notifications'] as const).map((t) => (
           <button key={t} onClick={() => setTab(t)} aria-pressed={tab === t} className={`flex-1 rounded-lg px-4 py-1.5 ${tab === t ? 'bg-night text-ivory' : 'hover:bg-line/50'}`}>
@@ -39,18 +38,9 @@ function NewsInnerBody({ db }: { db: Snapshot }) {
       </div>
 
       {tab === 'news' ? (
-        <div className="space-y-4">
-          <DemoBadge text="Illustrative news items" />
-          {news.map((n) => (
-            <Card key={n.id}>
-              <p className="text-xs text-ink-soft">
-                {formatPk(n.date)} · {n.source}
-              </p>
-              <h2 className="mt-1 text-lg font-semibold">{n.title}</h2>
-              <p className="mt-1 text-sm text-ink-soft">{n.summary}</p>
-            </Card>
-          ))}
-        </div>
+        <Card>
+          <EmptyState title="Legal news is coming soon." body="We will only show news from named, trustworthy sources." />
+        </Card>
       ) : (
         <Card>
           <div className="mb-3 flex items-center justify-between">

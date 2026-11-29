@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 /** Public pages and the main app pages a visitor or lawyer sees. */
 const PAGES = ['/', '/signup/', '/login/', '/terms/', '/privacy/', '/cookies/', '/refunds/', '/app/', '/app/cases/', '/app/documents/', '/app/case-law/', '/app/tasks/'];

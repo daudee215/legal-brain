@@ -3,7 +3,7 @@
  * /cause-lists/ on this same site. This module downloads the days that matter, matches them against the
  * chamber's cases ON THIS DEVICE (nothing about the practice is sent anywhere) and sorts the results into:
  *  - same-day matches: the case is on the list for the day the diary already shows → court room / serial
- *    number are saved automatically (seniors and juniors only, never in the demo);
+ *    number are saved automatically (seniors and juniors only);
  *  - other-day matches: listed on a different day than the diary says → shown for a one-tap date update;
  *  - possible matches: only the party name was found → shown for a one-tap confirmation.
  */

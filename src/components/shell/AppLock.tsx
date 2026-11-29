@@ -225,7 +225,7 @@ function UnlockScreen({ onUnlock }: { onUnlock: () => void }) {
 
         {forgot ? (
           <div className="w-full space-y-4">
-            <p className="text-center text-sm text-ivory/80">{t(isCloud ? 'lock.forgotBodyCloud' : 'lock.forgotBodyDemo')}</p>
+            <p className="text-center text-sm text-ivory/80">{t(isCloud ? 'lock.forgotBodyCloud' : 'lock.forgotBodyDevice')}</p>
             {signOutError && (
               <p role="alert" className="text-center text-sm text-bronze-soft">
                 {t('lock.signOutFailed')}
@@ -233,7 +233,7 @@ function UnlockScreen({ onUnlock }: { onUnlock: () => void }) {
             )}
             <div className="flex flex-col gap-2">
               <button type="button" className={`${btn.primary} !bg-danger !text-ivory h-12`} disabled={working} onClick={() => void confirmForgot()}>
-                {t(isCloud ? 'lock.forgotConfirmCloud' : 'lock.forgotConfirmDemo')}
+                {t(isCloud ? 'lock.forgotConfirmCloud' : 'lock.forgotConfirmDevice')}
               </button>
               <button type="button" className={`${btn.ghost} h-12 !border-white/20 !bg-white/10 !text-ivory`} disabled={working} onClick={() => setForgot(false)}>
                 {t('lock.cancel')}
@@ -279,7 +279,7 @@ function UnlockScreen({ onUnlock }: { onUnlock: () => void }) {
             </div>
 
             <button type="button" onClick={() => setForgot(true)} className="min-h-11 px-3 text-sm text-ivory/70 underline-offset-4 hover:text-ivory hover:underline">
-              {t(isCloud ? 'lock.forgotCloud' : 'lock.forgotDemo')}
+              {t(isCloud ? 'lock.forgotCloud' : 'lock.forgotDevice')}
             </button>
           </>
         )}

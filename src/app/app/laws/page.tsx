@@ -3,7 +3,8 @@
 import { BookOpen } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
-import { Badge, Card, DemoBadge, EmptyState, inputCls, PageHeader } from '../../../components/ui';
+import { SummaryNotice } from '../../../components/laws/SummaryNotice';
+import { Badge, Card, EmptyState, inputCls, PageHeader } from '../../../components/ui';
 import { searchItems } from '../../../lib/search';
 import { JURISDICTIONS, type Jurisdiction } from '../../../types';
 import { snapshot, type Snapshot } from '../../../lib/repo';
@@ -25,7 +26,8 @@ function LawsPageBody({ db }: { db: Snapshot }) {
 
   return (
     <>
-      <PageHeader title="Laws & Statutes" subtitle="Federal and provincial Acts, Ordinances, Rules and the Constitution." actions={<DemoBadge />} />
+      <PageHeader title="Laws & Statutes" subtitle="Federal and provincial Acts, Ordinances, Rules and the Constitution." />
+      <SummaryNotice />
       <input
         className={`${inputCls} mb-4`}
         placeholder="Search by Act, section or keyword — e.g. “497 bail”, “limitation 12”"
@@ -72,9 +74,6 @@ function LawsPageBody({ db }: { db: Snapshot }) {
           ))}
         </div>
       )}
-      <p className="mt-8 text-xs text-ink-soft">
-        Phase 3 imports the full text from the Pakistan Code and provincial code portals. Section texts here are short summaries for the demo.
-      </p>
     </>
   );
 }

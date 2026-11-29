@@ -1,16 +1,47 @@
 /**
- * The practice's data, kept on this device (localStorage) until Phase 2 adds cloud sync.
+ * The practice's data: on this device (localStorage) when not signed in, or the chamber's cloud copy.
  *
- * - "demo" mode: nothing saved; every read returns the fresh demo seed (its dates move with today).
- * - "mine" mode: the first edit (or "Start my own practice") saves a copy; from then on that copy is the truth.
+ * - "new" mode: nothing saved yet; reads return an empty practice (plus the reference library).
+ * - "mine" mode: the first edit saves the practice on this device; from then on that copy is the truth.
+ * - "cloud" mode: signed in to a chamber (see lib/cloud/sync.ts).
  *
  * All reads go through repo.ts (which calls getDb()); all writes go through updateDb().
  */
-import { seed } from '../data/seed';
-import type { Db } from '../types';
+import { courts, statutes, templates } from '../data/library';
+import type { Db, Member } from '../types';
 
 const KEY = 'lb.db.v1';
-export type Mode = 'demo' | 'mine' | 'cloud';
+export type Mode = 'new' | 'mine' | 'cloud';
+
+/** The person using this device before they sign in: the only member of their own practice. */
+export const DEVICE_ME: Member = { id: 'me', name: '', email: '', role: 'senior' };
+
+/** An empty practice: nothing of the person's own yet, only the reference library that ships with the app. */
+export function newPractice(): Db {
+  return {
+    chamber: { id: 'device', name: 'My practice', members: [{ ...DEVICE_ME }] },
+    me: { ...DEVICE_ME },
+    courts: [...courts],
+    statutes: [...statutes],
+    templates: [...templates],
+    cases: [],
+    clients: [],
+    causeList: [],
+    diary: [],
+    notifications: [],
+    books: [],
+    docs: [],
+    fees: [],
+    tasks: [],
+    deadlines: [],
+    precedents: [],
+    expenses: [],
+    settings: [],
+  };
+}
+/** One empty-practice object for every read until something is saved (React compares by reference). */
+let fresh: Db | null = null;
+const emptyPractice = (): Db => (fresh ??= newPractice());
 
 /** When signed in to a chamber, the cloud copy replaces the device copy (see lib/cloud/sync.ts). */
 let cloud: { db: Db; onLocalChange: (db: Db) => void } | null = null;
@@ -90,11 +121,17 @@ function isDb(x: unknown): x is Db {
  * Older saves lack collections added later — fill them so reads never crash.
  * Courts are reference data shipped with the app: courts added in a later release are appended.
  */
-function upgrade(db: Db): Db {
-  const courts = db.courts ?? [];
+function upgrade(saved: Db): Db {
+  // Saves from older releases also carried sample judgments and news, which are no longer part of the app.
+  const db = { ...saved } as Db & { judgments?: unknown; news?: unknown };
+  delete db.judgments;
+  delete db.news;
+  const have = db.courts ?? [];
   return {
     ...db,
-    courts: [...courts, ...seed.courts.filter((sc) => !courts.some((c) => c.id === sc.id))],
+    courts: [...have, ...courts.filter((sc) => !have.some((c) => c.id === sc.id))],
+    statutes: db.statutes ?? [...statutes],
+    templates: db.templates ?? [...templates],
     fees: db.fees ?? [],
     tasks: db.tasks ?? [],
     deadlines: db.deadlines ?? [],
@@ -107,27 +144,27 @@ function upgrade(db: Db): Db {
 export function getMode(): Mode {
   if (cloud) return 'cloud';
   const raw = readRaw();
-  if (!raw) return 'demo';
+  if (!raw) return 'new';
   try {
-    return isDb((JSON.parse(raw) as Saved).db) ? 'mine' : 'demo';
+    return isDb((JSON.parse(raw) as Saved).db) ? 'mine' : 'new';
   } catch {
-    return 'demo';
+    return 'new';
   }
 }
 
 export function getDb(): Db {
   if (cloud) return cloud.db;
   const raw = readRaw();
-  if (!raw) return seed;
+  if (!raw) return emptyPractice();
   if (cache && cache.raw === raw) return cache.db;
   try {
     const parsed = JSON.parse(raw) as Saved;
-    if (!isDb(parsed.db)) return seed;
+    if (!isDb(parsed.db)) return emptyPractice();
     const db = upgrade(parsed.db);
     cache = { raw, db };
     return db;
   } catch {
-    return seed;
+    return emptyPractice();
   }
 }
 
@@ -159,36 +196,13 @@ export function updateDb(fn: (db: Db) => void | Db): Db {
   return next;
 }
 
-/** Keep the reference library (courts, laws, judgments, templates, news), drop all demo practice data. */
+/**
+ * Remove every case, client, diary entry, fee, task and file record; the reference library stays.
+ * On this device it is a brand-new empty practice; in a cloud chamber the chamber and its members stay.
+ */
 export function startFresh() {
   const base = getDb();
-  save({
-    ...structuredClone(base),
-    cases: [],
-    clients: [],
-    causeList: [],
-    diary: [],
-    notifications: [],
-    books: [],
-    docs: [],
-    fees: [],
-    tasks: [],
-    deadlines: [],
-    precedents: [],
-    expenses: [],
-  });
-}
-
-export function resetToDemo() {
-  if (hasStorage()) {
-    try {
-      window.localStorage.removeItem(KEY);
-    } catch {
-      /* ignore */
-    }
-  }
-  cache = null;
-  listeners.forEach((fn) => fn());
+  save(cloud ? { ...newPractice(), chamber: base.chamber, me: base.me, settings: base.settings } : newPractice());
 }
 
 export function exportBackup(): string {

@@ -7,7 +7,7 @@ export interface Remedy {
   basis: string;
 }
 
-/** Demo values — must be verified by an advocate before real use. */
+/** Our reading of the Limitation Act schedule — an advocate must check each period before relying on it. */
 export const REMEDIES: Remedy[] = [
   { id: 'appeal-dc-decree', label: 'Civil appeal from decree to District Court', days: 30, basis: 'Limitation Act 1908, Art. 152' },
   { id: 'appeal-hc-decree', label: 'Civil appeal from decree to High Court', days: 90, basis: 'Limitation Act 1908, Art. 156' },

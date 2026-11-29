@@ -5,14 +5,14 @@ import Link from 'next/link';
 import { btn, inputCls } from '../ui';
 
 /** Small print under the auth card when real accounts are on. */
-export function DemoNote() {
+export function DeviceNote() {
   return (
     <>
-      Just looking?{' '}
+      Not ready for an account?{' '}
       <Link href="/app/" className="font-medium text-bronze hover:underline">
-        Explore the demo
+        Use it on this device
       </Link>{' '}
-      — no account needed. Nothing you type in the demo leaves this device.
+      — your practice is saved only in this browser and nothing is sent to us.
     </>
   );
 }
@@ -30,7 +30,7 @@ export function NotConfigured() {
       </p>
       <p className="text-ink-soft">You can still use everything on this device — your practice is saved privately in this browser.</p>
       <Link href="/app/" className={`${btn.primary} w-full py-2.5`}>
-        Explore the demo
+        Use it on this device
       </Link>
     </div>
   );

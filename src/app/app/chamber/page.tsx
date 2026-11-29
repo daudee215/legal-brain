@@ -105,7 +105,7 @@ function ChamberPageBody({ db }: { db: Snapshot }) {
               onSubmit={(e) => {
                 e.preventDefault();
                 setEmail('');
-                toast.show(t('chamber.demoToast', undefined, 'Invite created in demo only — emails go out in Phase 2'));
+                toast.show(t('chamber.inviteNeedsAccount', undefined, 'Invites need a shared chamber — sign up first, then invite your team from here'));
               }}
             >
               <label className="block text-sm">

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { ROUTES } from './routes';
 
 // The site is built once and viewed on later days. Pages must not hydrate with build-day dates.
@@ -18,16 +18,17 @@ for (const path of ROUTES) {
   });
 }
 
-test('judgment date on detail page matches the list 3 days after build', async ({ page }) => {
+test('judgment date on the reader matches the list 3 days after build', async ({ page }) => {
   await page.clock.setFixedTime(LATER);
-  await page.goto('/app/case-law/?source=demo');
-  const listText = await page.locator('text=Crl. Petition 101/2026').locator('..').innerText();
+  await page.goto('/app/case-law/?q=Muhammad%20Shoaib%201290');
+  // link → its row → the card body, which also holds the date line
+  const listText = await page.locator('a[href="/app/case-law/read/?id=sc-crl-p-l-a-1290-2021"]').locator('../..').innerText();
   const listDate = listText.match(/\d{1,2} [A-Z][a-z]{2} \d{4}/)![0];
-  await page.goto('/app/case-law/j1/');
+  await page.goto('/app/case-law/read/?id=sc-crl-p-l-a-1290-2021');
   await expect(page.getByText(`Decided ${listDate}`)).toBeVisible();
 });
 
 test('restricted page content is not in the static HTML (no flash for a clerk)', async ({ request }) => {
   const html = await (await request.get('/app/assistant/')).text();
-  expect(html).not.toContain('How can I help with your cases today');
+  expect(html).not.toContain('The AI assistant is coming soon');
 });

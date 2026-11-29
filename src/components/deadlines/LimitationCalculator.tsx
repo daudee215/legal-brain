@@ -1,13 +1,13 @@
 'use client';
 
-import { CalendarPlus, Calculator } from 'lucide-react';
+import { Calculator } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { btn, Card, CardTitle, inputCls } from '../ui';
+import { Card, CardTitle, inputCls } from '../ui';
 import { formatPk, todayKey, weekday } from '../../lib/dates';
 import { limitationDeadline, REMEDIES } from '../../lib/limitation';
 
 /** Work out the last date to file from an order date (lives on the Deadlines & Tasks page). */
-export function LimitationCalculator({ onMsg }: { onMsg: (m: string) => void }) {
+export function LimitationCalculator() {
   const [order, setOrder] = useState('');
   const [remedy, setRemedy] = useState(REMEDIES[1].id);
   const [copy, setCopy] = useState('0');
@@ -53,9 +53,6 @@ export function LimitationCalculator({ onMsg }: { onMsg: (m: string) => void }) 
             {weekday(result.deadlineKey)} · {result.daysTotal} days from {formatPk(order)}
           </p>
           <p className="mt-3 text-xs text-ivory/60">If the last day falls on a court holiday, it may be filed on the next working day (s.4 Limitation Act).</p>
-          <button className={`${btn.bronze} mt-4`} onClick={() => onMsg('Added to diary in demo only')}>
-            <CalendarPlus className="h-4 w-4" /> Add to diary
-          </button>
         </div>
       )}
     </Card>

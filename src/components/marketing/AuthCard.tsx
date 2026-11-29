@@ -1,7 +1,7 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import { CalendarCheck, ShieldCheck, Sparkles } from 'lucide-react';
+import { CalendarCheck, Gavel, ShieldCheck } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { EASE } from '../motion';
@@ -19,7 +19,7 @@ export function AuthCard({
   subtitle: React.ReactNode;
   children: React.ReactNode;
   footer: React.ReactNode;
-  /** Small print under the card; defaults to the demo notice. */
+  /** Small print under the card (none when absent). */
   note?: React.ReactNode;
 }) {
   return (
@@ -59,7 +59,7 @@ export function AuthCard({
           <ul className="mt-8 space-y-3 text-sm text-ivory/80">
             {[
               [CalendarCheck, "Today's hearings across every court, before you leave home"],
-              [Sparkles, 'An AI assistant that answers with citations'],
+              [Gavel, 'Free judgments from the courts’ own websites'],
               [ShieldCheck, "Private to your chamber — no one else sees your clients"],
             ].map(([Icon, text], i) => {
               const I = Icon as typeof ShieldCheck;
@@ -99,9 +99,7 @@ export function AuthCard({
           <p className="mt-1 text-ink-soft">{subtitle}</p>
           <div className="mt-8 rounded-2xl border border-line bg-paper/80 p-6 shadow-xl shadow-bronze/5 backdrop-blur">{children}</div>
           <p className="mt-6 text-sm text-ink-soft">{footer}</p>
-          <div className="mt-4 rounded-lg border border-bronze/30 bg-bronze/10 px-3 py-2 text-xs text-ink">
-            {note ?? 'Demo — real accounts arrive in Phase 2. Any details take you to the demo dashboard.'}
-          </div>
+          {note && <div className="mt-4 rounded-lg border border-bronze/30 bg-bronze/10 px-3 py-2 text-xs text-ink">{note}</div>}
         </motion.div>
       </div>
     </div>

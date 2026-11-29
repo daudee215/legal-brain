@@ -15,7 +15,7 @@ function DraftingPageBody({ db }: { db: Snapshot }) {
         title="Legal Drafting"
         subtitle="Pick a template, fill in the details, get a court-ready draft."
         actions={
-          <button className={btn.ghost} disabled title="Arrives in Phase 2">
+          <button className={btn.ghost} disabled title="Coming soon">
             <Upload className="h-4 w-4" /> Upload your template
           </button>
         }
@@ -36,7 +36,7 @@ function DraftingPageBody({ db }: { db: Snapshot }) {
         ))}
       </div>
       <p className="mt-8 text-xs text-ink-soft">
-        In Phase 2 you can upload your own Word templates; your chamber&apos;s templates stay private to your chamber.
+        Uploading your own Word templates is coming soon; your chamber&apos;s templates will stay private to your chamber.
       </p>
     </RoleGate>
   );

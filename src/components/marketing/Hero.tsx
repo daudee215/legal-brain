@@ -1,7 +1,7 @@
 'use client';
 
 import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion';
-import { ArrowRight, Award, Play, Scale, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Award, Scale, ShieldCheck } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRef } from 'react';
@@ -97,12 +97,6 @@ export function Hero() {
             className="group inline-flex items-center gap-2 rounded-md bg-night px-6 py-3.5 text-sm font-medium text-ivory shadow-xl shadow-night/25 transition hover:-translate-y-0.5"
           >
             Start free <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-          </Link>
-          <Link
-            href="/app/"
-            className="inline-flex items-center gap-2 rounded-md border border-ink/15 bg-paper/80 px-6 py-3.5 text-sm font-medium backdrop-blur transition hover:-translate-y-0.5 hover:bg-paper"
-          >
-            <Play className="h-4 w-4 text-bronze" /> Explore the live demo
           </Link>
         </motion.div>
       </div>

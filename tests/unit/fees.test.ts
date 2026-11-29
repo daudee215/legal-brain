@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { feeSummary, getFeeLedger, hearingLoad, recentActivity } from '../../src/lib/repo';
-import { seed } from '../../src/data/seed';
+import { samplePractice as seed } from '../fixtures/samplePractice';
 import type { Case, Db } from '../../src/types';
 
 function mkCase(p: Partial<Case> & { id: string }): Case {

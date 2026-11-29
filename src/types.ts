@@ -215,10 +215,8 @@ export interface Db {
   cases: Case[];
   causeList: CauseListEntry[];
   statutes: Statute[];
-  judgments: Judgment[];
   templates: DraftTemplate[];
   diary: DiaryEntry[];
-  news: NewsItem[];
   notifications: AppNotification[];
   books: Book[];
   docs: DocFile[];

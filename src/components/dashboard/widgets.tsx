@@ -12,7 +12,7 @@ import {
   FileText,
   Hourglass,
   NotebookPen,
-  Sparkles,
+  Gavel,
   Wallet,
   type LucideIcon,
 } from 'lucide-react';
@@ -105,10 +105,10 @@ export function WelcomeHero({
               {tr('dash.openCause')} <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1 rtl:rotate-180 rtl:group-hover:-translate-x-1" />
             </Link>
             <Link
-              href="/app/assistant/"
+              href="/app/case-law/"
               className="inline-flex items-center gap-2 rounded-lg border border-white/25 px-4 py-2.5 text-sm font-medium text-ivory backdrop-blur transition hover:bg-white/10"
             >
-              <Sparkles className="h-4 w-4 text-bronze-soft" /> {tr('dash.ask')}
+              <Gavel className="h-4 w-4 text-bronze-soft" aria-hidden /> {tr('dash.caseLaw')}
             </Link>
           </div>
         </div>

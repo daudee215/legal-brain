@@ -89,7 +89,7 @@ export function ChamberSetup() {
         {tab === 'create' ? (
           <label className="block text-sm">
             <span className="mb-1 block font-medium">{t('setup.chamberName')}</span>
-            <input className={inputCls} required maxLength={120} value={chamber} onChange={(e) => setChamber(e.target.value)} placeholder="e.g. Khan & Associates" />
+            <input className={inputCls} required maxLength={120} value={chamber} onChange={(e) => setChamber(e.target.value)} placeholder="e.g. Ahmed & Associates" />
           </label>
         ) : (
           <label className="block text-sm">

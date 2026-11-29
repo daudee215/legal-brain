@@ -17,7 +17,7 @@ import { btn, Card, CardTitle, EmptyState, inputCls } from '../ui';
 import { attempt, Field, FormModal } from '../ui/Modal';
 import { useToast } from '../ui/Toast';
 
-export const VERIFY_NOTE = 'Limitation periods are demo values — verify against the Limitation Act 1908 and the relevant rules before relying on them.';
+export const VERIFY_NOTE = 'Check limitation periods against the Limitation Act 1908 and the relevant rules before relying on them.';
 
 const LOOK: Record<DeadlineStatus, { icon: LucideIcon; label: string; ring: string; text: string; chip: string }> = {
   overdue: { icon: AlertOctagon, label: 'Overdue', ring: 'border-danger/50 bg-danger/[0.06]', text: 'text-danger', chip: 'bg-danger text-ivory' },

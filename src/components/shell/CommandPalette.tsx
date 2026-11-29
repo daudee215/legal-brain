@@ -2,7 +2,7 @@
 
 import { Command } from 'cmdk';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Briefcase, FilePen, Gavel, Moon, ScrollText, Search, Sun, UserRound, UserRoundCog } from 'lucide-react';
+import { Briefcase, FilePen, Moon, ScrollText, Search, Sun, UserRound, UserRoundCog } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { can, ROLE_LABEL } from '../../lib/permissions';
@@ -69,7 +69,7 @@ export function CommandPalette({ open, setOpen }: { open: boolean; setOpen: (v: 
                 <Search className="h-4 w-4 shrink-0 text-ink-soft" aria-hidden />
                 <Command.Input
                   autoFocus
-                  placeholder="Search cases, clients, laws, judgments, pages…"
+                  placeholder="Search cases, clients, laws, pages…"
                   className="h-14 min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none focus-visible:outline-none placeholder:text-ink-soft/70"
                 />
                 <kbd className="rounded border border-line px-1.5 py-0.5 text-[10px] text-ink-soft">ESC</kbd>
@@ -116,14 +116,6 @@ export function CommandPalette({ open, setOpen }: { open: boolean; setOpen: (v: 
                           <ScrollText className="h-4 w-4 text-bronze" aria-hidden />
                           <span className="min-w-0 flex-1 truncate">{s.title}</span>
                           <span className="text-xs text-ink-soft">{s.year}</span>
-                        </Command.Item>
-                      ))}
-                    </Command.Group>
-                    <Command.Group heading="Judgments" className={groupCls}>
-                      {db.judgments.map((j) => (
-                        <Command.Item key={j.id} value={`judgment ${j.title} ${j.caseNo} ${j.tags.join(' ')}`} onSelect={() => go(`/app/case-law/${j.id}/`)} className={itemCls}>
-                          <Gavel className="h-4 w-4 text-bronze" aria-hidden />
-                          <span className="min-w-0 flex-1 truncate">{j.title}</span>
                         </Command.Item>
                       ))}
                     </Command.Group>

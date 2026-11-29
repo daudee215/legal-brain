@@ -2,8 +2,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { analyse, download, relevantCourts, wantedFiles, type DayFile, type IndexFile } from '../../src/lib/autoCauseList';
 import { matchEntries, saveCauseListHits } from '../../src/lib/causeList';
 import { addCase } from '../../src/lib/mutations';
-import { getDb, resetToDemo, startFresh } from '../../src/lib/store';
+import { getDb } from '../../src/lib/store';
 import type { Case } from '../../src/types';
+import { loadSamplePractice } from '../fixtures/samplePractice';
 
 const TODAY = '2026-11-23';
 const TOMORROW = '2026-11-24';
@@ -122,8 +123,7 @@ describe('download', () => {
 describe('index → match → save (practice data on this device)', () => {
   beforeEach(() => {
     window.localStorage.clear();
-    resetToDemo();
-    startFresh();
+    loadSamplePractice({ empty: true });
   });
 
   it('saves same-day hits without moving the date, and "Update next date" moves a mismatched case', () => {

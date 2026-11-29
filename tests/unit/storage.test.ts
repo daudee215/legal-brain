@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { seed } from '../../src/data/seed';
+import { samplePractice as seed, loadSamplePractice } from '../fixtures/samplePractice';
 import {
   bringSummary,
   getBlob,
@@ -21,7 +21,7 @@ import {
 import type { Backend, Kind } from '../../src/lib/cloud/sync';
 import { uploadLocal } from '../../src/lib/cloud/sync';
 import type { Half } from '../../src/lib/cloud/split';
-import { enterCloud, getDb, leaveCloud, resetToDemo, startFresh, updateDb } from '../../src/lib/store';
+import { enterCloud, getDb, leaveCloud, startFresh, updateDb } from '../../src/lib/store';
 import type { Db, DocFile } from '../../src/types';
 
 function fakeLocal() {
@@ -82,7 +82,7 @@ let L: ReturnType<typeof fakeLocal>;
 let R: ReturnType<typeof fakeRemote>;
 beforeEach(() => {
   window.localStorage.clear();
-  resetToDemo();
+  loadSamplePractice();
   L = fakeLocal();
   R = fakeRemote();
   setFileBackends({ local: L.local, remote: R.remote });

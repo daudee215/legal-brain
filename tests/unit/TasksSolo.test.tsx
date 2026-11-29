@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { loadSamplePractice } from '../fixtures/samplePractice';
 
 const plan = { current: 'solo' as 'solo' | 'chamber' };
 vi.mock('next/navigation', () => ({ usePathname: () => '/app/tasks/', useRouter: () => ({ replace: () => {}, push: () => {} }) }));
@@ -8,6 +9,8 @@ vi.mock('../../src/components/shell/RoleProvider', () => ({
 }));
 
 import { TasksView } from '../../src/app/app/tasks/TasksView';
+
+beforeEach(() => loadSamplePractice());
 
 describe('Tasks', () => {
   it('a solo advocate sees tasks by due date, with no By person, Mine only or Assign to', async () => {

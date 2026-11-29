@@ -11,18 +11,18 @@ export const LOCK = {
   'lock.wrong': { en: 'Wrong PIN. Try again.', ur: 'غلط پن۔ دوبارہ کوشش کریں۔' },
   'lock.wait': { en: 'Too many wrong tries. Wait {s} seconds.', ur: 'بہت زیادہ غلط کوششیں ہو گئیں۔ {s} سیکنڈ انتظار کریں۔' },
   'lock.forgotCloud': { en: 'Forgot PIN? Sign out', ur: 'پن بھول گئے؟ سائن آؤٹ کریں' },
-  'lock.forgotDemo': { en: 'Forgot PIN? Remove the lock', ur: 'پن بھول گئے؟ لاک ہٹا دیں' },
+  'lock.forgotDevice': { en: 'Forgot PIN? Remove the lock', ur: 'پن بھول گئے؟ لاک ہٹا دیں' },
   'lock.forgotTitle': { en: 'Forgot your PIN?', ur: 'پن بھول گئے؟' },
   'lock.forgotBodyCloud': {
     en: 'Signing out removes the PIN from this device. Your chamber data stays safe on the server, and you can sign in again with your email and password.',
     ur: 'سائن آؤٹ کرنے سے اس ڈیوائس سے پن ہٹ جائے گا۔ چیمبر کا ڈیٹا سرور پر محفوظ رہے گا، اور آپ اپنی ای میل اور پاس ورڈ سے دوبارہ سائن اِن کر سکتے ہیں۔',
   },
-  'lock.forgotBodyDemo': {
+  'lock.forgotBodyDevice': {
     en: 'This removes the PIN lock from this device. Nothing else is deleted.',
     ur: 'اس سے اس ڈیوائس سے پن کا لاک ہٹ جائے گا۔ باقی کچھ بھی نہیں مٹے گا۔',
   },
   'lock.forgotConfirmCloud': { en: 'Sign out', ur: 'سائن آؤٹ کریں' },
-  'lock.forgotConfirmDemo': { en: 'Remove lock', ur: 'لاک ہٹا دیں' },
+  'lock.forgotConfirmDevice': { en: 'Remove lock', ur: 'لاک ہٹا دیں' },
   'lock.cancel': { en: 'Cancel', ur: 'منسوخ کریں' },
   'lock.signOutFailed': { en: 'Could not sign out. Check your internet and try again.', ur: 'سائن آؤٹ نہیں ہو سکا۔ انٹرنیٹ دیکھ کر دوبارہ کوشش کریں۔' },
 

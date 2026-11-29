@@ -46,7 +46,7 @@ export const DOCS = {
   'docs.colSize': { en: 'Size', ur: 'سائز' },
   'docs.colUploaded': { en: 'Uploaded', ur: 'اپ لوڈ' },
   'docs.colActions': { en: 'Actions', ur: 'کارروائی' },
-  'docs.demoFile': { en: 'demo file', ur: 'نمونہ فائل' },
+  'docs.noFile': { en: 'no file attached', ur: 'فائل منسلک نہیں' },
   'docs.open': { en: 'Open', ur: 'کھولیں' },
   'docs.download': { en: 'Download', ur: 'ڈاؤن لوڈ' },
   'docs.delete': { en: 'Delete', ur: 'حذف کریں' },

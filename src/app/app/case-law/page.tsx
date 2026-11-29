@@ -3,7 +3,7 @@
 import { ExternalLink } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
-import { Badge, btn, Card, DemoBadge, EmptyState, inputCls, PageHeader } from '../../../components/ui';
+import { Badge, btn, Card, EmptyState, inputCls, PageHeader } from '../../../components/ui';
 import { Loading } from '../../../components/ui/Loading';
 import { LIBRARY_COURTS, libraryCourt, loadOfficialJudgments, officialHref, type LibraryCourtId, type OfficialJudgment } from '../../../lib/caselaw';
 import { formatPk } from '../../../lib/dates';
@@ -15,8 +15,8 @@ import { BookmarkButton } from '../../../components/caselaw/BookmarkButton';
 import type { Judgment } from '../../../types';
 
 const PAGE = 25;
-type Source = 'all' | LibraryCourtId | 'saved' | 'demo';
-const SOURCES: Source[] = ['all', ...LIBRARY_COURTS.map((court) => court.id), 'saved', 'demo'];
+type Source = 'all' | LibraryCourtId | 'saved';
+const SOURCES: Source[] = ['all', ...LIBRARY_COURTS.map((court) => court.id), 'saved'];
 
 function readParams() {
   try {
@@ -29,7 +29,7 @@ function readParams() {
 
 type Row = Judgment & Partial<Pick<OfficialJudgment, 'dateKnown' | 'citation' | 'outcome' | 'seat' | 'reported' | 'courtSummary' | 'sourceName'>>;
 
-function JudgmentCard({ j, court, href, demo }: { j: Row; court?: string; href: string; demo?: boolean }) {
+function JudgmentCard({ j, court, href }: { j: Row; court?: string; href: string }) {
   const dateKnown = j.dateKnown ?? true;
   return (
     <Card>
@@ -50,13 +50,12 @@ function JudgmentCard({ j, court, href, demo }: { j: Row; court?: string; href: 
         )}
         {j.seat && <span>({j.seat})</span>}
         {j.sourceName && <Badge tone="ink">{j.sourceName}</Badge>}
-        {demo && <DemoBadge text="Demo example" />}
       </div>
       <div className="mt-2 flex items-start justify-between gap-3">
         <Link href={href} className="block font-serif text-lg font-semibold hover:text-bronze">
           {j.title}
         </Link>
-        {!demo && <BookmarkButton id={j.id} title={j.title} />}
+        <BookmarkButton id={j.id} title={j.title} />
       </div>
       {j.judges.length > 0 && <p className="mt-0.5 text-xs text-ink-soft">{j.judges.join(', ')}</p>}
       <p className="mt-2 font-reading text-sm text-ink-soft">{j.summary}</p>
@@ -101,20 +100,18 @@ function CaseLawPageBody({ db }: { db: Snapshot }) {
 
   const list = useMemo<Row[]>(
     () =>
-      source === 'demo'
-        ? db.judgments
-        : source === 'saved'
-          ? (official ?? []).filter((j) => bookmarks.includes(j.id))
-          : (official ?? []).filter((j) => source === 'all' || j.courtId === source),
-    [source, official, db.judgments, bookmarks],
+      source === 'saved'
+        ? (official ?? []).filter((j) => bookmarks.includes(j.id))
+        : (official ?? []).filter((j) => source === 'all' || j.courtId === source),
+    [source, official, bookmarks],
   );
   const count = (c: string) => (official ?? []).filter((j) => j.courtId === c).length;
   const years = useMemo(() => [...new Set(list.map((j) => j.date.slice(0, 4)).filter(Boolean))].sort().reverse(), [list]);
   const subjects = useMemo(() => {
     const n = new Map<string, number>();
     list.forEach((j) => j.tags.forEach((t) => n.set(t, (n.get(t) || 0) + 1)));
-    return [...n.entries()].filter(([, c]) => c >= 3 || source === 'demo').sort((a, b) => b[1] - a[1]);
-  }, [list, source]);
+    return [...n.entries()].filter(([, c]) => c >= 3).sort((a, b) => b[1] - a[1]);
+  }, [list]);
   const rows = useMemo(
     () =>
       searchItems(
@@ -154,9 +151,6 @@ function CaseLawPageBody({ db }: { db: Snapshot }) {
         <button role="tab" aria-selected={source === 'saved'} className={tabCls(source === 'saved')} onClick={() => setSource('saved')}>
           Bookmarked ({bookmarks.length})
         </button>
-        <button role="tab" aria-selected={source === 'demo'} className={tabCls(source === 'demo')} onClick={() => setSource('demo')}>
-          Demo examples ({db.judgments.length})
-        </button>
       </div>
       <div className="mb-3 grid gap-3 sm:grid-cols-[1fr_190px_120px]">
         <input
@@ -189,9 +183,9 @@ function CaseLawPageBody({ db }: { db: Snapshot }) {
           </button>
         </p>
       )}
-      {source !== 'demo' && !official && !failed ? (
+      {!official && !failed ? (
         <Loading />
-      ) : source !== 'demo' && failed ? (
+      ) : failed ? (
         <EmptyState title="Couldn’t load the judgments" body="Check your internet connection and open this page again." />
       ) : rows.length === 0 && source === 'saved' && !q && !year && !subject && !law ? (
         <EmptyState title="No bookmarks yet" body="Tap the bookmark button on any judgment to keep it here. Only you can see your bookmarks." />
@@ -208,8 +202,7 @@ function CaseLawPageBody({ db }: { db: Snapshot }) {
                 key={j.id}
                 j={j}
                 court={courtName(j.courtId)}
-                href={source === 'demo' ? `/app/case-law/${j.id}/` : officialHref(j.id)}
-                demo={source === 'demo'}
+                href={officialHref(j.id)}
               />
             ))}
           </div>

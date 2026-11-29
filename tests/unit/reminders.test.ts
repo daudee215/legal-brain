@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { seed } from '../../src/data/seed';
+import { samplePractice as seed, loadSamplePractice } from '../fixtures/samplePractice';
 import { nextCourtDay, remindersFor, reminderMessage, setReminded } from '../../src/lib/reminders';
-import { getDb, resetToDemo } from '../../src/lib/store';
+import { getDb } from '../../src/lib/store';
 import { hearingsOn } from '../../src/lib/repo';
 
 describe('nextCourtDay', () => {
@@ -46,7 +46,7 @@ describe('reminderMessage', () => {
 describe('remindersFor / setReminded', () => {
   beforeEach(() => {
     localStorage.clear();
-    resetToDemo();
+    loadSamplePractice();
   });
 
   it('lists each hearing with its client, and marks it sent for that date only', async () => {

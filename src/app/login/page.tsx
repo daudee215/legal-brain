@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { AuthCard } from '../../components/marketing/AuthCard';
-import { DemoNote, Field, FormError, NotConfigured } from '../../components/marketing/AuthBits';
+import { DeviceNote, Field, FormError, NotConfigured } from '../../components/marketing/AuthBits';
 import { btn } from '../../components/ui';
 import { currentUser, signIn, signOut } from '../../lib/cloud/chamber';
 import { cloudEnabled, friendlyError } from '../../lib/cloud/client';
@@ -55,7 +55,7 @@ export default function LoginPage() {
           </Link>
         </>
       }
-      note={cloudEnabled ? <DemoNote /> : undefined}
+      note={cloudEnabled ? <DeviceNote /> : undefined}
     >
       {!cloudEnabled ? (
         <NotConfigured />

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { seed } from '../../src/data/seed';
+import { samplePractice as seed } from '../fixtures/samplePractice';
 import { composeDb, splitDb } from '../../src/lib/cloud/split';
 
 describe('split / compose', () => {

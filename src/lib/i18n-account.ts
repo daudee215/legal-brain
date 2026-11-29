@@ -17,7 +17,7 @@ export const ACCOUNT = {
   'acct.legal.terms': { en: 'Terms of Service', ur: 'شرائطِ استعمال' },
   'acct.legal.privacy': { en: 'Privacy Policy', ur: 'پرائیویسی پالیسی' },
   'acct.delete.title': { en: 'Delete your account', ur: 'اپنا اکاؤنٹ مٹائیں' },
-  'acct.delete.demo': {
+  'acct.delete.device': {
     en: 'You are not signed in, so nothing is stored online. To clear this device, use Settings → Data & Backup → Start fresh.',
     ur: 'آپ لاگ اِن نہیں ہیں، اس لیے آن لائن کچھ محفوظ نہیں۔ یہ آلہ صاف کرنے کے لیے سیٹنگز ← ڈیٹا اور بیک اپ ← نئے سرے سے شروع کریں۔',
   },

@@ -2,9 +2,9 @@
  * The cloud stores only the chamber's own practice data, in two halves:
  *  - "data" (every member):  cases, clients, cause list, diary, notifications, books, documents, tasks, deadlines, precedents
  *  - "billing" (seniors only): fees, expenses
- * The reference library (courts, laws, judgments, templates, news) ships with the app and is never uploaded.
+ * The reference library (courts, laws, templates) ships with the app and is never uploaded.
  */
-import { seed } from '../../data/seed';
+import { courts, statutes, templates } from '../../data/library';
 import type { Chamber, Db, Member } from '../../types';
 
 export const DATA_KEYS = ['cases', 'clients', 'causeList', 'diary', 'notifications', 'books', 'docs', 'tasks', 'deadlines', 'precedents', 'settings'] as const;
@@ -25,11 +25,9 @@ export function composeDb(p: { chamber: Chamber; me: Member; data: Half; billing
   return {
     chamber: p.chamber,
     me: p.me,
-    courts: seed.courts,
-    statutes: seed.statutes,
-    judgments: seed.judgments,
-    templates: seed.templates,
-    news: seed.news,
+    courts,
+    statutes,
+    templates,
     cases: arr(p.data, 'cases'),
     clients: arr(p.data, 'clients'),
     causeList: arr(p.data, 'causeList'),

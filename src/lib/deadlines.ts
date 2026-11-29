@@ -1,6 +1,6 @@
 /**
  * Limitation countdowns. A deadline starts when an order is passed; time spent obtaining the
- * certified copy is excluded (s.12 Limitation Act 1908). Period lengths are demo values — verify.
+ * certified copy is excluded (s.12 Limitation Act 1908). Period lengths must be checked against the Act.
  */
 import type { Deadline } from '../types';
 import { limitationDeadline, REMEDIES, type Remedy } from './limitation';

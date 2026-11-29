@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
-/** Everything a user adds can be corrected later: each test edits seed data in demo mode and checks it after a reload. */
+/** Everything a user adds can be corrected later: each test edits the sample practice (tests/e2e/fixtures.ts) and checks it after a reload. */
 
 test('edit a case title and judge from the cases list', async ({ page }) => {
   await page.goto('/app/cases/');

@@ -16,8 +16,7 @@ const LABEL: Record<CaseStatus, string> = {
 };
 
 /**
- * Cases grouped by status. Senior/junior can drag a card to another column; in the demo the
- * move is kept on screen only (onMove reports it so the page can say so).
+ * Cases grouped by status. Senior/junior can drag a card to another column; onMove saves the new status.
  */
 export function KanbanBoard({
   rows,

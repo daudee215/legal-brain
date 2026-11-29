@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { ROUTES } from './routes';
 
 
@@ -40,10 +40,10 @@ test('the senior can pick a colour scheme and it applies across the app', async 
   await expect(page.locator('html')).toHaveAttribute('data-accent', 'emerald');
 });
 
-test('assistant answers a suggested question with citations', async ({ page }) => {
+test('the AI assistant says it is coming soon and gives no answers', async ({ page }) => {
   await page.goto('/app/assistant/');
-  await page.getByRole('button', { name: /grounds for post-arrest bail/ }).click();
-  await expect(page.getByRole('link', { name: 'S. 497 CrPC' })).toBeVisible();
+  await expect(page.getByText('The AI assistant is coming soon')).toBeVisible();
+  await expect(page.getByRole('textbox')).toHaveCount(0);
 });
 
 test('the senior can give one clerk their own rights, and the change can be undone', async ({ page }) => {
@@ -65,7 +65,7 @@ test('the reminders tab can switch morning emails on', async ({ page }) => {
   await expect(box).toBeChecked();
 });
 
-test('the Safety tab explains it needs a shared chamber when running as a demo', async ({ page }) => {
+test('the Safety tab explains it needs a shared chamber when not signed in', async ({ page }) => {
   await page.goto('/app/settings/');
   await page.getByRole('tab', { name: 'Safety' }).click();
   await expect(page.getByText(/available once you are signed in to your shared chamber/)).toBeVisible();

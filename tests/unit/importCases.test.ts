@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { seed } from '../../src/data/seed';
+import { samplePractice as seed, loadSamplePractice } from '../fixtures/samplePractice';
 import { guessMapping, matchCategory, matchCourt, parseCsv, parseDate, planImport, runImport } from '../../src/lib/importCases';
-import { getDb, resetToDemo, startFresh } from '../../src/lib/store';
+import { getDb } from '../../src/lib/store';
 
 describe('parseCsv', () => {
   it('handles quoted commas, escaped quotes, CRLF, BOM and blank lines', () => {
@@ -61,8 +61,7 @@ describe('mapping and matching', () => {
 describe('runImport', () => {
   beforeEach(() => {
     window.localStorage.clear();
-    resetToDemo();
-    startFresh();
+    loadSamplePractice({ empty: true });
   });
   it('creates clients once and cases linked to them', () => {
     const rows = [

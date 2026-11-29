@@ -6,7 +6,7 @@
  *   downloaded from the chamber is put there under its synced `blobKey`.
  * - An upload that fails (offline, server trouble) is never lost: the bytes stay on this device, the
  *   document is queued in `lb.files.pending.v1` and retried when the connection returns or the app opens.
- * - Demo and "mine" modes never touch the server.
+ * - "new" and "mine" (this device only) modes never touch the server.
  *
  * Talks to storage only through the small `LocalFiles` / `RemoteFiles` interfaces so tests can inject fakes.
  */
@@ -120,7 +120,7 @@ function isNetworkError(e: unknown): boolean {
   return /Failed to fetch|NetworkError|network|Load failed|fetch failed|timeout|ECONN|ENOTFOUND/i.test(m);
 }
 
-/** The chamber this device is signed in to, or null in demo / "mine" mode. */
+/** The chamber this device is signed in to, or null when not signed in. */
 export function cloudChamberId(): string | null {
   return getMode() === 'cloud' ? getDb().chamber.id : null;
 }

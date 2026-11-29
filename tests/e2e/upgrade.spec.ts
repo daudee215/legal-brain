@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 test('Ctrl+K opens the command palette and navigates to a case', async ({ page }) => {
   await page.goto('/app/');
@@ -31,7 +31,7 @@ test('cases can be shown as a board grouped by status', async ({ page }) => {
 });
 
 test('fees are visible to a senior but not to a junior', async ({ page }) => {
-  await page.goto('/app/cases/k1/?tab=fees');
+  await page.goto('/app/case/?id=k1&tab=fees');
   await expect(page.getByRole('tab', { name: 'Fees' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByText('Outstanding', { exact: true })).toBeVisible();
   await page.getByLabel('Preview as', { exact: true }).selectOption('junior');

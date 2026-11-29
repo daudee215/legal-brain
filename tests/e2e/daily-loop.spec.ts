@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 test('recording an outcome on Today saves on this device and survives a reload', async ({ page }) => {
   await page.goto('/app/today/');
@@ -10,8 +10,8 @@ test('recording an outcome on Today saves on this device and survives a reload',
   await expect(dialog.getByText('Saved')).toBeVisible();
   await page.reload();
   await expect(page.getByText('Outcome recorded').first()).toBeVisible();
-  // The demo banner disappears once the practice has its own saved copy.
-  await expect(page.getByText(/exploring demo data/)).toHaveCount(0);
+  // Not signed in: the banner says the practice lives only in this browser.
+  await expect(page.getByText(/saved only in this browser/)).toBeVisible();
 });
 
 test('pasted cause-list text finds the case with its serial number', async ({ page }) => {

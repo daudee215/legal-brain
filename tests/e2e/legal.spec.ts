@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 test('terms and privacy are linked from the site and signup, and switch to Urdu', async ({ page }) => {
   await page.goto('/');
@@ -17,14 +17,14 @@ test('terms and privacy are linked from the site and signup, and switch to Urdu'
   await expect(page.getByText('سنگاپور').first()).toBeVisible();
 });
 
-test('your account page opens from the account menu in the demo', async ({ page }) => {
+test('your account page opens when not signed in and says nothing is stored online', async ({ page }) => {
   await page.goto('/app/account/');
   await expect(page.getByRole('heading', { name: 'Your account' }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: /Download \(\.json\)/ })).toBeVisible();
   await expect(page.getByText(/not signed in, so nothing is stored online/)).toBeVisible();
 });
 
-test('the admin page refuses the demo', async ({ page }) => {
+test('the admin page refuses a practice that is not signed in', async ({ page }) => {
   await page.goto('/app/admin/');
   await expect(page.getByText('This page is only for the operator of Wakeel Pro.')).toBeVisible();
 });

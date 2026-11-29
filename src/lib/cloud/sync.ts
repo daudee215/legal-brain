@@ -504,7 +504,7 @@ function teardown() {
   s = null;
 }
 
-/** Stop syncing and go back to this device's own data (demo or "mine"). Clears the cloud cache. */
+/** Stop syncing and go back to this device's own practice. Clears the cloud cache. */
 export function stopSync() {
   teardown();
   clearMeta();

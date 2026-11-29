@@ -10,7 +10,7 @@ import { resetPersonal } from '../../lib/personal';
 import { getMode, subscribe } from '../../lib/store';
 
 /**
- * - off:         not signed in (or cloud not configured) — the app runs on this device's demo/own data, exactly as before
+ * - off:         not signed in (or cloud not configured) — the app runs on this device's own practice
  * - loading:     signed in, waiting for the chamber's first copy
  * - choose:      signed in but not in any chamber yet → "create or join a chamber"
  * - unreachable: signed in, no copy on this device yet and the server can't be reached
@@ -44,7 +44,7 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
   const [phase, setPhase] = useState<'off' | 'starting' | 'mfa' | 'choose' | 'syncing'>(cloudEnabled ? 'starting' : 'off');
   const [email, setEmail] = useState('');
   const [sync, setSync] = useState<SyncState>(getSyncStatus());
-  const [mode, setMode] = useState(() => (typeof window === 'undefined' ? 'demo' : getMode()));
+  const [mode, setMode] = useState(() => (typeof window === 'undefined' ? 'new' : getMode()));
   const run = useRef(0);
 
   const boot = useCallback(async () => {

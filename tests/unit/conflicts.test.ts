@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { conflictCheck, splitTitle, tokens } from '../../src/lib/conflicts';
-import { seed } from '../../src/data/seed';
+import { samplePractice as seed } from '../fixtures/samplePractice';
 
 describe('conflict check helpers', () => {
   it('tokenises and drops honorifics and company suffixes', () => {

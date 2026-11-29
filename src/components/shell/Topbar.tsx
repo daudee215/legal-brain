@@ -1,12 +1,11 @@
 'use client';
 
 import { AnimatePresence, motion } from 'framer-motion';
-import { Cloud, CloudOff, Languages, Lock, LogOut, Menu, Moon, RefreshCw, Search, ShieldCheck, Sun } from 'lucide-react';
+import { Cloud, CloudOff, Languages, Lock, LogOut, Menu, Moon, RefreshCw, Search, ShieldCheck, Sun, UserRound } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { amIAdmin } from '../../lib/cloud/admin';
 import { hasUnsyncedChanges } from '../../lib/cloud/sync';
-import { getDb } from '../../lib/store';
 import { usePathname } from 'next/navigation';
 import { useLang } from '../../lib/i18n';
 import type { Role } from '../../types';
@@ -19,7 +18,7 @@ import { useCloud } from './CloudProvider';
 import { useTheme } from './ThemeProvider';
 
 export function Topbar({ onMenu, onSearch }: { onMenu: () => void; onSearch: () => void }) {
-  const { role, setRole, member, cloud, plan: planNow } = useRole();
+  const { role, setRole, member, cloud, plan: planNow, chamberName } = useRole();
   const { resolved, toggle } = useTheme();
   const { lang, setLang, t } = useLang();
   const pathname = usePathname() ?? '/app/';
@@ -36,7 +35,7 @@ export function Topbar({ onMenu, onSearch }: { onMenu: () => void; onSearch: () 
         <Menu className="h-5 w-5" />
       </button>
       <p className="hidden min-w-0 items-center gap-2 text-sm xl:flex">
-        <span className="text-ink-soft">{cloud ? getDb().chamber.name : 'Khan & Associates'}</span>
+        <span className="text-ink-soft">{chamberName}</span>
         <span className="text-line">/</span>
         <span className="truncate font-medium text-ink">{current ? t(navLabelKey(current.href, planNow), undefined, current.label) : t('nav./app/')}</span>
       </p>
@@ -103,9 +102,9 @@ export function Topbar({ onMenu, onSearch }: { onMenu: () => void; onSearch: () 
         ) : (
           <span
             className="ms-1 grid h-9 w-9 place-items-center rounded-full bg-gradient-to-br from-bronze-soft to-bronze text-sm font-semibold text-ivory shadow-md shadow-bronze/30"
-            title={member.name}
+            title={member.name || undefined}
           >
-            {initials}
+            {initials || <UserRound className="h-4 w-4" aria-hidden />}
           </span>
         )}
       </div>

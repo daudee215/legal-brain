@@ -6,7 +6,6 @@ import { saveCauseListHits } from '../../lib/causeList';
 import { todayKey } from '../../lib/dates';
 import { can } from '../../lib/permissions';
 import { listCases, listCauseList, listCourts } from '../../lib/repo';
-import { getMode } from '../../lib/store';
 import { useData } from '../../lib/useData';
 import type { Case, Court } from '../../types';
 import { useRole } from '../shell/RoleProvider';
@@ -58,8 +57,6 @@ export function sinceLastSync(): number {
 
 export interface AutoCauseLists {
   ready: boolean;
-  /** Showing the demo: lists are downloaded for the status line but not matched. */
-  demo: boolean;
   analysis: Analysis | null;
   download: Downloaded | null;
   cases: Case[];
@@ -76,12 +73,11 @@ export interface AutoCauseLists {
 /**
  * Downloads the published cause lists for the courts the chamber practises in (at most once per `maxAgeMs`),
  * matches them on this device, and saves same-day matches automatically for members who may edit cases.
- * Never writes in the demo (that would turn the demo into a saved practice).
  */
 export function useAutoCauseLists({ enabled = true, maxAgeMs = 10 * 60 * 1000 }: { enabled?: boolean; maxAgeMs?: number } = {}): AutoCauseLists {
   const { role } = useRole();
   const canEdit = can(role, 'cases.edit');
-  const data = useData(async () => ({ cases: await listCases({}), causeList: await listCauseList(), courts: await listCourts(), demo: getMode() === 'demo' }));
+  const data = useData(async () => ({ cases: await listCases({}), causeList: await listCauseList(), courts: await listCourts() }));
   const [dl, setDl] = useState<Downloaded | null>(null);
   const [dismissed, setDismissed] = useState<Set<string>>(() => new Set());
   const [tick, setTick] = useState(0);
@@ -104,14 +100,13 @@ export function useAutoCauseLists({ enabled = true, maxAgeMs = 10 * 60 * 1000 }:
   }, [enabled, courtsKey, maxAgeMs, tick, !!data]);
 
   const analysis = useMemo(
-    // The demo's invented cases are never matched against real lists (a coincidence would look like a real finding).
-    () => (dl && data ? analyse(data.demo ? [] : dl.files, data.cases, data.causeList, todayKey(), dismissed) : null),
+    () => (dl && data ? analyse(dl.files, data.cases, data.causeList, todayKey(), dismissed) : null),
     [dl, data, dismissed],
   );
 
   // Same-day matches: add court room and serial number without asking (the date itself does not change).
   useEffect(() => {
-    if (!analysis || !canEdit || data?.demo) return;
+    if (!analysis || !canEdit) return;
     for (const g of analysis.toSave) saveCauseListHits(g.date, g.hits);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [analysis, canEdit]);
@@ -139,7 +134,6 @@ export function useAutoCauseLists({ enabled = true, maxAgeMs = 10 * 60 * 1000 }:
 
   return {
     ready: !!analysis || (!!data && !enabled),
-    demo: !!data?.demo,
     analysis,
     download: dl,
     cases: data?.cases ?? [],

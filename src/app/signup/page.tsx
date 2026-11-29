@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { AuthCard } from '../../components/marketing/AuthCard';
-import { DemoNote, Field, FormError, NotConfigured } from '../../components/marketing/AuthBits';
+import { DeviceNote, Field, FormError, NotConfigured } from '../../components/marketing/AuthBits';
 import { btn, inputCls } from '../../components/ui';
 import { chooseChamber, createChamber, currentUser, signOut, signUp } from '../../lib/cloud/chamber';
 import { cloudEnabled, friendlyError } from '../../lib/cloud/client';
@@ -17,7 +17,7 @@ import { getDb, getMode } from '../../lib/store';
 const COPY: Record<Plan, { title: string; subtitle: string; button: string; busy: string }> = {
   solo: {
     title: 'Start your solo practice',
-    subtitle: 'Everything for one advocate — cases, cause lists, laws, drafting and the AI assistant. Private to you.',
+    subtitle: 'Everything for one advocate — cases, cause lists, laws and drafting. Private to you.',
     button: 'Create my account',
     busy: 'Setting up your practice…',
   },
@@ -104,7 +104,7 @@ export default function SignupPage() {
           Got an invite link from your chamber or firm? Open that link to join.
         </>
       }
-      note={cloudEnabled ? <DemoNote /> : undefined}
+      note={cloudEnabled ? <DeviceNote /> : undefined}
     >
       {!cloudEnabled ? (
         <NotConfigured />

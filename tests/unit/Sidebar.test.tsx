@@ -13,16 +13,15 @@ describe('Sidebar', () => {
         <Sidebar />
       </RoleProvider>,
     );
-    expect(NAV).toHaveLength(17);
+    expect(NAV).toHaveLength(15);
     for (const n of NAV) expect(screen.getByText(n.label)).toBeInTheDocument();
   });
-  it('hides AI Assistant and Legal Drafting from a clerk', () => {
+  it('hides Legal Drafting from a clerk', () => {
     render(
       <RoleProvider initialRole="clerk">
         <Sidebar />
       </RoleProvider>,
     );
-    expect(screen.queryByText('AI Assistant')).toBeNull();
     expect(screen.queryByText('Legal Drafting')).toBeNull();
     expect(screen.getByText('Dashboard')).toBeInTheDocument();
   });

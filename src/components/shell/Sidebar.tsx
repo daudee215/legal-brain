@@ -1,11 +1,10 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import { ChevronsLeft, ChevronsRight } from 'lucide-react';
+import { ChevronsLeft, ChevronsRight, UserRound } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useLang } from '../../lib/i18n';
-import { getDb } from '../../lib/store';
 import { BrandMark, Logo } from './Logo';
 import { isActive, NAV_GROUPS, navFor, navLabelKey } from './nav';
 import { useRole } from './RoleProvider';
@@ -23,7 +22,7 @@ export function Sidebar({
   layoutKey?: string;
 }) {
   const pathname = usePathname() ?? '/app/';
-  const { role, member, cloud, plan } = useRole();
+  const { role, member, cloud, plan, chamberName } = useRole();
   const { t, dir } = useLang();
   const rtl = dir === 'rtl';
   const items = navFor(role, plan);
@@ -86,11 +85,6 @@ export function Sidebar({
                           aria-hidden
                         />
                         <span className={collapsed ? 'sr-only' : 'relative truncate'}>{t(navLabelKey(n.href, plan), undefined, n.label)}</span>
-                        {n.href === '/app/assistant/' && !collapsed && (
-                          <span className="relative ms-auto rounded-full bg-bronze/90 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-ivory">
-                            AI
-                          </span>
-                        )}
                       </Link>
                     </li>
                   );
@@ -114,16 +108,16 @@ export function Sidebar({
 
       <div className={`relative flex items-center gap-3 border-t border-white/10 py-4 ${collapsed ? 'justify-center px-2' : 'px-5'}`}>
         <span className="relative grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-bronze-soft to-bronze text-sm font-semibold text-ivory">
-          {initials}
+          {initials || <UserRound className="h-4 w-4" aria-hidden />}
           <span className="absolute -bottom-0.5 -end-0.5 h-3 w-3 rounded-full border-2 border-night bg-ok" aria-hidden />
         </span>
         {!collapsed && (
           <div className="min-w-0 text-sm">
             <p className="truncate font-medium">
-              {t('shell.advPrefix')} {member.name}
+              {member.name ? `${t('shell.advPrefix')} ${member.name}` : t('shell.notSignedIn')}
             </p>
             <p className="truncate text-xs text-ivory/55">
-              {plan === 'solo' ? t('plan.soloPractice', undefined, 'Solo practice') : t(`role.${role}`)} · {cloud ? getDb().chamber.name : 'Khan & Associates'}
+              {plan === 'solo' ? t('plan.soloPractice', undefined, 'Solo practice') : t(`role.${role}`)} · {chamberName}
             </p>
           </div>
         )}

@@ -2,8 +2,12 @@ import { render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ConflictHint } from '../../src/components/clients/ConflictHint';
 import { LanguageProvider } from '../../src/lib/i18n';
+import { loadSamplePractice } from '../fixtures/samplePractice';
 
-beforeEach(() => window.localStorage.clear());
+beforeEach(() => {
+  window.localStorage.clear();
+  loadSamplePractice();
+});
 
 const mount = (props: Parameters<typeof ConflictHint>[0]) =>
   render(

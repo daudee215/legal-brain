@@ -1,6 +1,6 @@
 /**
  * The courts list that ships with the app (never stored in the database).
- * Kept in its own file so the public client status page can name a court without shipping the demo data.
+ * Kept in its own file so the public client status page can name a court without loading the whole library.
  */
 import type { Court } from '../types';
 

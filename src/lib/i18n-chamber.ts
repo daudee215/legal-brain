@@ -53,9 +53,9 @@ export const CHAMBER = {
     en: "They'll get an invite code to join {chamber} when they sign up.",
     ur: 'سائن اپ کرتے وقت انہیں {chamber} میں شامل ہونے کا دعوتی کوڈ مل جائے گا۔',
   },
-  'chamber.demoToast': {
-    en: 'Invite created in demo only — emails go out in Phase 2',
-    ur: 'دعوت صرف ڈیمو میں بنی ہے — ای میل دوسرے مرحلے میں جائیں گی',
+  'chamber.inviteNeedsAccount': {
+    en: 'Invites need a shared chamber — sign up first, then invite your team from here',
+    ur: 'دعوت کے لیے مشترکہ چیمبر چاہیے — پہلے سائن اپ کریں، پھر یہاں سے اپنی ٹیم کو دعوت دیں',
   },
   'chamber.onlySeniorLocal': {
     en: 'Only the senior advocate can invite or remove members.',

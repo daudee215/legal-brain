@@ -155,12 +155,6 @@ export function AutoCauseListPanel({ day, auto }: { day: string; auto: AutoCause
               </ul>
             </section>
           )}
-          {auto.demo && (
-            <p className="text-sm text-ink-soft">
-              In the demo, the published lists are not matched against the invented demo cases. Start your own practice to have your cases found
-              automatically.
-            </p>
-          )}
           <p className="text-xs text-ink-soft">
             Lists are downloaded from the courts&apos; websites a few times a day and matched on this device — your cases are not sent anywhere. Always
             double-check against the official list.

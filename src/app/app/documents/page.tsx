@@ -282,7 +282,7 @@ function DocumentsPageBody({ db }: { db: Snapshot }) {
                 cell: (d) => (
                   <span className="inline-flex flex-wrap items-center gap-2 font-medium">
                     <FileText className="h-4 w-4 shrink-0 text-bronze" /> <span className="break-all">{d.name}</span>
-                    {!hasFile(d) && <Badge>{t('docs.demoFile', undefined, 'demo file')}</Badge>}
+                    {!hasFile(d) && <Badge>{t('docs.noFile', undefined, 'no file attached')}</Badge>}
                     <UploadBadge doc={d} />
                   </span>
                 ),

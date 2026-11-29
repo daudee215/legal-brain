@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 test('Case Law lists judgments from every court and a search narrows them', async ({ page }) => {
   await page.goto('/app/case-law/');
@@ -50,10 +50,11 @@ test('a Sindh High Court judgment shows its citation, bench seat, result and the
   expect(await page.locator('.font-reading p, details div div').count()).toBeGreaterThan(0);
 });
 
-test('the demo examples are still one tab away', async ({ page }) => {
+test('Case Law shows only real judgments — there is no examples tab', async ({ page }) => {
   await page.goto('/app/case-law/');
-  await page.getByRole('tab', { name: /Demo examples/ }).click();
-  await expect(page.getByText('Crl. Petition 101/2026')).toBeVisible();
+  await expect(page.getByRole('tab', { name: /All courts \([\d,]+\)/ })).toBeVisible();
+  await expect(page.getByRole('tab', { name: /demo|example/i })).toHaveCount(0);
+  await expect(page.getByText(/illustrative/i)).toHaveCount(0);
 });
 
 for (const fixture of [
