@@ -1,10 +1,17 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import { ArrowLeft, CalendarClock, ClipboardCheck, Download, ExternalLink, FileText, Gavel, Link2, Loader2, NotebookPen, Plus, UploadCloud, Users, Wallet } from 'lucide-react';
+import { ArrowLeft, CalendarClock, ClipboardCheck, Download, ExternalLink, FileText, Gavel, Link2, Loader2, NotebookPen, Pencil, Plus, UploadCloud, Users, Wallet } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { CaseFormModal } from '../../../../components/cases/CaseForm';
+import { HearingEditModal } from '../../../../components/cases/HearingForm';
+import { ClientFormModal } from '../../../../components/clients/ClientForm';
 import { pkr } from '../../../../components/dashboard/widgets';
+import { DiaryEditModal } from '../../../../components/diary/DiaryEdit';
+import { AgreedFeeModal, PaymentEditModal } from '../../../../components/fees/PaymentEdit';
+import { iconBtnCls } from '../../../../components/ui/Modal';
+import type { DiaryEntry } from '../../../../types';
 import { OutcomeDialog } from '../../../../components/outcome/OutcomeDialog';
 import { StatusLinkDialog } from '../../../../components/cases/StatusLinkDialog';
 import { useLang } from '../../../../lib/i18n';
@@ -48,6 +55,23 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
   const [paying, setPaying] = useState(false);
   const [payFor, setPayFor] = useState<{ id: string; amount: number; note: string } | null>(null);
   const [recording, setRecording] = useState(false);
+  const [editingCase, setEditingCase] = useState(false);
+  const [editingClient, setEditingClient] = useState(false);
+  const [editHearing, setEditHearing] = useState<number | null>(null);
+  const [editPayment, setEditPayment] = useState<number | null>(null);
+  const [editingFee, setEditingFee] = useState(false);
+  const [editNote, setEditNote] = useState<DiaryEntry | null>(null);
+  const canEditCase = can(role, 'cases.edit');
+  const canWriteDiary = can(role, 'diary.write');
+  const done = (m: string) => {
+    setEditingCase(false);
+    setEditingClient(false);
+    setEditHearing(null);
+    setEditPayment(null);
+    setEditingFee(false);
+    setEditNote(null);
+    toast.show(m);
+  };
   useEffect(() => {
     const t = new URLSearchParams(window.location.search).get('tab') as Tab | null;
     if (t && ['overview', 'hearings', 'documents', 'notes', 'fees'].includes(t)) setTab(t);
@@ -93,7 +117,9 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
   }
   const notes = db.diary.filter((d) => d.caseId === c.id).sort((a, b) => (a.date < b.date ? 1 : -1));
   const members = db.chamber.members.filter((m) => c.assignedTo.includes(m.id));
-  const hearings = [...c.hearings].sort((a, b) => (a.date < b.date ? 1 : -1));
+  // Newest first, each keeping its place in `c.hearings` so a correction targets the right entry.
+  const hearingRows = c.hearings.map((h, i) => ({ h, i })).sort((a, b) => (a.h.date < b.h.date ? 1 : -1));
+  const hearings = hearingRows.map((r) => r.h);
   const today = todayKey();
   const daysToNext = c.nextHearing ? daysBetween(today, pktDateKey(c.nextHearing)) : null;
 
@@ -145,6 +171,16 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
               className="inline-flex items-center gap-2 rounded-lg bg-bronze px-4 py-2 text-sm font-medium text-ivory shadow-sm shadow-bronze/30 transition hover:-translate-y-0.5 hover:bg-bronze/90"
             >
               <ClipboardCheck className="h-4 w-4" /> Record outcome
+            </button>
+          )}
+          {canEditCase && (
+            <button
+              type="button"
+              onClick={() => setEditingCase(true)}
+              aria-label={tr('edit.case.editAria', { title: c.title }, `Edit case ${c.title}`)}
+              className="inline-flex items-center gap-2 rounded-lg bg-ivory px-4 py-2 text-sm font-medium text-night transition hover:-translate-y-0.5"
+            >
+              <Pencil className="h-4 w-4" aria-hidden /> {tr('edit.case.button', undefined, 'Edit case')}
             </button>
           )}
           {court && (
@@ -237,7 +273,23 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
               <DeadlinesForCase caseId={c.id} />
             </div>
             <Card>
-              <CardTitle>Client</CardTitle>
+              <CardTitle
+                action={
+                  client && canEditCase ? (
+                    <button
+                      type="button"
+                      className={iconBtnCls}
+                      aria-label={tr('edit.client.editAria', { name: client.name }, `Edit client ${client.name}`)}
+                      title={tr('edit.edit', undefined, 'Edit')}
+                      onClick={() => setEditingClient(true)}
+                    >
+                      <Pencil className="h-4 w-4" aria-hidden />
+                    </button>
+                  ) : undefined
+                }
+              >
+                Client
+              </CardTitle>
               {client ? (
                 <div className="flex items-start gap-3 text-sm">
                   <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-bronze/15 font-semibold text-bronze">
@@ -293,12 +345,27 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
                     <p className="text-sm text-ink-soft">{c.stage}</p>
                   </li>
                 )}
-                {hearings.map((h, i) => (
-                  <motion.li key={h.date} className="relative" initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.05 * i }}>
+                {hearingRows.map(({ h, i: at }, i) => (
+                  <motion.li key={`${at}-${h.date}`} className="relative" initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.05 * i }}>
                     <span className="absolute -left-[31px] top-1 h-3.5 w-3.5 rounded-full border-2 border-paper bg-ink-soft" />
-                    <p className="text-sm font-semibold">{formatPk(h.date)}</p>
-                    <p className="font-reading text-sm">{h.proceedings}</p>
-                    {h.nextDate && <p className="text-xs text-ink-soft">Next date: {formatPk(h.nextDate)}</p>}
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold">{formatPk(h.date)}</p>
+                        <p className="font-reading text-sm">{h.proceedings}</p>
+                        {h.nextDate && <p className="text-xs text-ink-soft">Next date: {formatPk(h.nextDate)}</p>}
+                      </div>
+                      {canEditCase && (
+                        <button
+                          type="button"
+                          className={`${iconBtnCls} shrink-0`}
+                          aria-label={tr('edit.hearing.editAria', { date: formatPk(h.date) }, `Correct hearing of ${formatPk(h.date)}`)}
+                          title={tr('edit.hearing.title', undefined, 'Correct hearing')}
+                          onClick={() => setEditHearing(at)}
+                        >
+                          <Pencil className="h-4 w-4" aria-hidden />
+                        </button>
+                      )}
+                    </div>
                   </motion.li>
                 ))}
               </ol>
@@ -399,12 +466,23 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
                 {notes.map((n) => (
                   <li key={n.id} className="flex gap-3">
                     <NotebookPen className="mt-0.5 h-4 w-4 shrink-0 text-bronze" />
-                    <div>
+                    <div className="min-w-0 flex-1">
                       <p>{n.text}</p>
                       <p className="text-xs text-ink-soft">
                         {formatPk(n.date)} · {db.chamber.members.find((m) => m.id === n.authorId)?.name}
                       </p>
                     </div>
+                    {canWriteDiary && (
+                      <button
+                        type="button"
+                        className={`${iconBtnCls} self-start`}
+                        aria-label={tr('edit.diary.editAria', { date: formatPk(n.date) }, `Edit note of ${formatPk(n.date)}`)}
+                        title={tr('edit.edit', undefined, 'Edit')}
+                        onClick={() => setEditNote(n)}
+                      >
+                        <Pencil className="h-4 w-4" aria-hidden />
+                      </button>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -416,9 +494,14 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
           <Card>
             <CardTitle
               action={
-                <button className={btn.primary} onClick={() => { setPayFor(null); setPaying((v) => !v); }} aria-expanded={paying}>
-                  <Plus className="h-4 w-4" /> Record payment
-                </button>
+                <span className="flex flex-wrap justify-end gap-2">
+                  <button className={btn.ghost} onClick={() => setEditingFee(true)}>
+                    <Pencil className="h-4 w-4" aria-hidden /> {tr('edit.fee.button', undefined, 'Edit agreed fee')}
+                  </button>
+                  <button className={btn.primary} onClick={() => { setPayFor(null); setPaying((v) => !v); }} aria-expanded={paying}>
+                    <Plus className="h-4 w-4" /> Record payment
+                  </button>
+                </span>
               }
             >
               Fees
@@ -489,8 +572,19 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
                             <td className="py-2.5">{p.mode}</td>
                             <td className="py-2.5 text-ink-soft">{p.note ?? '—'}</td>
                             <td className="py-2.5 text-right font-medium tabular-nums">{pkr(p.amount)}</td>
-                            <td className="py-2.5 pl-3 text-right">
-                              <FeeReceiptButton caseId={c.id} paymentIndex={i} className="text-xs font-medium text-bronze hover:underline" />
+                            <td className="whitespace-nowrap py-2.5 pl-3 text-right">
+                              <span className="inline-flex items-center gap-2">
+                                <FeeReceiptButton caseId={c.id} paymentIndex={i} className="text-xs font-medium text-bronze hover:underline" />
+                                <button
+                                  type="button"
+                                  className={iconBtnCls}
+                                  aria-label={tr('edit.payment.editAria', { amount: pkr(p.amount), date: formatPk(p.date) }, `Edit payment of ${pkr(p.amount)} on ${formatPk(p.date)}`)}
+                                  title={tr('edit.edit', undefined, 'Edit')}
+                                  onClick={() => setEditPayment(i)}
+                                >
+                                  <Pencil className="h-3.5 w-3.5" aria-hidden />
+                                </button>
+                              </span>
                             </td>
                           </tr>
                         ))}
@@ -526,6 +620,27 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
         )}
       </motion.div>
       {recording && <OutcomeDialog c={c} court={court} client={client} onClose={() => setRecording(false)} />}
+      {editingCase && (
+        <CaseFormModal
+          initial={c}
+          courts={db.courts}
+          clients={db.clients}
+          members={db.chamber.members}
+          onClose={() => setEditingCase(false)}
+          onSaved={(x) => done(tr('edit.case.saved', { title: x.title }, `Saved changes to “${x.title}”`))}
+        />
+      )}
+      {editingClient && client && (
+        <ClientFormModal client={client} caseCount={db.cases.filter((x) => x.clientId === client.id).length} onClose={() => setEditingClient(false)} onDone={done} />
+      )}
+      {editHearing !== null && c.hearings[editHearing] && (
+        <HearingEditModal caseId={c.id} index={editHearing} hearing={c.hearings[editHearing]} onClose={() => setEditHearing(null)} onDone={done} />
+      )}
+      {editNote && <DiaryEditModal entry={editNote} cases={db.cases} onClose={() => setEditNote(null)} onDone={done} />}
+      {seeFees && editingFee && <AgreedFeeModal caseId={c.id} agreed={fee?.agreed} onClose={() => setEditingFee(false)} onDone={done} />}
+      {seeFees && editPayment !== null && fee?.payments[editPayment] && (
+        <PaymentEditModal caseId={c.id} index={editPayment} payment={fee.payments[editPayment]} onClose={() => setEditPayment(null)} onDone={done} />
+      )}
       {sharing && cloud && (
         <StatusLinkDialog
           chamberId={db.chamber.id}

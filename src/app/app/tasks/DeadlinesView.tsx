@@ -11,10 +11,13 @@ import { computeDeadline, sortByUrgency } from '../../../lib/deadlines';
 import { REMEDIES } from '../../../lib/limitation';
 import { getDb } from '../../../lib/store';
 import { useData } from '../../../lib/useData';
+import { can } from '../../../lib/permissions';
+import { useRole } from '../../../components/shell/RoleProvider';
 
 /** Limitation countdowns: one tab of the Deadlines & Tasks page. */
 export function DeadlinesView() {
   const toast = useToast();
+  const canEdit = can(useRole().role, 'cases.edit');
   const [adding, setAdding] = useState(false);
   const [showFiled, setShowFiled] = useState(false);
   const data = useData(async () => {
@@ -77,7 +80,7 @@ export function DeadlinesView() {
       ) : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {open.map(({ d, info, title }) => (
-            <DeadlineCard key={d.id} d={d} info={info} caseTitle={title} onMsg={toast.show} />
+            <DeadlineCard key={d.id} d={d} info={info} caseTitle={title} onMsg={toast.show} canEdit={canEdit} cases={data.cases} />
           ))}
         </div>
       )}
@@ -90,7 +93,7 @@ export function DeadlinesView() {
           {showFiled && (
             <div className="mt-3 grid gap-4 lg:grid-cols-2">
               {filed.map(({ d, info, title }) => (
-                <DeadlineCard key={d.id} d={d} info={info} caseTitle={title} onMsg={toast.show} />
+                <DeadlineCard key={d.id} d={d} info={info} caseTitle={title} onMsg={toast.show} canEdit={canEdit} cases={data.cases} />
               ))}
             </div>
           )}

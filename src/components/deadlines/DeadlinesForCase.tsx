@@ -7,10 +7,14 @@ import { useState } from 'react';
 import { formatPk, todayKey } from '../../lib/dates';
 import { addDeadline, computeDeadline, deleteDeadline, markFiled, sortByUrgency, updateDeadline, type DeadlineInfo, type DeadlineStatus } from '../../lib/deadlines';
 import { REMEDIES } from '../../lib/limitation';
+import { useLang } from '../../lib/i18n';
+import { can } from '../../lib/permissions';
 import { getDb } from '../../lib/store';
 import { useData } from '../../lib/useData';
 import type { Case, Deadline } from '../../types';
+import { useRole } from '../shell/RoleProvider';
 import { btn, Card, CardTitle, EmptyState, inputCls } from '../ui';
+import { attempt, Field, FormModal } from '../ui/Modal';
 import { useToast } from '../ui/Toast';
 
 export const VERIFY_NOTE = 'Limitation periods are demo values — verify against the Limitation Act 1908 and the relevant rules before relying on them.';
@@ -30,10 +34,29 @@ function countdownText(info: DeadlineInfo, d: Deadline) {
   return { big: String(info.daysLeft), small: `day${info.daysLeft === 1 ? '' : 's'} left` };
 }
 
-export function DeadlineCard({ d, info, caseTitle, showCase = true, onMsg }: { d: Deadline; info: DeadlineInfo; caseTitle?: string; showCase?: boolean; onMsg: (m: string) => void }) {
+export function DeadlineCard({
+  d,
+  info,
+  caseTitle,
+  showCase = true,
+  onMsg,
+  canEdit = false,
+  cases = [],
+}: {
+  d: Deadline;
+  info: DeadlineInfo;
+  caseTitle?: string;
+  showCase?: boolean;
+  onMsg: (m: string) => void;
+  /** Show "Edit" (the full form). Only roles that may edit cases can change limitation countdowns. */
+  canEdit?: boolean;
+  cases?: Case[];
+}) {
+  const { t } = useLang();
   const look = LOOK[info.status];
   const Icon = look.icon;
   const cd = countdownText(info, d);
+  const [fullEdit, setFullEdit] = useState(false);
   const [editing, setEditing] = useState(false);
   const [applied, setApplied] = useState(d.copyAppliedOn ?? '');
   const [ready, setReady] = useState(d.copyReadyOn ?? '');
@@ -143,6 +166,16 @@ export function DeadlineCard({ d, info, caseTitle, showCase = true, onMsg }: { d
             </button>
           </>
         )}
+        {canEdit && (
+          <button
+            type="button"
+            className={btn.ghost}
+            aria-label={t('edit.deadline.editAria', { remedy: info.remedy.label }, `Edit countdown ${info.remedy.label}`)}
+            onClick={() => setFullEdit(true)}
+          >
+            <Pencil className="h-4 w-4" aria-hidden /> {t('edit.edit', undefined, 'Edit')}
+          </button>
+        )}
         <button
           className={`${btn.ghost} ml-auto text-danger`}
           aria-label="Delete countdown"
@@ -156,7 +189,97 @@ export function DeadlineCard({ d, info, caseTitle, showCase = true, onMsg }: { d
           <Trash2 className="h-4 w-4" aria-hidden />
         </button>
       </div>
+      {fullEdit && (
+        <DeadlineEditModal
+          d={d}
+          cases={cases}
+          onClose={() => setFullEdit(false)}
+          onDone={(m) => {
+            setFullEdit(false);
+            onMsg(m);
+          }}
+        />
+      )}
     </motion.article>
+  );
+}
+
+/** Change every part of a countdown: case, remedy, order date, copy dates, filing date and note. */
+function DeadlineEditModal({ d, cases, onClose, onDone }: { d: Deadline; cases: Case[]; onClose: () => void; onDone: (m: string) => void }) {
+  const { t } = useLang();
+  const [form, setForm] = useState({
+    caseId: d.caseId,
+    remedyId: d.remedyId,
+    orderDate: d.orderDate.slice(0, 10),
+    copyAppliedOn: d.copyAppliedOn?.slice(0, 10) ?? '',
+    copyReadyOn: d.copyReadyOn?.slice(0, 10) ?? '',
+    filedOn: d.filedOn?.slice(0, 10) ?? '',
+    note: d.note ?? '',
+  });
+  const [err, setErr] = useState('');
+  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  return (
+    <FormModal
+      title={t('edit.deadline.title', undefined, 'Edit countdown')}
+      onClose={onClose}
+      error={err}
+      onSubmit={() =>
+        attempt(
+          () => {
+            if (!form.caseId) throw new Error('Pick a case');
+            updateDeadline(d.id, {
+              caseId: form.caseId,
+              remedyId: form.remedyId,
+              orderDate: form.orderDate,
+              copyAppliedOn: form.copyAppliedOn || undefined,
+              copyReadyOn: form.copyReadyOn || undefined,
+              filedOn: form.filedOn || undefined,
+              note: form.note.trim() || undefined,
+            });
+          },
+          setErr,
+          () => onDone(t('edit.deadline.saved', undefined, 'Countdown updated')),
+        )
+      }
+    >
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {cases.length > 0 && (
+          <Field label={t('edit.deadline.case', undefined, 'Case')} className="sm:col-span-2">
+            <select className={inputCls} value={form.caseId} onChange={set('caseId')}>
+              {cases.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.title} {c.caseNo ? `(${c.caseNo})` : ''}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
+        <Field label={t('edit.deadline.remedy', undefined, 'Remedy')} className="sm:col-span-2">
+          <select className={inputCls} value={form.remedyId} onChange={set('remedyId')}>
+            {REMEDIES.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.label} — {r.days} days
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label={t('edit.deadline.order', undefined, 'Order / judgment date')}>
+          <input type="date" className={inputCls} value={form.orderDate} onChange={set('orderDate')} />
+        </Field>
+        <Field label={t('edit.deadline.note', undefined, 'Note (optional)')}>
+          <input className={inputCls} value={form.note} onChange={set('note')} />
+        </Field>
+        <Field label={t('edit.deadline.applied', undefined, 'Certified copy applied on')}>
+          <input type="date" className={inputCls} value={form.copyAppliedOn} onChange={set('copyAppliedOn')} />
+        </Field>
+        <Field label={t('edit.deadline.ready', undefined, 'Certified copy ready on')}>
+          <input type="date" className={inputCls} value={form.copyReadyOn} onChange={set('copyReadyOn')} />
+        </Field>
+        <Field label={t('edit.deadline.filed', undefined, 'Filed on')}>
+          <input type="date" className={inputCls} value={form.filedOn} onChange={set('filedOn')} />
+        </Field>
+      </div>
+    </FormModal>
   );
 }
 
@@ -232,6 +355,7 @@ export function DeadlineForm({ cases, caseId, onDone }: { cases: Case[]; caseId?
 /** Limitation countdowns for one case — drop into the case page. */
 export function DeadlinesForCase({ caseId }: { caseId: string }) {
   const toast = useToast();
+  const canEdit = can(useRole().role, 'cases.edit');
   const [adding, setAdding] = useState(false);
   const data = useData(async () => {
     const t = todayKey();
@@ -268,7 +392,7 @@ export function DeadlinesForCase({ caseId }: { caseId: string }) {
       {data && data.rows.length === 0 && !adding && <EmptyState title="No limitation countdowns" body="When an order is passed, start a countdown for the appeal or revision." />}
       <div className="space-y-3">
         {data?.rows.map(({ d, info }) => (
-          <DeadlineCard key={d.id} d={d} info={info} showCase={false} onMsg={toast.show} />
+          <DeadlineCard key={d.id} d={d} info={info} showCase={false} onMsg={toast.show} canEdit={canEdit} cases={data?.cases} />
         ))}
       </div>
       <p className="mt-3 text-[11px] text-ink-soft">{VERIFY_NOTE}</p>

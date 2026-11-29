@@ -1,8 +1,8 @@
 'use client';
 
-import { Kanban, Plus, Rows3, X } from 'lucide-react';
+import { Kanban, Pencil, Plus, Rows3 } from 'lucide-react';
+import { CaseFormModal } from '../../../components/cases/CaseForm';
 import { KanbanBoard } from '../../../components/cases/KanbanBoard';
-import { ConflictHint } from '../../../components/clients/ConflictHint';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { motion } from 'framer-motion';
@@ -11,14 +11,13 @@ import { useRole } from '../../../components/shell/RoleProvider';
 import { btn, DataTable, EmptyState, inputCls, PageHeader, StatusBadge } from '../../../components/ui';
 import { Loading } from '../../../components/ui/Loading';
 import { useToast } from '../../../components/ui/Toast';
-import { formatPk, pktIso } from '../../../lib/dates';
-import { addCase, addClient, updateCase } from '../../../lib/mutations';
+import { formatPk } from '../../../lib/dates';
+import { useLang } from '../../../lib/i18n';
+import { updateCase } from '../../../lib/mutations';
 import { can } from '../../../lib/permissions';
-import { listCases, listClients, listCourts, type CaseFilter } from '../../../lib/repo';
+import { listCases, listClients, listCourts, listMembers, type CaseFilter } from '../../../lib/repo';
 import { useData } from '../../../lib/useData';
-import { CASE_CATEGORIES, CASE_STATUSES, type Case, type CaseCategory, type CaseStatus, type Client, type Court } from '../../../types';
-
-const NEW_CLIENT = '__new';
+import { CASE_CATEGORIES, CASE_STATUSES, type Case, type CaseCategory, type CaseStatus } from '../../../types';
 
 function Tabs() {
   return (
@@ -31,134 +30,15 @@ function Tabs() {
   );
 }
 
-function AddCaseModal({ courts, clients, onClose, onSaved }: { courts: Court[]; clients: Client[]; onClose: () => void; onSaved: (c: Case) => void }) {
-  const [title, setTitle] = useState('');
-  const [caseNo, setCaseNo] = useState('');
-  const [category, setCategory] = useState<CaseCategory>(CASE_CATEGORIES[0]);
-  const [courtId, setCourtId] = useState(courts[0]?.id ?? '');
-  const [date, setDate] = useState('');
-  const [time, setTime] = useState('09:00');
-  const [clientId, setClientId] = useState<string>(NEW_CLIENT);
-  const [clientName, setClientName] = useState('');
-  const [clientPhone, setClientPhone] = useState('');
-  const [error, setError] = useState('');
-
-  const save = () => {
-    setError('');
-    if (!title.trim()) return setError('Write the case title.');
-    if (!courtId) return setError('Pick the court.');
-    try {
-      let cid = clientId === NEW_CLIENT ? '' : clientId;
-      if (clientId === NEW_CLIENT && clientName.trim()) {
-        const court = courts.find((x) => x.id === courtId);
-        cid = addClient({ name: clientName, phone: clientPhone, city: court?.city }).id;
-      }
-      const c = addCase({ title, caseNo, category, courtId, clientId: cid, nextHearing: date ? pktIso(date, time || '09:00') : undefined });
-      onSaved(c);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save the case');
-    }
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-night/50 p-4" role="dialog" aria-modal="true" aria-label="Add case">
-      <form
-        className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-2xl bg-paper p-6"
-        onSubmit={(e) => {
-          e.preventDefault();
-          save();
-        }}
-      >
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-xl font-semibold">Add a case</h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="rounded p-1 hover:bg-line">
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <label className="text-sm sm:col-span-2">
-            <span className="mb-1 block font-medium">Case title</span>
-            <input className={inputCls} placeholder="e.g. Ahmed v. The State" required value={title} onChange={(e) => setTitle(e.target.value)} />
-          </label>
-          <label className="text-sm">
-            <span className="mb-1 block font-medium">Case no.</span>
-            <input className={inputCls} placeholder="e.g. W.P. 1234/2026" value={caseNo} onChange={(e) => setCaseNo(e.target.value)} />
-          </label>
-          <label className="text-sm">
-            <span className="mb-1 block font-medium">Category</span>
-            <select className={inputCls} value={category} onChange={(e) => setCategory(e.target.value as CaseCategory)}>
-              {CASE_CATEGORIES.map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </select>
-          </label>
-          <label className="text-sm sm:col-span-2">
-            <span className="mb-1 block font-medium">Court</span>
-            <select className={inputCls} value={courtId} onChange={(e) => setCourtId(e.target.value)} required>
-              {courts.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="text-sm">
-            <span className="mb-1 block font-medium">Next hearing</span>
-            <input type="date" className={inputCls} value={date} onChange={(e) => setDate(e.target.value)} />
-          </label>
-          <label className="text-sm">
-            <span className="mb-1 block font-medium">Time</span>
-            <input type="time" className={inputCls} value={time} onChange={(e) => setTime(e.target.value)} disabled={!date} />
-          </label>
-          <label className="text-sm sm:col-span-2">
-            <span className="mb-1 block font-medium">Client</span>
-            <select className={inputCls} value={clientId} onChange={(e) => setClientId(e.target.value)}>
-              <option value={NEW_CLIENT}>New client…</option>
-              {clients.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          {clientId === NEW_CLIENT && (
-            <>
-              <label className="text-sm">
-                <span className="mb-1 block font-medium">Client name</span>
-                <input className={inputCls} placeholder="Client name" value={clientName} onChange={(e) => setClientName(e.target.value)} />
-              </label>
-              <label className="text-sm">
-                <span className="mb-1 block font-medium">Client phone</span>
-                <input className={inputCls} type="tel" inputMode="tel" placeholder="03xx-xxxxxxx" value={clientPhone} onChange={(e) => setClientPhone(e.target.value)} />
-              </label>
-            </>
-          )}
-          <ConflictHint names={clientId === NEW_CLIENT ? [clientName] : []} title={title} ignoreClientId={clientId === NEW_CLIENT ? undefined : clientId} />
-        </div>
-        {error && (
-          <p role="alert" className="mt-4 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">
-            {error}
-          </p>
-        )}
-        <div className="mt-5 flex justify-end gap-2">
-          <button type="button" onClick={onClose} className={btn.ghost}>
-            Cancel
-          </button>
-          <button type="submit" className={btn.primary}>
-            Save case
-          </button>
-        </div>
-      </form>
-    </div>
-  );
-}
-
 function CasesInner() {
   const params = useSearchParams();
   const router = useRouter();
   const { role } = useRole();
   const toast = useToast();
+  const { t } = useLang();
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<Case | null>(null);
+  const canEdit = can(role, 'cases.edit');
   const [view, setViewState] = useState<'table' | 'board'>('table');
   useEffect(() => {
     try {
@@ -181,7 +61,7 @@ function CasesInner() {
     setF((prev) => ({ ...prev, q: urlQ }));
   }, [urlQ]);
 
-  const data = useData(async () => ({ rows: await listCases(f), courts: await listCourts(), clients: await listClients() }), [f.q, f.status, f.category, f.courtId]);
+  const data = useData(async () => ({ rows: await listCases(f), courts: await listCourts(), clients: await listClients(), members: await listMembers() }), [f.q, f.status, f.category, f.courtId]);
 
   return (
     <>
@@ -280,11 +160,42 @@ function CasesInner() {
             { header: 'Court', cell: (c) => data.courts.find((x) => x.id === c.courtId)?.shortName },
             { header: 'Next hearing', cell: (c) => <span className="whitespace-nowrap">{c.nextHearing ? formatPk(c.nextHearing) : '—'}</span> },
             { header: 'Status', cell: (c) => <StatusBadge status={c.status} /> },
+            ...(canEdit
+              ? [
+                  {
+                    header: t('edit.actions', undefined, 'Actions'),
+                    cell: (c: Case) => (
+                      <button
+                        type="button"
+                        className="rounded-lg p-1.5 text-ink-soft transition hover:bg-line/50 hover:text-ink"
+                        aria-label={t('edit.case.editAria', { title: c.title }, `Edit case ${c.title}`)}
+                        title={t('edit.edit', undefined, 'Edit')}
+                        onClick={() => setEditing(c)}
+                      >
+                        <Pencil className="h-4 w-4" aria-hidden />
+                      </button>
+                    ),
+                  },
+                ]
+              : []),
           ]}
         />
       )}
+      {editing && data && (
+        <CaseFormModal
+          initial={editing}
+          courts={data.courts}
+          clients={data.clients}
+          members={data.members}
+          onClose={() => setEditing(null)}
+          onSaved={(c) => {
+            setEditing(null);
+            toast.show(t('edit.case.saved', { title: c.title }, `Saved changes to “${c.title}”`));
+          }}
+        />
+      )}
       {adding && data && (
-        <AddCaseModal
+        <CaseFormModal
           courts={data.courts}
           clients={data.clients}
           onClose={() => setAdding(false)}

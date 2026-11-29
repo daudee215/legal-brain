@@ -43,6 +43,14 @@ export function pktIso(key: string, hhmm = '09:00'): string {
   return `${key}T${hhmm}:00+05:00`;
 }
 
+const hhmmFmt = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false });
+/** 'HH:MM' (24-hour) of an ISO instant in Pakistan time; a bare day key gives `fallback`. */
+export function pktHhmm(iso: string, fallback = '09:00'): string {
+  if (DAY_KEY.test(iso)) return fallback;
+  const s = hhmmFmt.format(new Date(iso));
+  return /^\d{2}:\d{2}$/.test(s) ? s.replace(/^24/, '00') : fallback;
+}
+
 const hourFmt = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', hour12: false });
 /** Hour of day (0–23) in Pakistan time. */
 export function pktHour(now: Date = new Date()): number {

@@ -1,6 +1,8 @@
 'use client';
 
-import { Download, ExternalLink, FileText, Folder, Loader2, Lock, Search, Trash2, UploadCloud } from 'lucide-react';
+import { Download, ExternalLink, FileText, Folder, Loader2, Lock, Pencil, Search, Trash2, UploadCloud } from 'lucide-react';
+import { attempt, Field, FormModal } from '../../../components/ui/Modal';
+import { updateDocument } from '../../../lib/mutations';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useRole } from '../../../components/shell/RoleProvider';
@@ -52,6 +54,7 @@ function DocumentsPageBody({ db }: { db: Snapshot }) {
   const [q, setQ] = useState('');
   const [hits, setHits] = useState<DocSearchHit[] | null>(null);
   const [scanOpen, setScanOpen] = useState(false);
+  const [editing, setEditing] = useState<DocFile | null>(null);
   // Law-book PDFs belong to a private shelf, not the chamber's case files.
   const files = db.docs.filter((d) => d.folder !== BOOK_FOLDER);
   const rows = files.filter((d) => folder === 'All' || d.folder === folder);
@@ -307,8 +310,20 @@ function DocumentsPageBody({ db }: { db: Snapshot }) {
               },
               {
                 header: t('docs.colActions', undefined, 'Actions'),
-                cell: (d) =>
-                  hasFile(d) ? (
+                cell: (d) => (
+                  <span className="inline-flex gap-1">
+                    {canUpload && (
+                      <button
+                        type="button"
+                        className={iconBtn}
+                        onClick={() => setEditing(d)}
+                        aria-label={t('edit.doc.editAria', { name: d.name }, `Edit details of ${d.name}`)}
+                        title={t('edit.doc.title', undefined, 'Edit file details')}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                    )}
+                    {hasFile(d) ? (
                     <span className="inline-flex gap-1">
                       <button
                         type="button"
@@ -340,17 +355,75 @@ function DocumentsPageBody({ db }: { db: Snapshot }) {
                         </button>
                       )}
                     </span>
-                  ) : (
-                    <span className="text-xs text-ink-soft">—</span>
-                  ),
+                    ) : (
+                      !canUpload && <span className="text-xs text-ink-soft">—</span>
+                    )}
+                  </span>
+                ),
               },
             ]}
           />
         </div>
       </div>
+      {editing && (
+        <DocEditModal
+          doc={editing}
+          cases={db.cases}
+          folderLabel={folderLabel}
+          onClose={() => setEditing(null)}
+          onDone={(m) => {
+            setEditing(null);
+            toast.show(m);
+          }}
+        />
+      )}
       <ScanToPdf open={scanOpen} onClose={() => setScanOpen(false)} defaultFolder={upFolder} caseId={upCase || undefined} onSaved={toast.show} />
       {toast.node}
     </>
+  );
+}
+
+/** Rename a document or move it to another folder / case. Only the details change; the file stays where it is stored. */
+function DocEditModal({ doc, cases, folderLabel, onClose, onDone }: { doc: DocFile; cases: Snapshot['cases']; folderLabel: (f: string) => string; onClose: () => void; onDone: (m: string) => void }) {
+  const { t } = useLang();
+  const [name, setName] = useState(doc.name);
+  const [folder, setFolder] = useState(doc.folder);
+  const [caseId, setCaseId] = useState(doc.caseId ?? '');
+  const [err, setErr] = useState('');
+  const folders = DOC_FOLDERS.includes(doc.folder) ? DOC_FOLDERS : [...DOC_FOLDERS, doc.folder];
+  return (
+    <FormModal
+      title={t('edit.doc.title', undefined, 'Edit file details')}
+      onClose={onClose}
+      error={err}
+      onSubmit={() => attempt(() => updateDocument(doc.id, { name, folder, caseId }), setErr, () => onDone(t('edit.doc.saved', undefined, 'File details saved')))}
+    >
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <Field label={t('edit.doc.name', undefined, 'File name')} className="sm:col-span-2">
+          <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} />
+        </Field>
+        <Field label={t('docs.folderLabel', undefined, 'Folder')}>
+          <select className={inputCls} value={folder} onChange={(e) => setFolder(e.target.value)}>
+            {folders.map((f) => (
+              <option key={f} value={f}>
+                {folderLabel(f)}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label={t('docs.caseOptional', undefined, 'Case (optional)')}>
+          <select className={inputCls} value={caseId} onChange={(e) => setCaseId(e.target.value)}>
+            <option value="">{t('docs.none', undefined, '— none —')}</option>
+            {cases.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.title}
+              </option>
+            ))}
+          </select>
+        </Field>
+      </div>
+      <p className="mt-3 text-xs text-ink-soft">{t('edit.doc.hint', undefined, 'Only the name, folder and case change — the stored file is not moved or re-uploaded.')}</p>
+    </FormModal>
   );
 }
 
