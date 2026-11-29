@@ -32,6 +32,17 @@ export const CAUSE = {
   'cause.pickDate': { en: 'Choose the hearing date first', ur: 'پہلے تاریخ پیشی منتخب کریں' },
   'cause.checkOfficial': { en: 'Always double-check against the official cause list.', ur: 'ہمیشہ اصل Cause List سے دوبارہ ملا لیں۔' },
 
+  // Automatic cause lists: which courts are fetched (cause-list page notice)
+  'cause.autoCourts': {
+    en: 'Lists for the Federal Constitutional Court, the Islamabad High Court, the Islamabad district courts and the Peshawar High Court (Peshawar, Abbottabad, D.I. Khan, Mingora and Bannu benches) are fetched automatically.',
+    ur: 'وفاقی آئینی عدالت، اسلام آباد ہائی کورٹ، اسلام آباد کی ضلعی عدالتوں اور پشاور ہائی کورٹ (پشاور، ایبٹ آباد، ڈی آئی خان، مینگورہ اور بنوں بنچ) کی Cause Lists خود بخود حاصل کی جاتی ہیں۔',
+  },
+  'cause.autoOther': {
+    en: "For other courts, upload the court's published cause list below to find your cases with serial number and court room. Always double-check against the official list.",
+    ur: 'دوسری عدالتوں کے لیے عدالت کی شائع شدہ Cause List نیچے اپ لوڈ کریں تاکہ آپ کے مقدمات نمبر شمار اور کورٹ روم کے ساتھ مل جائیں۔ ہمیشہ اصل لسٹ سے دوبارہ ملا لیں۔',
+  },
+  'cause.browseFull': { en: 'Browse the full lists ↓', ur: 'مکمل لسٹیں دیکھیں ↓' },
+
   // Calendar export
   'cause.addToCalendar': { en: 'Add to calendar', ur: 'کیلنڈر میں شامل کریں' },
   'cause.exportCalendar': { en: 'Export hearings to calendar', ur: 'پیشیاں کیلنڈر میں بھیجیں' },

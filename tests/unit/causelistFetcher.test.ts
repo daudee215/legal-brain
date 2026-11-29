@@ -4,7 +4,10 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseCaseNo } from '../../src/lib/causeList';
 import { ihcBody, ihcDate, parseIhcResponse } from '../../scripts/causelists/adapters/ihc.mjs';
-import { parsePhcPages, parseResultPage, phcCaseNo } from '../../scripts/causelists/adapters/phc.mjs';
+import { fccCaseNo, fccPdfsFor, fccTitleInfo, parseFccPages } from '../../scripts/causelists/adapters/fcc.mjs';
+import { PHC_BENCHES, parsePhcPages, parseResultPage, phcCaseNo } from '../../scripts/causelists/adapters/phc.mjs';
+import { COURTS } from '../../scripts/causelists/fetch.mjs';
+import { courts } from '../../src/data/courts';
 import { parseLhc } from '../../scripts/causelists/adapters/pakistan-only.mjs';
 import { parseShcHtml, shcDate } from '../../scripts/causelists/adapters/shc.mjs';
 import { nextCourtDay, pktToday, robotsAllows, targetDays } from '../../scripts/causelists/lib/common.mjs';
@@ -76,6 +79,88 @@ describe('PHC adapter (real PDF text runs, trimmed)', () => {
     expect(phcCaseNo('Cr.A 153- P/2023(8400 gm chars)(Criminal Appeal)')).toBe('Cr.A 153-P/2023');
     expect(phcCaseNo('W.P 14912/2026 (Criminal-Superdari) (288415)')).toBe('W.P 14912/2026');
     expect(phcCaseNo('(Criminal Revision)')).toBeNull();
+  });
+});
+
+describe('PHC benches (real PDF text runs, trimmed)', () => {
+  it('maps the app court ids to the bench numbers on the court form', () => {
+    expect(PHC_BENCHES).toEqual({ phc: '1', 'phc-abbottabad': '2', 'phc-dikhan': '3', 'phc-mingora': '4', 'phc-bannu': '5' });
+    expect(COURTS.map((c) => c.id)).toEqual(expect.arrayContaining(['phc-abbottabad', 'phc-dikhan', 'phc-mingora', 'phc-bannu', 'fcc']));
+    for (const c of COURTS) expect(courts.some((k) => k.id === c.id), c.id).toBe(true);
+  });
+
+  it('reads the Mingora bench layout (no court number, bench letter in the case number)', () => {
+    const { pages } = JSON.parse(fx('phc-mingora-2026-11-30-page1.json'));
+    const entries = parsePhcPages(pages);
+    expect(entries).toHaveLength(8);
+    expect(entries[0]).toEqual({ bench: 'MR. JUSTICE DR. KHURSHID IQBAL', srNo: 1, caseNo: 'Cr.A 326-M/2026', title: 'Zarawar Khan Vs (Syed Kausar Ali Shah)', stage: 'MOTION CASES' });
+    expect(parseCaseNo(entries[0].caseNo)).toMatchObject({ family: 'crlappeal', number: '326', suffix: 'M', year: '2026' });
+    for (const e of entries) expect(parseCaseNo(e.caseNo), e.caseNo).not.toBeNull();
+    expect(JSON.stringify(entries)).not.toContain('Advocate X');
+  });
+});
+
+describe('FCC adapter (real listing and PDF text runs, trimmed)', () => {
+  const listing = fx('fcc-listing-2026-11-28.json');
+  const { weekly, supplementary } = JSON.parse(fx('fcc-2026-11-30-pages.json'));
+
+  it('reads which days a list covers from its title', () => {
+    expect(fccTitleInfo('FINAL_CAUSE_LIST_NO. 47 (30.11.2026 TO 04.12.2026)')).toEqual({ kind: 'final', number: '47', from: '2026-11-30', to: '2026-12-04' });
+    expect(fccTitleInfo('SUPPLEMENTARY_CAUSE_LIST_NO. 281 (01.12.2026)')).toEqual({ kind: 'supp', number: '281', from: '2026-12-01', to: '2026-12-01' });
+    expect(fccTitleInfo('FINAL_CAUSE_LIST_NO. 08-L (20.11.2026)')).toMatchObject({ number: '08-L', from: '2026-11-20' });
+    expect(fccTitleInfo('Notice')).toBeNull();
+  });
+
+  it('picks every list covering the day, and only the newest issue of a revised list', () => {
+    const titles = (d: string) => fccPdfsFor(listing, d).map((p) => p.title);
+    expect(titles('2026-11-30')).toEqual(['FINAL_CAUSE_LIST_NO. 47 (30.11.2026 TO 04.12.2026)']);
+    expect(titles('2026-12-01')).toEqual(['FINAL_CAUSE_LIST_NO. 47 (30.11.2026 TO 04.12.2026)', 'SUPPLEMENTARY_CAUSE_LIST_NO. 281 (01.12.2026)']);
+    // List 46 (23–27 Nov) was re-issued for the 25th: the revision replaces it on that day only.
+    expect(titles('2026-11-25')).toEqual(['FINAL_CAUSE_LIST_NO. 46_REVISED (25.11.2026)', 'SUPPLEMENTARY_CAUSE_LIST_NO. 280 (25.11.2026)']);
+    expect(titles('2026-11-24')).toEqual(['FINAL_CAUSE_LIST_NO. 46 (23.11.2026 TO 27.11.2026)']);
+    // A Lahore registry list is kept, with its station.
+    expect(fccPdfsFor(listing, '2026-11-20').map((p) => p.station)).toContain('Lahore');
+    expect(fccPdfsFor(listing, '2026-11-30')[0].url).toBe('https://fccp.gov.pk/api/public/site/files/f23419892317669fcb8d891fd87948fa756a31b39d9a00fc5d05b908f4f25d11');
+    expect(fccPdfsFor('{"items":[]}', '2026-11-30')).toEqual([]);
+  });
+
+  it('reads bench, judges, serial, case number, parties and the day of each entry in a weekly list', () => {
+    const entries = parseFccPages(weekly);
+    expect(entries[0]).toEqual({
+      bench: 'Bench I: JUSTICE AMIN-UD-DIN KHAN, CHIEF JUSTICE, JUSTICE AAMER FAROOQ',
+      srNo: 1,
+      caseNo: 'M.A. 5014/2026',
+      title: 'Muhammad Taj v. Assistant Commissioner Rural, ICT, Islamabad and others',
+      day: '2026-11-30',
+    });
+    // An application in a main case is listed under both numbers, with the same serial.
+    expect(entries.filter((e) => e.srNo === 2 && e.day === '2026-11-30').map((e) => e.caseNo)).toEqual(['M.A. 5643/2026', 'C.P.L.A. 421-L/2021']);
+    expect(entries.find((e) => e.caseNo === 'C.P.L.A. 813-K/2022')).toMatchObject({ srNo: 1, day: '2026-12-01' });
+    expect(entries.find((e) => e.caseNo === 'F.C.P.L.A. 1663/2026')).toMatchObject({ srNo: 15, day: '2026-12-04', bench: 'Bench III' });
+    expect(new Set(entries.map((e) => e.day))).toEqual(new Set(['2026-11-30', '2026-12-01', '2026-12-04']));
+    for (const e of entries) expect(parseCaseNo(e.caseNo), e.caseNo).not.toBeNull();
+    expect(parseCaseNo('C.P.L.A. 421-L/2021')).toMatchObject({ family: 'cpla', number: '421', suffix: 'L', year: '2021' });
+    expect(parseCaseNo('F.C.P.L.A. 1663/2026')?.families).toContain('cpla');
+    const json = JSON.stringify(entries);
+    expect(json).not.toContain('Advocate X');
+    expect(json).not.toMatch(/REGISTRAR|Page \d/);
+  });
+
+  it('keeps clubbed cases ("and (2)") with their main serial, also across a page break', () => {
+    const entries = parseFccPages(supplementary);
+    expect(entries[0]).toMatchObject({ bench: 'Special Bench I: JUSTICE AAMER FAROOQ, JUSTICE MUHAMMAD KARIM KHAN AGHA', srNo: 1, caseNo: 'C.A. 342-L/2015', day: '2026-12-01' });
+    expect(entries.filter((e) => e.srNo === 1).map((e) => e.caseNo)).toEqual(['C.A. 342-L/2015', 'C.P.L.A. 2169-L/2017', 'C.M.A. 7664/2017', 'C.P.L.A. 2169-L/2017']);
+    // "& C.M.A.4682/2012" in the case column, and page 2 opening with "and (2) C.P.L.A.38-Q/2022" for serial 2.
+    expect(entries.filter((e) => e.srNo === 2).map((e) => e.caseNo)).toEqual(['C.P.L.A. 85-Q/2011', 'C.M.A. 4682/2012', 'C.P.L.A. 38-Q/2022', 'C.P.L.A. 296-Q/2018']);
+    expect(JSON.stringify(entries)).not.toContain('Advocate X');
+  });
+
+  it('normalises a case-number line', () => {
+    expect(fccCaseNo('C.P.L.A.421-L/2021')).toBe('C.P.L.A. 421-L/2021');
+    expect(fccCaseNo('M.A.5014/2026 IN')).toBe('M.A. 5014/2026');
+    expect(fccCaseNo('& C.M.A.4682/2012')).toBe('C.M.A. 4682/2012');
+    expect(fccCaseNo('(Restoration Application)')).toBeNull();
+    expect(fccCaseNo('[WP filed under Article 199 against order dated 12/2020]')).toBeNull();
   });
 });
 

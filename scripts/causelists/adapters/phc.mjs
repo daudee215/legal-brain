@@ -18,6 +18,8 @@ const ORIGIN = 'https://www.peshawarhighcourt.gov.pk';
 const LIST_URL = `${ORIGIN}/app/site/4/p/Causelists_List.html`;
 /** bench_sno values on the court's form: 1 = Peshawar (principal seat), 2 Abbottabad, 3 D.I.Khan, 4 Mingora, 5 Bannu. */
 export const PHC_PRINCIPAL_SEAT = '1';
+/** App court id → bench_sno. The benches publish the same kind of PDF (checked 2026-11-29: Abbottabad, Mingora, Bannu). */
+export const PHC_BENCHES = { phc: '1', 'phc-abbottabad': '2', 'phc-dikhan': '3', 'phc-mingora': '4', 'phc-bannu': '5' };
 
 /** Absolute URLs of the cause-list PDFs linked from the form's answer page. */
 export function parseResultPage(html) {
@@ -126,7 +128,7 @@ export function phcLinesFallback(lines) {
   return lines.filter((l) => CASE_NO_RE.test(l) || /^Court No\s*:?\s*\d+/i.test(l));
 }
 
-export async function fetchPhc(date, { bench = PHC_PRINCIPAL_SEAT } = {}) {
+export async function fetchPhc(date, { court = 'phc', bench = PHC_BENCHES[court] ?? PHC_PRINCIPAL_SEAT } = {}) {
   const form = new URLSearchParams({ url: LIST_URL, bench_sno: bench, causelist_date: date, btnSearch: 'Search Causelist' });
   const res = await politeFetch(LIST_URL, {
     method: 'POST',
@@ -136,12 +138,12 @@ export async function fetchPhc(date, { bench = PHC_PRINCIPAL_SEAT } = {}) {
   });
   const html = await res.text();
   if (!html.includes(`Causelist date: ${date}`) && !parseResultPage(html).length) {
-    log('phc', `no list published for ${date} yet`);
+    log(court, `no list published for ${date} yet`);
     return null;
   }
   const pdfs = parseResultPage(html);
   if (!pdfs.length) {
-    log('phc', `no list published for ${date} yet`);
+    log(court, `no list published for ${date} yet`);
     return null;
   }
   const entries = [];
@@ -150,7 +152,7 @@ export async function fetchPhc(date, { bench = PHC_PRINCIPAL_SEAT } = {}) {
     const bytes = new Uint8Array(await pdf.arrayBuffer());
     const pages = await pdfItems(bytes);
     const found = parsePhcPages(pages);
-    log('phc', `${url.split('/').pop()}: ${pages.length} pages, ${found.length} entries`);
+    log(court, `${url.split('/').pop()}: ${pages.length} pages, ${found.length} entries`);
     entries.push(...found);
   }
   return entries.length ? { source: pdfs[0], entries } : null;
