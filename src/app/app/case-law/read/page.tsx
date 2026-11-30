@@ -6,6 +6,7 @@ import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Badge, btn, Card, EmptyState, inputCls } from '../../../../components/ui';
 import { Loading } from '../../../../components/ui/Loading';
 import { citationLine, libraryCourt, loadJudgmentText, loadOfficialJudgments, type JudgmentText, type OfficialJudgment } from '../../../../lib/caselaw';
+import { JudgmentLockedError } from '../../../../lib/caselawLock';
 import { formatPk } from '../../../../lib/dates';
 import { listStatutes } from '../../../../lib/repo';
 import { BookmarkButton } from '../../../../components/caselaw/BookmarkButton';
@@ -59,7 +60,7 @@ function LinkedParagraph({ text, find, skip }: { text: string; find: string; ski
 /** One judgment from the official library, identified by the court-prefixed id. */
 export default function ReadJudgmentPage() {
   const [id, setId] = useState<string | null>(null);
-  const [state, setState] = useState<{ j?: OfficialJudgment; text?: JudgmentText | null; failed?: boolean } | null>(null);
+  const [state, setState] = useState<{ j?: OfficialJudgment; text?: JudgmentText | null; failed?: boolean; locked?: JudgmentLockedError } | null>(null);
   const [find, setFind] = useState('');
   const [copied, setCopied] = useState(false);
   const statutes = useData(() => listStatutes());
@@ -77,7 +78,7 @@ export default function ReadJudgmentPage() {
     let live = true;
     Promise.all([loadOfficialJudgments(), loadJudgmentText(id)])
       .then(([all, text]) => live && setState({ j: all.find((x) => x.id === id), text }))
-      .catch(() => live && setState({ failed: true }));
+      .catch((e) => live && setState(e instanceof JudgmentLockedError ? { locked: e } : { failed: true }));
     return () => {
       live = false;
     };
@@ -90,6 +91,24 @@ export default function ReadJudgmentPage() {
   }, [needle, state?.text]);
 
   if (!state) return <Loading />;
+  if (state.locked)
+    return (
+      <EmptyState
+        title={state.locked.reason === 'signed_out' ? 'Sign in to read this judgment' : 'Can’t open this judgment right now'}
+        body={state.locked.message}
+        action={
+          state.locked.reason === 'signed_out' ? (
+            <Link href="/login/" className={btn.primary}>
+              Sign in
+            </Link>
+          ) : (
+            <Link href="/app/case-law/" className={btn.ghost}>
+              All judgments
+            </Link>
+          )
+        }
+      />
+    );
   if (state.failed) return <EmptyState title="Couldn’t load this judgment" body="Check your internet connection and try again." />;
   const { j, text } = state;
   if (!j || !text) return <EmptyState title="Judgment not found" action={<Link href="/app/case-law/" className={btn.ghost}>All judgments</Link>} />;

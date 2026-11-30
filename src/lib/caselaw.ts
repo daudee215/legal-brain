@@ -3,6 +3,7 @@
  * The browser fetches the light indexes first and loads the full text when a reader opens.
  */
 import type { Judgment } from '../types';
+import { isLocked, unlockText } from './caselawLock';
 
 export interface OfficialJudgment extends Judgment {
   /** false when the decision date could not be read and only the year is known */
@@ -84,7 +85,13 @@ export async function loadJudgmentText(id: string): Promise<JudgmentText | null>
   const folder = PAKISTAN_CASE_LAW_ID.test(id) ? PAKISTAN_CASE_LAW_FOLDER : courtOfId(id);
   const r = await fetch(`/caselaw/${folder}/${id}.json`);
   if (!r.ok) return null;
-  return (await r.json()) as JudgmentText;
+  const body = (await r.json()) as unknown;
+  // On the live site the full text is locked (scripts/lock-caselaw.mjs): fetch this judgment's key, then open it.
+  if (isLocked(body)) {
+    const { caselawKey } = await import('./cloud/caselawKeys');
+    return JSON.parse(await unlockText(body, await caselawKey(id))) as JudgmentText;
+  }
+  return body as JudgmentText;
 }
 
 export const officialHref = (id: string) => `/app/case-law/read/?id=${encodeURIComponent(id)}`;

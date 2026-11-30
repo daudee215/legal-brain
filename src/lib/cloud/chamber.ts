@@ -3,6 +3,7 @@
  * The chosen chamber is remembered on this device under `lb.chamber`.
  */
 import type { Role } from '../../types';
+import { forgetCaselawKeys } from './caselawKeys';
 import type { Plan } from '../plans';
 import type { Position } from '../positions';
 import { supabase } from './client';
@@ -71,6 +72,7 @@ export async function signOut(): Promise<void> {
   }
   stopSync();
   chooseChamber(null);
+  forgetCaselawKeys();
   await supabase().auth.signOut();
 }
 

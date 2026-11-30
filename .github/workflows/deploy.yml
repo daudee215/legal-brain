@@ -89,6 +89,12 @@ jobs:
         run: node scripts/causelists/fetch.mjs --out public/cause-lists --merge-from .pk-causelists,.sd-causelists
 
       - run: npm run build
+      # Lock judgment full texts so only signed-in lawyers can read them through the app (scripts/lock-caselaw.mjs).
+      # Without the CASELAW_KEY secret this changes nothing.
+      - name: Lock judgment texts
+        env:
+          CASELAW_KEY: ${{ secrets.CASELAW_KEY }}
+        run: node scripts/lock-caselaw.mjs out
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
