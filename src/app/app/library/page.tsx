@@ -7,6 +7,7 @@ import type { Book } from '../../../types';
 import { useRef, useState } from 'react';
 import { useLang } from '../../../lib/i18n';
 import { hasFile, useDocFile } from '../../../components/docs/DocFiles';
+import { Contribute } from '../../../components/library/Contribute';
 import { SharedLibrary } from '../../../components/library/SharedLibrary';
 import { RoleGate } from '../../../components/shell/RoleGate';
 import { useRole } from '../../../components/shell/RoleProvider';
@@ -122,6 +123,7 @@ function LibraryPageBody({ db }: { db: Snapshot }) {
       </nav>
       <div id="shared-library" className="scroll-mt-24">
         <SharedLibrary />
+        <Contribute enabled={cloud} onToast={(m) => toast.show(m)} />
       </div>
       <section id="my-shelf" aria-labelledby="my-shelf-h" className="scroll-mt-24">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
