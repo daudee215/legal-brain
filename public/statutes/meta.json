@@ -1,15 +1,16 @@
 {
-  "generatedAt": "2026-11-29T12:47:21.756Z",
+  "generatedAt": "2026-12-03T01:23:20.403Z",
   "sources": [
     {
       "id": "federal",
       "province": "Federal",
       "name": "Pakistan Code",
       "site": "https://pakistancode.gov.pk/english/",
-      "status": "ok",
+      "status": "unreachable",
+      "error": "https://pakistancode.gov.pk did not answer (ETIMEDOUT)",
       "count": 1036,
       "withPdf": 1036,
-      "checkedAt": "2026-11-29T12:47:21.756Z",
+      "checkedAt": "2026-12-03T01:23:20.403Z",
       "updatedAt": "2026-11-29T12:47:21.756Z"
     },
     {
@@ -21,17 +22,18 @@
       "error": "https://punjabcode.punjab.gov.pk did not answer (UND_ERR_CONNECT_TIMEOUT)",
       "count": 0,
       "withPdf": 0,
-      "checkedAt": "2026-11-29T12:47:21.756Z"
+      "checkedAt": "2026-12-03T01:23:20.403Z"
     },
     {
       "id": "sindh",
       "province": "Sindh",
       "name": "Sindh Code",
       "site": "https://sindhlaws.gov.pk/",
-      "status": "ok",
+      "status": "unreachable",
+      "error": "https://sindhlaws.gov.pk did not answer (UND_ERR_CONNECT_TIMEOUT)",
       "count": 1531,
       "withPdf": 1525,
-      "checkedAt": "2026-11-29T12:47:21.756Z",
+      "checkedAt": "2026-12-03T01:23:20.403Z",
       "updatedAt": "2026-11-29T12:47:21.756Z"
     },
     {
@@ -42,18 +44,19 @@
       "status": "ok",
       "count": 577,
       "withPdf": 574,
-      "checkedAt": "2026-11-29T12:47:21.756Z",
-      "updatedAt": "2026-11-29T12:47:21.756Z"
+      "checkedAt": "2026-12-03T01:23:20.403Z",
+      "updatedAt": "2026-12-03T01:23:20.403Z"
     },
     {
       "id": "balochistan",
       "province": "Balochistan",
       "name": "Balochistan Code",
       "site": "https://balochistancode.gob.pk/",
-      "status": "ok",
+      "status": "failed",
+      "error": "HTTP 403 for /laws_rules.aspx",
       "count": 1827,
       "withPdf": 1827,
-      "checkedAt": "2026-11-29T12:47:21.756Z",
+      "checkedAt": "2026-12-03T01:23:20.403Z",
       "updatedAt": "2026-11-29T12:47:21.756Z"
     }
   ]
