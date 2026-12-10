@@ -20,6 +20,7 @@ import type { Case, Court } from '../../../types';
 
 function CauseListUpload({ day, cases, courts }: { day: string; cases: Case[]; courts: Court[] }) {
   const toast = useToast();
+  const { t: tr } = useLang();
   const [busy, setBusy] = useState<string | null>(null);
   const [over, setOver] = useState(false);
   const [paste, setPaste] = useState('');
@@ -40,18 +41,18 @@ function CauseListUpload({ day, cases, courts }: { day: string; cases: Case[]; c
     if (!file) return;
     setError(null);
     if (!isPdf(file)) {
-      setError('Please choose the cause list as a PDF file, or paste its text instead.');
+      setError(tr('cl.notPdf'));
       return;
     }
-    setBusy(`Reading ${file.name}…`);
+    setBusy(tr('cl.reading', { name: file.name }));
     try {
       const pages = await extractPdfText(file);
       if (!pages.join('').trim()) {
-        setError('This PDF has no readable text (it is probably a scan). Paste the text instead, or use a text PDF from the court website.');
+        setError(tr('cl.scan'));
         setHits(null);
-      } else run(pages, `${file.name} · ${pages.length} page${pages.length === 1 ? '' : 's'}`);
+      } else run(pages, pages.length === 1 ? tr('cl.pages1', { name: file.name }) : tr('cl.pagesN', { name: file.name, n: pages.length }));
     } catch {
-      setError('Could not read this PDF. It may be damaged or password-protected.');
+      setError(tr('cl.damaged'));
     } finally {
       setBusy(null);
     }
@@ -61,7 +62,7 @@ function CauseListUpload({ day, cases, courts }: { day: string; cases: Case[]; c
     if (!hits) return;
     const chosen = hits.filter((h) => picked.has(h.caseId));
     const n = saveCauseListHits(day, chosen);
-    toast.show(`${n} case${n === 1 ? '' : 's'} saved to the list for ${formatPk(day)}`);
+    toast.show(n === 1 ? tr('cl.saved1', { date: formatPk(day) }) : tr('cl.savedN', { n, date: formatPk(day) }));
   }
 
   const caseOf = (id: string) => cases.find((c) => c.id === id);
@@ -87,7 +88,7 @@ function CauseListUpload({ day, cases, courts }: { day: string; cases: Case[]; c
             type="checkbox"
             className="mt-1.5 h-4 w-4 accent-bronze"
             checked={on}
-            aria-label={`Include ${c.title}`}
+            aria-label={tr('cl.include', { title: c.title })}
             onChange={(e) => {
               const next = new Set(picked);
               if (e.target.checked) next.add(h.caseId);
@@ -97,11 +98,11 @@ function CauseListUpload({ day, cases, courts }: { day: string; cases: Case[]; c
           />
           <div className="flex shrink-0 gap-2 text-center">
             <div className="w-14 rounded-xl bg-cream px-2 py-1.5">
-              <p className="text-[10px] uppercase tracking-wide text-ink-soft">Sr.</p>
+              <p className="text-[10px] uppercase tracking-wide text-ink-soft">{tr('cl.sr')}</p>
               <p className="font-serif text-xl font-bold">{h.srNo ?? '—'}</p>
             </div>
             <div className="w-14 rounded-xl bg-cream px-2 py-1.5">
-              <p className="text-[10px] uppercase tracking-wide text-ink-soft">Court</p>
+              <p className="text-[10px] uppercase tracking-wide text-ink-soft">{tr('cl.court')}</p>
               <p className="font-serif text-xl font-bold">{h.courtRoom ?? '—'}</p>
             </div>
           </div>
@@ -110,7 +111,7 @@ function CauseListUpload({ day, cases, courts }: { day: string; cases: Case[]; c
               {c.title}
             </Link>
             <p className="text-xs text-ink-soft">
-              {c.caseNo} · {court?.shortName ?? ''} · page {h.page}
+              {c.caseNo} · {court?.shortName ?? ''} · {tr('cl.page', { n: h.page })}
               {h.bench ? ` · ${h.bench}` : ''}
             </p>
             <p className="mt-2 truncate rounded-lg bg-cream/70 px-2 py-1 font-mono text-[11px] text-ink-soft" title={h.line}>
@@ -124,7 +125,7 @@ function CauseListUpload({ day, cases, courts }: { day: string; cases: Case[]; c
 
   return (
     <Card className="mb-6">
-      <CardTitle action={<Badge tone="bronze">Beta</Badge>}>Find my cases in a cause list</CardTitle>
+      <CardTitle action={<Badge tone="bronze">Beta</Badge>}>{tr('cl.findTitle')}</CardTitle>
       <div
         onDragOver={(e) => {
           e.preventDefault();
@@ -145,17 +146,17 @@ function CauseListUpload({ day, cases, courts }: { day: string; cases: Case[]; c
         ) : (
           <>
             <UploadCloud className="mx-auto h-8 w-8 text-bronze" />
-            <p className="mt-2 text-sm font-medium">Drop the court&apos;s cause-list PDF here</p>
+            <p className="mt-2 text-sm font-medium">{tr('cl.drop')}</p>
             <label className="mt-1 inline-block cursor-pointer text-sm text-bronze hover:underline">
-              or choose a PDF
+              {tr('cl.choose')}
               <input type="file" accept="application/pdf,.pdf" className="sr-only" onChange={(e) => void onFile(e.target.files?.[0])} />
             </label>
-            <p className="mt-1 text-xs text-ink-soft">Read on this device only — the file is not uploaded anywhere.</p>
+            <p className="mt-1 text-xs text-ink-soft">{tr('cl.local')}</p>
           </>
         )}
       </div>
       <button type="button" className="mt-3 text-sm text-ink-soft hover:text-bronze" onClick={() => setShowPaste(!showPaste)} aria-expanded={showPaste}>
-        {showPaste ? 'Hide paste box' : 'Or paste the cause-list text'}
+        {showPaste ? tr('cl.hidePaste') : tr('cl.showPaste')}
       </button>
       {showPaste && (
         <div className="mt-2 space-y-2">
@@ -165,10 +166,10 @@ function CauseListUpload({ day, cases, courts }: { day: string; cases: Case[]; c
             value={paste}
             onChange={(e) => setPaste(e.target.value)}
             placeholder={'Court No. 21\n15. WP No.30112 of 2026 Zahid Traders v. Federation …'}
-            aria-label="Cause-list text"
+            aria-label={tr('cl.textAria')}
           />
-          <button type="button" className={btn.primary} disabled={!paste.trim()} onClick={() => run(paste, 'Pasted text')}>
-            <FileSearch className="h-4 w-4" /> Find my cases
+          <button type="button" className={btn.primary} disabled={!paste.trim()} onClick={() => run(paste, tr('cl.pasted'))}>
+            <FileSearch className="h-4 w-4" /> {tr('cl.find')}
           </button>
         </div>
       )}
@@ -178,17 +179,17 @@ function CauseListUpload({ day, cases, courts }: { day: string; cases: Case[]; c
         <div className="mt-5 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-ink-soft">
-              <span className="font-medium text-ink">{source}</span> — {matched.length} found, {possible.length} possible
+              <span className="font-medium text-ink">{source}</span> — {tr('cl.counts', { found: matched.length, possible: possible.length })}
             </p>
             <button type="button" className={btn.bronze} disabled={picked.size === 0} onClick={save}>
-              <Save className="h-4 w-4" /> {isToday ? "Save to today's list" : `Save to list for ${formatPk(day)}`} ({picked.size})
+              <Save className="h-4 w-4" /> {isToday ? tr('cl.saveToday') : tr('cl.saveDay', { date: formatPk(day) })} ({picked.size})
             </button>
           </div>
-          {hits.length === 0 && <EmptyState title="None of your cases are on this list" body="Check that it is the right court and date, or paste the text if the PDF is a scan." />}
+          {hits.length === 0 && <EmptyState title={tr('cl.noneTitle')} body={tr('cl.noneBody')} />}
           {matched.length > 0 && (
             <section>
               <h3 className="mb-2 inline-flex items-center gap-1.5 text-sm font-semibold text-ok">
-                <CheckCircle2 className="h-4 w-4" /> Matched by case number
+                <CheckCircle2 className="h-4 w-4" /> {tr('cl.matched')}
               </h3>
               <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">{matched.map(hitCard)}</ul>
             </section>
@@ -196,7 +197,7 @@ function CauseListUpload({ day, cases, courts }: { day: string; cases: Case[]; c
           {possible.length > 0 && (
             <section>
               <h3 className="mb-2 inline-flex items-center gap-1.5 text-sm font-semibold text-bronze">
-                <HelpCircle className="h-4 w-4" /> Possible — party name found, number did not match
+                <HelpCircle className="h-4 w-4" /> {tr('cl.possible')}
               </h3>
               <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">{possible.map(hitCard)}</ul>
             </section>
@@ -236,7 +237,10 @@ export default function CauseListPage() {
 
   return (
     <>
-      <PageHeader title="Daily Cause List" subtitle={`${weekday(day)}, ${formatPk(day)} — ${rows.length} of your cases fixed`} />
+      <PageHeader
+        title={tr('cl.title')}
+        subtitle={tr('cl.subtitle', { day: tr(`today.day.${new Date(`${day}T00:00:00Z`).getUTCDay()}`, undefined, weekday(day)), date: formatPk(day), n: rows.length })}
+      />
       <Notice>
         {tr('cause.autoCourts')} {tr('cause.autoOther')}{' '}
         <a href="#full-list" className="font-medium text-bronze underline-offset-2 hover:underline">
@@ -245,10 +249,10 @@ export default function CauseListPage() {
       </Notice>
       <div className="mb-6 flex flex-wrap items-center gap-3">
         <div className="flex gap-1 rounded-xl border border-line bg-paper p-1">
-          {tab(t, 'Today')}
-          {tab(addDays(t, 1), 'Tomorrow')}
+          {tab(t, tr('cl.today'))}
+          {tab(addDays(t, 1), tr('cl.tomorrow'))}
         </div>
-        <input type="date" className={`${inputCls} w-auto`} value={day} onChange={(e) => e.target.value && setDay(e.target.value)} aria-label="Pick a date" />
+        <input type="date" className={`${inputCls} w-auto`} value={day} onChange={(e) => e.target.value && setDay(e.target.value)} aria-label={tr('cl.pickDate')} />
       </div>
 
       <AutoCauseListPanel day={day} auto={auto} />
@@ -257,7 +261,7 @@ export default function CauseListPage() {
 
 
       {rows.length === 0 ? (
-        <EmptyState title="No cases fixed on this date" body="Pick another date or check the court's own cause list." />
+        <EmptyState title={tr('cl.emptyTitle')} body={tr('cl.emptyBody')} />
       ) : (
         <div className="space-y-6">
           {[...groups.values()].map((list) => {
@@ -270,20 +274,20 @@ export default function CauseListPage() {
                     <p className="text-xs text-ink-soft">{court.city}</p>
                   </div>
                   <a href={court.statusUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm text-bronze hover:underline">
-                    Open official cause list <ExternalLink className="h-3.5 w-3.5" />
+                    {tr('cl.official')} <ExternalLink className="h-3.5 w-3.5" />
                   </a>
                 </div>
                 <ul className="divide-y divide-line">
                   {list.map(({ case: c, entry }) => (
                     <li key={c.id} className="grid gap-2 py-3 sm:grid-cols-[150px_70px_1fr] sm:items-center">
                       <div className="text-sm">
-                        <p className="font-medium">{entry?.bench || 'Bench not listed'}</p>
+                        <p className="font-medium">{entry?.bench || tr('cl.noBench')}</p>
                         <p className="text-xs text-ink-soft">
-                          {entry?.courtRoom ? `Court room ${entry.courtRoom}` : '—'} · {c.nextHearing ? formatTime(c.nextHearing) : ''}
+                          {entry?.courtRoom ? tr('cl.room', { n: entry.courtRoom }) : '—'} · {c.nextHearing ? formatTime(c.nextHearing) : ''}
                         </p>
                       </div>
                       <p className="text-sm">
-                        <span className="text-xs text-ink-soft">Sr. </span>
+                        <span className="text-xs text-ink-soft">{tr('cl.sr')} </span>
                         <span className="font-serif text-xl font-bold">{entry?.srNo || '—'}</span>
                       </p>
                       <div className="min-w-0">

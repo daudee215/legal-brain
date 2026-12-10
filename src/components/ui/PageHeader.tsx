@@ -2,6 +2,7 @@
 
 import { motion, useReducedMotion } from 'framer-motion';
 import { usePathname } from 'next/navigation';
+import { useLang } from '../../lib/i18n';
 import { isActive, NAV } from '../shell/nav';
 
 /** Page title with the nav section as an eyebrow and a gentle entrance. */
@@ -9,6 +10,7 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
   const pathname = usePathname() ?? '';
   const nav = NAV.find((n) => isActive(pathname, n.href));
   const reduce = useReducedMotion();
+  const { t } = useLang();
   const Icon = nav?.icon;
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
@@ -21,7 +23,7 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
         {nav && (
           <p className="mb-2 inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-bronze">
             {Icon && <Icon className="h-3.5 w-3.5" aria-hidden />}
-            {nav.group}
+            {t(`group.${nav.group}`, undefined, nav.group)}
           </p>
         )}
         <h1 className="text-2xl font-bold sm:text-[2rem] sm:leading-tight">{title}</h1>
