@@ -3,6 +3,16 @@
 Source: Arooj's WhatsApp messages from 09:55 to 10:26 on 29 Nov, which ended with "abhi ke liye yehi hai", plus her screenshots of the Law Books page, the Paper Book page and the Fees card.
 Rule for every item: do what she asked. Where the law or the code forces a change, say so plainly.
 
+## Her messages of 10 Dec 2026 (21:09–21:11)
+- "all the key statues pdfs need to have all sections (rn only limited are shown)": **done 10 Dec** (6cdfced). Constitution, CrPC, PPC, CPC (every Order of the First Schedule), Qanun-e-Shahadat, Limitation Act (with its table of periods) and Family Courts Act show their full official text from the Pakistan Code PDFs, searchable; links like #s-497 open a section. Punjab Rented Premises Act still shows summaries (its official page has no PDF).
+- "pls see if legal drafts from [paklegaldatabase.com] can transfer to our [site] … and case laws wagera from [pakistanlawsite.com]": **no, same answer as item 12.** Both are private commercial publishers behind logins. Their drafts, and the PLD/SCMR/CLC/YLR reports pakistanlawsite.com sells, are their copyright. We use the courts' own websites (now 1,401 Lahore judgments, ~8,500 more downloading) and official government codes. Drafts: her own standard drafts become templates.
+
+## Done 10 Dec
+- Lahore HC: 1,401 judgments live (was 199); cause lists for all four seats refresh daily from Daud's PC (GitHub runner "pakistan-daud-pc").
+- Punjab Code: 748 Punjab laws in the index.
+- Payments (Easypaisa / JazzCash / bank + transaction ID, operator approves) live; prices still to be set on /app/admin/.
+- Off-site backup works (first one 10 Dec, restore tested).
+
 ## Already done (her requests of Thursday 26 Nov, all live)
 - Deadlines and Tasks are one page on every plan.
 - The landing-page footer has a contact email.
