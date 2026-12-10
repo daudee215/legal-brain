@@ -13,7 +13,8 @@
     "statutes": "node scripts/fetch-statutes.mjs",
     "prebuild": "node scripts/copy-ocr.mjs && node scripts/fetch-search-model.mjs",
     "predev": "node scripts/copy-ocr.mjs && node scripts/fetch-search-model.mjs",
-    "embeddings": "node scripts/build-embeddings.mjs"
+    "embeddings": "node scripts/build-embeddings.mjs",
+    "fulltext": "node --max-old-space-size=6144 scripts/build-fulltext.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",

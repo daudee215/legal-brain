@@ -109,6 +109,8 @@ jobs:
           git status --short -- public/caselaw | head -50
       - name: Rebuild the precedents index
         run: npm run precedents
+      - name: Rebuild the full-text search index
+        run: npm run fulltext
       - name: Open or update the pull request
         uses: peter-evans/create-pull-request@v7
         with:
@@ -116,11 +118,12 @@ jobs:
           delete-branch: true
           add-paths: |
             public/caselaw/**
+            public/search/fulltext/**
           commit-message: 'Case Law: weekly refresh of High Court judgments and precedents'
           title: 'Case Law: weekly refresh of High Court judgments'
           body: |
             Automatic weekly refresh from the official High Court portals (Sindh, Islamabad, Peshawar; Lahore when it
-            answers), followed by `npm run precedents`.
+            answers), followed by `npm run precedents` and `npm run fulltext`.
 
             Review before merging: the new `public/caselaw/<court>/<id>.json` files and each court's `index.json`.
             The run's log notes any court that was skipped (site not answering) or whose import failed; those kept

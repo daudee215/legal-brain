@@ -64,11 +64,19 @@ export default function ReadJudgmentPage() {
   const [state, setState] = useState<{ j?: OfficialJudgment; text?: JudgmentText | null; failed?: boolean; locked?: JudgmentLockedError } | null>(null);
   const [find, setFind] = useState('');
   const [copied, setCopied] = useState(false);
+  /** A word handed over by Case Law's full-text search: scroll to its first match once the text is shown. */
+  const [jumpTo, setJumpTo] = useState('');
   const statutes = useData(() => listStatutes());
 
   useEffect(() => {
     try {
-      setId(new URLSearchParams(window.location.search).get('id') || '');
+      const p = new URLSearchParams(window.location.search);
+      setId(p.get('id') || '');
+      const f = (p.get('find') || '').slice(0, 60);
+      if (f) {
+        setFind(f);
+        setJumpTo(f);
+      }
     } catch {
       setId('');
     }
@@ -84,6 +92,13 @@ export default function ReadJudgmentPage() {
       live = false;
     };
   }, [id]);
+
+  useEffect(() => {
+    if (!jumpTo || !state?.text) return;
+    const first = document.querySelector('main mark, mark');
+    first?.scrollIntoView({ block: 'center' });
+    setJumpTo('');
+  }, [jumpTo, state?.text]);
 
   const needle = find.trim().toLowerCase();
   const matches = useMemo(() => {

@@ -94,7 +94,9 @@ export async function loadJudgmentText(id: string): Promise<JudgmentText | null>
   return body as JudgmentText;
 }
 
-export const officialHref = (id: string) => `/app/case-law/read/?id=${encodeURIComponent(id)}`;
+/** The reader's address; `find` pre-fills "Find in this judgment" and scrolls to the first match. */
+export const officialHref = (id: string, find?: string) =>
+  `/app/case-law/read/?id=${encodeURIComponent(id)}${find ? `&find=${encodeURIComponent(find)}` : ''}`;
 
 /** "Muhammad Aslam v. The State, Supreme Court of Pakistan, Criminal Petition No. 12 of 2020, decided 3 March 2020" */
 export function citationLine(j: Pick<OfficialJudgment, 'title' | 'caseNo' | 'date' | 'dateKnown' | 'courtId' | 'citation'>): string {

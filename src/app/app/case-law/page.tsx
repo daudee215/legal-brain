@@ -15,6 +15,7 @@ import { BookmarkButton } from '../../../components/caselaw/BookmarkButton';
 import { MeaningBadge, SmartSearchToggle, useSmartCached, useSmartHits, useSmartPref } from '../../../components/search/SmartSearch';
 import { useLang } from '../../../lib/i18n';
 import { fuseRanks } from '../../../lib/semantic/vectors';
+import { queryWords, searchFullText, type FullTextResult } from '../../../lib/fulltext';
 import type { Judgment } from '../../../types';
 
 const PAGE = 25;
@@ -32,7 +33,19 @@ function readParams() {
 
 type Row = Judgment & Partial<Pick<OfficialJudgment, 'dateKnown' | 'citation' | 'outcome' | 'seat' | 'reported' | 'courtSummary' | 'sourceName'>>;
 
-function JudgmentCard({ j, court, href, meaning = false }: { j: Row; court?: string; href: string; meaning?: boolean }) {
+/** "bail ×51 · 497 ×10": how often each searched word comes up in the judgment's text. */
+function InText({ counts }: { counts: Record<string, number> }) {
+  return (
+    <span className="rounded bg-bronze/10 px-1.5 py-0.5 text-[11px] text-ink">
+      In the text:{' '}
+      {Object.entries(counts)
+        .map(([w, n]) => `${w} ×${n}`)
+        .join(' · ')}
+    </span>
+  );
+}
+
+function JudgmentCard({ j, court, href, meaning = false, counts }: { j: Row; court?: string; href: string; meaning?: boolean; counts?: Record<string, number> }) {
   const dateKnown = j.dateKnown ?? true;
   return (
     <Card>
@@ -54,6 +67,7 @@ function JudgmentCard({ j, court, href, meaning = false }: { j: Row; court?: str
         {j.seat && <span>({j.seat})</span>}
         {j.sourceName && <Badge tone="ink">{j.sourceName}</Badge>}
         {meaning && <MeaningBadge />}
+        {counts && <InText counts={counts} />}
       </div>
       <div className="mt-2 flex items-start justify-between gap-3">
         <Link href={href} className="block font-serif text-lg font-semibold hover:text-bronze">
@@ -90,6 +104,8 @@ function CaseLawPageBody({ db }: { db: Snapshot }) {
   const { t } = useLang();
   const [smartOn, setSmartOn] = useSmartPref();
   const smartCached = useSmartCached();
+  const [ft, setFt] = useState<{ q: string; r: FullTextResult } | null>(null);
+  const [ftBusy, setFtBusy] = useState(false);
 
   useEffect(() => {
     const p = readParams();
@@ -144,7 +160,38 @@ function CaseLawPageBody({ db }: { db: Snapshot }) {
     const order = fuseRanks([byMeaning.slice(0, 50), keywordRows.slice(0, 50).map((j) => j.id)]);
     return { rows: order.map((id) => byId.get(id)!), extra: [], onlyMeaning };
   }, [hits, filtered, keywordRows, smartOn]);
-  const rows: Row[] = smart?.rows ?? keywordRows;
+  // Search inside the judgments' text too (public/search/fulltext): a few small index files per search.
+  const hasWords = queryWords(q).length > 0;
+  useEffect(() => {
+    if (!official || !hasWords) {
+      setFt(null);
+      setFtBusy(false);
+      return;
+    }
+    let live = true;
+    setFtBusy(true);
+    const timer = setTimeout(() => {
+      searchFullText(q, { allow: new Set(filtered.map((j) => j.id)) })
+        .then((r) => live && setFt({ q, r }))
+        .catch(() => live && setFt(null)) // offline or index missing: titles and summaries still search
+        .finally(() => live && setFtBusy(false));
+    }, 300);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [q, hasWords, filtered, official]);
+  const text = ft && ft.q === q ? ft.r : null;
+  const textCounts = useMemo(() => new Map((text?.hits ?? []).map((h) => [h.id, h.counts] as const)), [text]);
+  const base: Row[] = smart?.rows ?? keywordRows;
+  const textOnly = useMemo<Row[]>(() => {
+    if (!text) return [];
+    const byId = new Map(filtered.map((j) => [j.id, j] as const));
+    const inBase = new Set(base.map((j) => j.id));
+    return text.hits.filter((h) => !inBase.has(h.id) && byId.has(h.id)).map((h) => byId.get(h.id)!);
+  }, [text, filtered, base]);
+  const rows: Row[] = textOnly.length ? [...base, ...textOnly] : base;
+  const hrefOf = (id: string) => officialHref(id, textCounts.has(id) ? text?.rarest : undefined);
   const extra: Row[] = smart?.extra ?? [];
   const lawName = law ? db.statutes.find((s) => s.id === law)?.title : '';
   const courtName = (id: string) => db.courts.find((c) => c.id === id)?.shortName ?? id.toUpperCase();
@@ -213,12 +260,24 @@ function CaseLawPageBody({ db }: { db: Snapshot }) {
         <EmptyState title="Couldn’t load the judgments" body="Check your internet connection and open this page again." />
       ) : rows.length === 0 && extra.length === 0 && source === 'saved' && !q && !year && !subject && !law ? (
         <EmptyState title="No bookmarks yet" body="Tap the bookmark button on any judgment to keep it here. Only you can see your bookmarks." />
+      ) : rows.length === 0 && extra.length === 0 && ftBusy ? (
+        <Loading />
       ) : rows.length === 0 && extra.length === 0 ? (
-        <EmptyState title="No judgments match" body="Try different words, or clear the subject and year filters." />
+        <EmptyState
+          title="No judgments match"
+          body={
+            text?.missing.length
+              ? `No judgment in the library contains “${text.missing.join('”, “')}”. Check the spelling, or try another word.`
+              : 'Try different words, or clear the subject and year filters.'
+          }
+        />
       ) : (
         <>
           <p className="mb-3 text-xs text-ink-soft" aria-live="polite">
             {rows.length.toLocaleString('en-US')} {rows.length === 1 ? 'judgment' : 'judgments'}
+            {textOnly.length > 0 && ` · ${textOnly.length.toLocaleString('en-US')} found only inside the judgment text`}
+            {ftBusy && ' · searching inside the judgments…'}
+            {text && text.common.length > 0 && ` · “${text.common.join('”, “')}” left out (almost every judgment has it)`}
           </p>
           <div className="space-y-4">
             {rows.slice(0, shown).map((j) => (
@@ -226,8 +285,9 @@ function CaseLawPageBody({ db }: { db: Snapshot }) {
                 key={j.id}
                 j={j}
                 court={courtName(j.courtId)}
-                href={officialHref(j.id)}
+                href={hrefOf(j.id)}
                 meaning={smart?.onlyMeaning.has(j.id)}
+                counts={textCounts.get(j.id)}
               />
             ))}
           </div>
@@ -267,7 +327,7 @@ function CaseLawPageBody({ db }: { db: Snapshot }) {
         <a href="https://pakistancaselaw.com/search" target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 underline">
           Pakistan Case Law <ExternalLink className="h-3 w-3" aria-hidden />
         </a>
-        . Check the source before citing. Search covers parties, case numbers, citations, bench, subjects and summaries.
+        . Check the source before citing. Search covers parties, case numbers, citations, bench, subjects, summaries and the full text of every judgment.
       </p>
     </>
   );

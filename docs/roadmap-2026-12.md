@@ -44,7 +44,7 @@ saves them time every day.
 - [ ] Full Urdu interface (RTL), switchable per user. Urdu drafts.
 
 ## Month 8 (Jul): research depth
-- [ ] Full-text search inside judgments (not just titles and summaries), with court / year / statute filters.
+- [x] Full-text search inside judgments (11 Dec): a word index of all 15,792 judgments (public/search/fulltext, 23 MB in 512 pieces of ~20 kB; `npm run fulltext`, rebuilt by the weekly refresh). A search downloads only the pieces it needs, works with the court / year / subject / statute filters, shows how often each word appears, and opening a judgment highlights the rarest word. No text is in the index, so locked judgments stay locked.
 - [x] Each judgment shows the cases it cites and the later cases that cite it (10 Dec).
 - [ ] AI answers grounded in our judgments, always with links.
 
