@@ -30,19 +30,19 @@ export default function ClientsPage() {
 
   return (
     <>
-      <PageHeader title="Cases & Clients" subtitle="Everyone your chamber represents." />
+      <PageHeader title={t('cases.title')} subtitle={t('clients.subtitle')} />
       <div className="mb-5 flex gap-1 rounded-xl border border-line bg-paper p-1 text-sm sm:w-fit">
         <Link href="/app/cases/" className="flex-1 rounded-lg px-4 py-1.5 text-center hover:bg-line/50">
-          Cases
+          {t('cases.cases')}
         </Link>
-        <span className="flex-1 rounded-lg bg-night px-4 py-1.5 text-center text-ivory">Clients</span>
+        <span className="flex-1 rounded-lg bg-night px-4 py-1.5 text-center text-ivory">{t('cases.clients')}</span>
       </div>
       <ConflictCheck />
-      <input className={`${inputCls} mb-5 sm:max-w-sm`} placeholder="Search clients…" aria-label="Search clients" value={q} onChange={(e) => setQ(e.target.value)} />
+      <input className={`${inputCls} mb-5 sm:max-w-sm`} placeholder={t('clients.search')} aria-label={t('clients.searchAria')} value={q} onChange={(e) => setQ(e.target.value)} />
       {!data ? (
         <Loading />
       ) : rows.length === 0 ? (
-        <EmptyState title="No matching clients" />
+        <EmptyState title={t('clients.none')} />
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {rows.map((cl) => {
