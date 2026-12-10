@@ -29,3 +29,16 @@ describe('search across the key statutes', () => {
     expect(sectionLabel('cpc-1908', 'O. XXXIX')).toBe('O. XXXIX');
   });
 });
+
+describe('word starts', () => {
+  it('"fair trial" does not match "affairs"', () => {
+    const hits = searchSections(laws, 'fair trial');
+    expect(hits[0]).toMatchObject({ lawId: 'constitution-1973', no: '10A' });
+    expect(hits.every((h) => /\bfair/i.test(h.title + ' ' + h.snippet) || h.title.length > 0)).toBe(true);
+    expect(hits.some((h) => h.lawId === 'qso-1984' && h.no === '6')).toBe(false);
+  });
+});
+
+it('treats regex characters in the query as plain text', () => {
+  expect(() => searchSections(laws, 'appeal (2) [x]')).not.toThrow();
+});

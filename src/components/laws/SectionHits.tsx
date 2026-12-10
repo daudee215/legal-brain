@@ -7,7 +7,7 @@ import { useLang } from '../../lib/i18n';
 import { Card } from '../ui';
 
 /** Sections of the key statutes' full text that match what was typed, each linking straight to the section. */
-export function SectionHits({ query, lawIds }: { query: string; lawIds: string[] }) {
+export function SectionHits({ query, lawIds, onCount }: { query: string; lawIds: string[]; onCount?: (n: number) => void }) {
   const { t } = useLang();
   const [laws, setLaws] = useState<FullLaw[] | null>(null);
   const wanted = query.trim().length >= 2;
@@ -37,7 +37,10 @@ export function SectionHits({ query, lawIds }: { query: string; lawIds: string[]
     [laws, wanted, query, lawIds],
   );
 
-  if (!wanted || hits.length === 0) return null;
+  const shown = wanted ? hits.length : 0;
+  useEffect(() => onCount?.(shown), [shown, onCount]);
+
+  if (shown === 0) return null;
   return (
     <section className="mb-8" aria-label={t('laws.sectionsTitle')}>
       <h2 className="mb-3 text-xl font-semibold tracking-tight">{t('laws.sectionsTitle')}</h2>

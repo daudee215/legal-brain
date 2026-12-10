@@ -32,11 +32,14 @@ export function sectionLabel(lawId: string, no: string): string {
   return lawId === 'constitution-1973' ? `Art. ${no}` : `S. ${no}`;
 }
 
+/** Matches a word only from its start: "fair" finds "fair" and "fairness", not "affairs". */
+const wordStart = (w: string) => new RegExp(`(^|[^\\p{L}\\p{N}])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'u');
+
 function snippetAround(text: string, words: string[], size = 160): string {
   const lower = text.toLowerCase();
   const at =
     words
-      .map((w) => lower.indexOf(w))
+      .map((w) => lower.search(wordStart(w)))
       .filter((i) => i >= 0)
       .sort((a, b) => a - b)[0] ?? 0;
   const start = Math.max(0, at - 50);
@@ -67,6 +70,7 @@ export function searchSections(laws: FullLaw[], query: string, limit = 20): Sect
     else if (!['s', 's.', 'sec', 'sec.', 'section', 'art', 'art.', 'article', 'order', 'o.'].includes(t)) words.push(t);
   }
   if (numbers.length === 0 && words.length === 0) return [];
+  const res = words.map(wordStart);
   const hits: SectionHit[] = [];
   for (const law of laws) {
     if (pickLaws.size && !pickLaws.has(law.id)) continue;
@@ -75,8 +79,8 @@ export function searchSections(laws: FullLaw[], query: string, limit = 20): Sect
       if (numbers.length && !numbers.includes(no)) continue;
       const title = s.title.toLowerCase();
       const text = s.text.toLowerCase();
-      if (!words.every((w) => title.includes(w) || text.includes(w))) continue;
-      const score = (numbers.length ? 100 : 0) + words.filter((w) => title.includes(w)).length * 10 + (s.text ? 1 : 0);
+      if (!res.every((r) => r.test(title) || r.test(text))) continue;
+      const score = (numbers.length ? 100 : 0) + res.filter((r) => r.test(title)).length * 10 + (s.text ? 1 : 0);
       hits.push({
         lawId: law.id,
         law: law.title,

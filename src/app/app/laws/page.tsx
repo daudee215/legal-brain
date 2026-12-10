@@ -20,6 +20,7 @@ function LawsPageBody({ db }: { db: Snapshot }) {
   const [j, setJ] = useState<Jurisdiction | ''>('');
   const [smartOn, setSmartOn] = useSmartPref();
   const [searching, setSearching] = useState(false);
+  const [sectionCount, setSectionCount] = useState(0);
   const keyIds = useMemo(() => db.statutes.filter((s) => !j || s.jurisdiction === j).map((s) => s.id), [j, db.statutes]);
   const rows = useMemo(
     () =>
@@ -54,10 +55,10 @@ function LawsPageBody({ db }: { db: Snapshot }) {
           </button>
         ))}
       </div>
-      <SectionHits query={q} lawIds={keyIds} />
-      <h2 className="mb-3 text-xl font-semibold tracking-tight">{t('laws.keyTitle')}</h2>
+      <SectionHits query={q} lawIds={keyIds} onCount={setSectionCount} />
+      {(rows.length > 0 || sectionCount === 0) && <h2 className="mb-3 text-xl font-semibold tracking-tight">{t('laws.keyTitle')}</h2>}
       {rows.length === 0 ? (
-        <EmptyState title={t('laws.keyEmptyTitle')} body={t('laws.keyEmptyBody')} />
+        sectionCount === 0 && <EmptyState title={t('laws.keyEmptyTitle')} body={t('laws.keyEmptyBody')} />
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {rows.map((s) => (
