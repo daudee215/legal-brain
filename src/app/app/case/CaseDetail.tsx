@@ -194,7 +194,7 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
               href={caseStatusLink(court.id, c.caseNo)?.href ?? court.statusUrl}
               target="_blank"
               rel="noopener noreferrer"
-              title={caseStatusLink(court.id, c.caseNo) ? 'Opens the court’s own record of this case number (works from Pakistan)' : undefined}
+              title={caseStatusLink(court.id, c.caseNo) ? 'Opens the court’s own record of this case number' : undefined}
               className="inline-flex items-center gap-2 rounded-lg bg-ivory px-4 py-2 text-sm font-medium text-night transition hover:-translate-y-0.5"
             >
               {caseStatusLink(court.id, c.caseNo)?.label ?? `Check status on ${court.shortName} website`} <ExternalLink className="h-4 w-4" />

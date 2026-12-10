@@ -38,7 +38,7 @@ saves them time every day.
 - [x] Supreme Court cause lists (11 Dec): the court moved to scp.gov.pk, which publishes weekly and supplementary lists as PDFs and allows bots in robots.txt. It refuses GitHub's servers abroad, so the Pakistan runner fetches them: Islamabad and the Lahore Branch Registry, about 80–180 cases a day.
 - [ ] Balochistan HC cause lists: the PDFs are public at bhc.gov.pk/media/causelists/…, but robots.txt says `Disallow: /media/`, so we don't fetch them automatically. Options: ask the court's IT branch for permission, or let a lawyer open the day's PDF in the app and match it (manual import already works).
 - [ ] Punjab district courts: help the lawyer import their own district cause list (the public form has a CAPTCHA).
-- [~] Case-status lookup: Lahore HC cases link straight to the court's last-hearing record for their number (10 Dec). IHC uses hidden form calls (no plain link); PHC / SHC still to check. Auto-filling the next date would need fetching from Pakistan.
+- [~] Case-status lookup: Lahore HC cases link straight to the court's last-hearing record for their number (10 Dec); Sindh HC cases to cases.shc.gov.pk's search for the number and year, with last hearing and next date (11 Dec). IHC uses hidden form calls (no plain link); Peshawar HC has no public search by case number. Auto-filling the next date would need fetching from Pakistan.
 
 ## Month 7 (Jun): Urdu
 - [ ] Full Urdu interface (RTL), switchable per user. Urdu drafts.
