@@ -13,12 +13,12 @@
   "downloadBytes": 162894934,
   "sets": {
     "caselaw": {
-      "count": 6136,
-      "bytes": 2572538
+      "count": 15815,
+      "bytes": 6616843
     },
     "statutes": {
-      "count": 4971,
-      "bytes": 2325206
+      "count": 5728,
+      "bytes": 2670972
     },
     "sections": {
       "count": 25,
