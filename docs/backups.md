@@ -12,16 +12,22 @@ project itself: deleted, paused, corrupted or hacked.
 
 ## One-time setup (operator)
 
-1. **Make a passphrase.** Use a password manager to generate one with at least 30 random characters.
-   Save it there as "Wakeel Pro backup passphrase". **If you lose it, the backups can never be opened.**
-2. **Copy the service role key.** In the Supabase dashboard, go to Project Settings → API → `service_role` and copy it.
-   It can read everything, so it only ever goes into GitHub secrets, never into the code or a chat.
-3. **Add both to GitHub.** In the repo, go to Settings → Secrets and variables → Actions → New repository secret:
-   - `SUPABASE_SERVICE_ROLE_KEY`: the key from step 2
-   - `BACKUP_PASSPHRASE`: the passphrase from step 1
+Done on 10 Dec 2026. Kept here for a new project or a key rotation.
 
-   `NEXT_PUBLIC_SUPABASE_URL` is already a repository variable (the deploy uses it).
-4. **Run it once by hand.** Go to Actions → "Off-site backup" → Run workflow. It should finish green and
+1. **Passphrase.** A 40-character random passphrase is a GitHub secret, `BACKUP_PASSPHRASE`. The operator's copy is
+   `DocumentsWakeel Pro backup passphrase.txt` on the dev PC; keep a second copy in a password manager.
+   **If it is lost, the backups can never be opened.**
+2. **No service role key on GitHub.** The backup reads through the Edge Function `supabase/functions/backup-read`,
+   which already holds the service role key inside Supabase and answers only reads of the backed-up tables and
+   the `chamber-files` bucket. GitHub holds a separate random `BACKUP_TOKEN` that opens only that function:
+   ```
+   npx supabase functions deploy backup-read --no-verify-jwt --remote=<project-ref>
+   npx supabase secrets set BACKUP_TOKEN=<64 hex chars> --remote=<project-ref>
+   gh secret set BACKUP_TOKEN          # the same value
+   ```
+3. **Table access.** Run `supabase/backup-grants.sql` once in the SQL editor: this project does not give the
+   service role SELECT on its tables by default, and without it the backup stops with "permission denied".
+4. **Run it once by hand.** Actions → "Off-site backup" → Run workflow. It should finish green and
    list a `wakeel-pro-backup-N` artifact.
 5. **Test a restore** (below) once, so you know it works before you need it.
 

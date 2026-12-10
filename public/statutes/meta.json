@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-29T12:47:21.756Z",
+  "generatedAt": "2026-12-10T15:35:06.576Z",
   "sources": [
     {
       "id": "federal",
@@ -7,31 +7,32 @@
       "name": "Pakistan Code",
       "site": "https://pakistancode.gov.pk/english/",
       "status": "ok",
-      "count": 1036,
+      "count": 1037,
       "withPdf": 1036,
-      "checkedAt": "2026-11-29T12:47:21.756Z",
-      "updatedAt": "2026-11-29T12:47:21.756Z"
+      "checkedAt": "2026-12-10T15:35:06.576Z",
+      "updatedAt": "2026-12-10T15:35:06.576Z"
     },
     {
       "id": "punjab",
       "province": "Punjab",
       "name": "Punjab Code",
       "site": "https://punjabcode.punjab.gov.pk/",
-      "status": "unreachable",
-      "error": "https://punjabcode.punjab.gov.pk did not answer (UND_ERR_CONNECT_TIMEOUT)",
-      "count": 0,
+      "status": "ok",
+      "count": 748,
       "withPdf": 0,
-      "checkedAt": "2026-11-29T12:47:21.756Z"
+      "checkedAt": "2026-12-10T15:35:06.576Z",
+      "updatedAt": "2026-12-10T15:35:06.576Z"
     },
     {
       "id": "sindh",
       "province": "Sindh",
       "name": "Sindh Code",
       "site": "https://sindhlaws.gov.pk/",
-      "status": "ok",
+      "status": "failed",
+      "error": "HTTP 503 for /Chrono.aspx",
       "count": 1531,
       "withPdf": 1525,
-      "checkedAt": "2026-11-29T12:47:21.756Z",
+      "checkedAt": "2026-12-10T15:35:06.576Z",
       "updatedAt": "2026-11-29T12:47:21.756Z"
     },
     {
@@ -42,8 +43,8 @@
       "status": "ok",
       "count": 577,
       "withPdf": 574,
-      "checkedAt": "2026-11-29T12:47:21.756Z",
-      "updatedAt": "2026-11-29T12:47:21.756Z"
+      "checkedAt": "2026-12-10T15:35:06.576Z",
+      "updatedAt": "2026-12-10T15:35:06.576Z"
     },
     {
       "id": "balochistan",
@@ -51,10 +52,10 @@
       "name": "Balochistan Code",
       "site": "https://balochistancode.gob.pk/",
       "status": "ok",
-      "count": 1827,
+      "count": 1835,
       "withPdf": 1827,
-      "checkedAt": "2026-11-29T12:47:21.756Z",
-      "updatedAt": "2026-11-29T12:47:21.756Z"
+      "checkedAt": "2026-12-10T15:35:06.576Z",
+      "updatedAt": "2026-12-10T15:35:06.576Z"
     }
   ]
 }
