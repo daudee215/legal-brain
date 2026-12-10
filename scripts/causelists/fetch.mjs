@@ -41,7 +41,8 @@ export const COURTS = [
   { id: 'phc-dikhan', fetch: (d) => fetchPhc(d, { court: 'phc-dikhan' }) },
   { id: 'phc-mingora', fetch: (d) => fetchPhc(d, { court: 'phc-mingora' }) },
   { id: 'phc-bannu', fetch: (d) => fetchPhc(d, { court: 'phc-bannu' }) },
-  { id: 'sc', fetch: (d) => fetchSc(d) },
+  // scp.gov.pk answers 403 to GitHub's servers abroad (checked 11 Dec 2026); fetched by the Pakistan runner.
+  { id: 'sc', pk: true, fetch: (d) => fetchSc(d) },
   { id: 'fcc', fetch: (d) => fetchFcc(d) },
   { id: 'shc', fetch: (d) => fetchShc(d) },
   { id: 'lhc', pk: true, fetch: (d) => fetchLhc(d) },
