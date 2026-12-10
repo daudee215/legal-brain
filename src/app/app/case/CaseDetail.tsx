@@ -87,7 +87,7 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
 
   if (!data) return <Loading />;
   const { c } = data;
-  if (!c) return <EmptyState title="Case not found" action={<Link href="/app/cases/">Back to cases</Link>} />;
+  if (!c) return <EmptyState title={tr('case.notFound')} action={<Link href="/app/cases/">{tr('case.back')}</Link>} />;
   const { court, client, fee } = data;
   const docs = db.docs.filter((d) => d.caseId === c.id);
   const inCloud = getMode() === 'cloud';
@@ -103,19 +103,19 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
         errors.push(big);
         continue;
       }
-      const label = `${inCloud ? 'Uploading' : 'Saving'} ${f.name}${list.length > 1 ? ` (${i + 1} of ${list.length})` : ''}`;
+      const label = `${tr(inCloud ? 'case.uploading' : 'case.saving', { name: f.name })}${list.length > 1 ? tr('case.ofN', { i: i + 1, n: list.length }) : ''}`;
       setUpBusy(`${label}…`);
       try {
         const r = await uploadDocument(f, { folder: 'Pleadings', caseId: id, uploadedBy: member.id }, (p) => setUpBusy(`${label} · ${Math.round(p * 100)}%`));
         done++;
         if (r.shared === 'pending') pending++;
       } catch (e) {
-        errors.push(e instanceof Error ? e.message : `Could not save ${f.name}.`);
+        errors.push(e instanceof Error ? e.message : tr('case.couldNotSave', { name: f.name }));
       }
     }
     setUpBusy(null);
     if (errors.length) setUpErr(errors.join(' '));
-    if (done) toast.show(pending ? 'Saved on this device · not yet uploaded — will retry when online' : inCloud ? 'File shared with your chamber' : 'File saved');
+    if (done) toast.show(tr(pending ? 'case.savedPending' : inCloud ? 'case.savedShared' : 'case.savedFile'));
   }
   const notes = db.diary.filter((d) => d.caseId === c.id).sort((a, b) => (a.date < b.date ? 1 : -1));
   const members = db.chamber.members.filter((m) => c.assignedTo.includes(m.id));
@@ -126,25 +126,25 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
   const daysToNext = c.nextHearing ? daysBetween(today, pktDateKey(c.nextHearing)) : null;
 
   const tabs: { key: Tab; label: string; count?: number; icon: typeof Gavel }[] = [
-    { key: 'overview', label: 'Overview', icon: Gavel },
-    { key: 'hearings', label: 'Hearings', count: hearings.length, icon: CalendarClock },
-    { key: 'documents', label: 'Documents', count: docs.length, icon: FileText },
-    { key: 'notes', label: 'Notes', count: notes.length, icon: NotebookPen },
-    ...(seeFees ? [{ key: 'fees' as Tab, label: 'Fees', icon: Wallet }] : []),
+    { key: 'overview', label: tr('case.tab.overview'), icon: Gavel },
+    { key: 'hearings', label: tr('case.tab.hearings'), count: hearings.length, icon: CalendarClock },
+    { key: 'documents', label: tr('case.tab.documents'), count: docs.length, icon: FileText },
+    { key: 'notes', label: tr('case.tab.notes'), count: notes.length, icon: NotebookPen },
+    ...(seeFees ? [{ key: 'fees' as Tab, label: tr('case.tab.fees'), icon: Wallet }] : []),
   ];
   const active = tabs.some((t) => t.key === tab) ? tab : 'overview';
 
   return (
     <div className="space-y-6">
       <Link href="/app/cases/" className="group inline-flex items-center gap-1 text-sm text-ink-soft hover:text-ink">
-        <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-0.5" /> All cases
+        <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-0.5" /> {tr('case.allCases')}
       </Link>
 
       <section className="relative isolate overflow-hidden rounded-3xl bg-night p-6 text-ivory shadow-xl shadow-night/20 sm:p-8">
         <div className="pointer-events-none absolute -right-20 -top-20 -z-10 h-72 w-72 rounded-full bg-bronze/25 blur-3xl" aria-hidden />
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge status={c.status} />
-          <Badge tone="bronze">{c.category}</Badge>
+          <Badge tone="bronze">{tr(`cat.${c.category}`, undefined, c.category)}</Badge>
           {/* On the dark header the badge sits on a light pill, to keep its contrast. */}
           <span className="inline-flex rounded-full bg-ivory empty:hidden">
             <LockBadge item={c} />
@@ -154,20 +154,20 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
         <h1 className="mt-3 text-2xl font-bold text-ivory sm:text-3xl">{c.title}</h1>
         <dl className="mt-5 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <dt className="text-ivory/50">Court</dt>
+            <dt className="text-ivory/50">{tr('case.court')}</dt>
             <dd>{court?.name}</dd>
           </div>
           <div>
-            <dt className="text-ivory/50">Judge / Bench</dt>
+            <dt className="text-ivory/50">{tr('case.judge')}</dt>
             <dd>{c.judge}</dd>
           </div>
           <div>
-            <dt className="text-ivory/50">Stage</dt>
+            <dt className="text-ivory/50">{tr('case.stage')}</dt>
             <dd>{c.stage}</dd>
           </div>
           <div>
-            <dt className="text-ivory/50">Next hearing</dt>
-            <dd className="font-semibold text-bronze-soft">{c.nextHearing ? `${formatPk(c.nextHearing)}, ${formatTime(c.nextHearing)}` : 'Not fixed'}</dd>
+            <dt className="text-ivory/50">{tr('case.next')}</dt>
+            <dd className="font-semibold text-bronze-soft">{c.nextHearing ? `${formatPk(c.nextHearing)}, ${formatTime(c.nextHearing)}` : tr('case.notFixed')}</dd>
           </div>
         </dl>
         <div className="mt-6 flex flex-wrap items-center gap-3">
@@ -176,7 +176,7 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
               onClick={() => setRecording(true)}
               className="inline-flex items-center gap-2 rounded-lg bg-bronze px-4 py-2 text-sm font-medium text-ivory shadow-sm shadow-bronze/30 transition hover:-translate-y-0.5 hover:bg-bronze/90"
             >
-              <ClipboardCheck className="h-4 w-4" /> Record outcome
+              <ClipboardCheck className="h-4 w-4" /> {tr('case.recordOutcome')}
             </button>
           )}
           {canEditCase && (
@@ -194,10 +194,10 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
               href={caseStatusLink(court.id, c.caseNo)?.href ?? court.statusUrl}
               target="_blank"
               rel="noopener noreferrer"
-              title={caseStatusLink(court.id, c.caseNo) ? 'Opens the court’s own record of this case number' : undefined}
+              title={caseStatusLink(court.id, c.caseNo) ? tr('case.statusTitle') : undefined}
               className="inline-flex items-center gap-2 rounded-lg bg-ivory px-4 py-2 text-sm font-medium text-night transition hover:-translate-y-0.5"
             >
-              {caseStatusLink(court.id, c.caseNo)?.label ?? `Check status on ${court.shortName} website`} <ExternalLink className="h-4 w-4" />
+              {caseStatusLink(court.id, c.caseNo) ? tr(`case.statusLink.${court.id}`, undefined, caseStatusLink(court.id, c.caseNo)!.label) : tr('case.checkOn', { court: court.shortName })} <ExternalLink className="h-4 w-4" />
             </a>
           )}
           {cloud && can(role, 'cases.edit') && (
@@ -214,17 +214,17 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
           )}
           {daysToNext !== null && daysToNext >= 0 && (
             <span className="rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs text-ivory/80">
-              {daysToNext === 0 ? 'Listed today' : daysToNext === 1 ? 'Listed tomorrow' : `Listed in ${daysToNext} days`}
+              {daysToNext === 0 ? tr('case.listedToday') : daysToNext === 1 ? tr('case.listedTomorrow') : tr('case.listedIn', { n: daysToNext })}
             </span>
           )}
           <span className="rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs text-ivory/80">
-            {daysBetween(c.filedOn, today)} days since filing
+            {tr('case.sinceFiling', { n: daysBetween(c.filedOn, today) })}
           </span>
         </div>
       </section>
 
       <div className="scrollbar-thin -mx-4 overflow-x-auto px-4 lg:mx-0 lg:px-0">
-        <div role="tablist" aria-label="Case sections" className="flex w-max gap-1 rounded-xl border border-line bg-paper p-1 text-sm">
+        <div role="tablist" aria-label={tr('case.sections')} className="flex w-max gap-1 rounded-xl border border-line bg-paper p-1 text-sm">
           {tabs.map((t) => {
             const Icon = t.icon;
             const on = active === t.key;
@@ -254,25 +254,25 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
             <div className="space-y-6">
               {c.result && (
                 <Card className="border-ok/40 bg-ok/5">
-                  <CardTitle>Result</CardTitle>
+                  <CardTitle>{tr('case.result')}</CardTitle>
                   <p>{c.result}</p>
                 </Card>
               )}
               <Card>
-                <CardTitle action={<button onClick={() => setTab('hearings')} className="text-sm text-bronze hover:underline">All hearings</button>}>Latest proceedings</CardTitle>
+                <CardTitle action={<button onClick={() => setTab('hearings')} className="text-sm text-bronze hover:underline">{tr('case.allHearings')}</button>}>{tr('case.latest')}</CardTitle>
                 {hearings[0] ? (
                   <div>
                     <p className="text-sm font-semibold">{formatPk(hearings[0].date)}</p>
                     <p className="mt-1 font-reading">{hearings[0].proceedings}</p>
-                    {hearings[0].nextDate && <p className="mt-2 text-xs text-ink-soft">Adjourned to {formatPk(hearings[0].nextDate)}</p>}
+                    {hearings[0].nextDate && <p className="mt-2 text-xs text-ink-soft">{tr('case.adjournedTo', { date: formatPk(hearings[0].nextDate) })}</p>}
                   </div>
                 ) : (
-                  <EmptyState title="No hearings recorded yet" />
+                  <EmptyState title={tr('case.noHearings')} />
                 )}
               </Card>
               {notes[0] && (
                 <Card>
-                  <CardTitle action={<button onClick={() => setTab('notes')} className="text-sm text-bronze hover:underline">All notes</button>}>Latest note</CardTitle>
+                  <CardTitle action={<button onClick={() => setTab('notes')} className="text-sm text-bronze hover:underline">{tr('case.allNotes')}</button>}>{tr('case.latestNote')}</CardTitle>
                   <p>{notes[0].text}</p>
                   <p className="mt-1 text-xs text-ink-soft">{formatPk(notes[0].date)}</p>
                 </Card>
@@ -295,7 +295,7 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
                   ) : undefined
                 }
               >
-                Client
+                {tr('case.client')}
               </CardTitle>
               {client ? (
                 <div className="flex items-start gap-3 text-sm">
@@ -315,18 +315,18 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
                   </div>
                 </div>
               ) : (
-                <p className="text-sm text-ink-soft">No client linked.</p>
+                <p className="text-sm text-ink-soft">{tr('case.noClient')}</p>
               )}
               <p className="mt-5 flex items-center gap-1.5 text-xs uppercase tracking-wide text-ink-soft">
-                <Users className="h-3.5 w-3.5" /> Assigned
+                <Users className="h-3.5 w-3.5" /> {tr('case.assigned')}
               </p>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {members.map((m) => (
                   <Badge key={m.id}>{m.name}</Badge>
                 ))}
               </div>
-              <p className="mt-5 text-xs text-ink-soft">Filed on {formatPk(c.filedOn)}</p>
-              <p className="mt-5 text-xs uppercase tracking-wide text-ink-soft">Share with client</p>
+              <p className="mt-5 text-xs text-ink-soft">{tr('case.filedOn', { date: formatPk(c.filedOn) })}</p>
+              <p className="mt-5 text-xs uppercase tracking-wide text-ink-soft">{tr('case.shareClient')}</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 <StatusSheetLink caseId={c.id} />
                 <CaseStatusButton caseId={c.id} className={btn.ghost} />
@@ -338,16 +338,16 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
 
         {active === 'hearings' && (
           <Card>
-            <CardTitle>Hearing history</CardTitle>
+            <CardTitle>{tr('case.history')}</CardTitle>
             {hearings.length === 0 ? (
-              <EmptyState title="No hearings recorded yet" />
+              <EmptyState title={tr('case.noHearings')} />
             ) : (
               <ol className="relative space-y-6 border-l-2 border-line pl-6">
                 {c.nextHearing && pktDateKey(c.nextHearing) >= today && (
                   <li className="relative">
                     <span className="absolute -left-[31px] top-1 h-3.5 w-3.5 rounded-full border-2 border-paper bg-bronze ring-4 ring-bronze/20" />
                     <p className="text-sm font-semibold text-bronze">
-                      {formatPk(c.nextHearing)} · {formatTime(c.nextHearing)} — upcoming
+                      {formatPk(c.nextHearing)} · {formatTime(c.nextHearing)} — {tr('case.upcoming')}
                     </p>
                     <p className="text-sm text-ink-soft">{c.stage}</p>
                   </li>
@@ -359,7 +359,7 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
                       <div className="min-w-0">
                         <p className="text-sm font-semibold">{formatPk(h.date)}</p>
                         <p className="font-reading text-sm">{h.proceedings}</p>
-                        {h.nextDate && <p className="text-xs text-ink-soft">Next date: {formatPk(h.nextDate)}</p>}
+                        {h.nextDate && <p className="text-xs text-ink-soft">{tr('case.nextDate', { date: formatPk(h.nextDate) })}</p>}
                       </div>
                       {canEditCase && (
                         <button
@@ -388,12 +388,12 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
                   <ScanButton caseId={id} onSaved={toast.show} />
                   {canUpload && (
                     <label className="inline-flex cursor-pointer items-center gap-1.5 text-sm text-bronze hover:underline">
-                      <UploadCloud className="h-4 w-4" aria-hidden /> Upload file
+                      <UploadCloud className="h-4 w-4" aria-hidden /> {tr('case.upload')}
                       <input
                         type="file"
                         multiple
                         className="sr-only"
-                        aria-label="Upload a file to this case"
+                        aria-label={tr('case.uploadAria')}
                         disabled={!!upBusy}
                         onChange={(e) => {
                           void addFiles(Array.from(e.target.files ?? []));
@@ -403,12 +403,12 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
                     </label>
                   )}
                   <Link href="/app/documents/" className="text-sm text-bronze hover:underline">
-                    Open documents
+                    {tr('case.openDocs')}
                   </Link>
                 </span>
               }
             >
-              Files
+              {tr('case.files')}
             </CardTitle>
             {upBusy && (
               <p className="mb-3 inline-flex items-center gap-2 text-sm text-ink-soft" role="status">
@@ -417,7 +417,7 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
             )}
             {upErr && <p className="mb-3 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">{upErr}</p>}
             {docs.length === 0 ? (
-              <EmptyState title="No files yet" body="Pleadings, orders and evidence for this case will appear here." />
+              <EmptyState title={tr('case.noFiles')} body={tr('case.noFilesBody')} />
             ) : (
               <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {docs.map((d) => (
@@ -441,8 +441,8 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
                           type="button"
                           className="rounded-lg p-1.5 text-ink-soft transition hover:bg-line/50 hover:text-ink"
                           onClick={() => void files.open(d)}
-                          aria-label={`Open ${d.name}`}
-                          title="Open"
+                          aria-label={tr('case.openName', { name: d.name })}
+                          title={tr('case.open')}
                         >
                           {files.fetching === d.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <ExternalLink className="h-4 w-4" />}
                         </button>
@@ -450,8 +450,8 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
                           type="button"
                           className="rounded-lg p-1.5 text-ink-soft transition hover:bg-line/50 hover:text-ink"
                           onClick={() => void files.download(d)}
-                          aria-label={`Download ${d.name}`}
-                          title="Download"
+                          aria-label={tr('case.downloadName', { name: d.name })}
+                          title={tr('case.download')}
                         >
                           <Download className="h-4 w-4" />
                         </button>
@@ -466,9 +466,9 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
 
         {active === 'notes' && (
           <Card>
-            <CardTitle action={<Link href="/app/diary/" className="text-sm text-bronze hover:underline">Diary</Link>}>Notes</CardTitle>
+            <CardTitle action={<Link href="/app/diary/" className="text-sm text-bronze hover:underline">{tr('case.diary')}</Link>}>{tr('case.notes')}</CardTitle>
             {notes.length === 0 ? (
-              <EmptyState title="No diary notes for this case" />
+              <EmptyState title={tr('case.noNotes')} />
             ) : (
               <ul className="space-y-4">
                 {notes.map((n) => (
@@ -508,12 +508,12 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
                     <Pencil className="h-4 w-4" aria-hidden /> {tr('edit.fee.button', undefined, 'Edit agreed fee')}
                   </button>
                   <button className={btn.primary} onClick={() => { setPayFor(null); setPaying((v) => !v); }} aria-expanded={paying}>
-                    <Plus className="h-4 w-4" /> Record payment
+                    <Plus className="h-4 w-4" /> {tr('case.recordPayment')}
                   </button>
                 </span>
               }
             >
-              Fees
+              {tr('case.fees')}
             </CardTitle>
             {paying && (
               <PaymentForm
@@ -530,14 +530,14 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
               />
             )}
             {!fee ? (
-              <EmptyState title="No fee recorded" body="Record the fee agreed with the client to track payments against it." />
+              <EmptyState title={tr('case.noFee')} body={tr('case.noFeeBody')} />
             ) : (
               <>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                   {[
-                    ['Agreed', fee.agreed, ''],
-                    ['Received', fee.received, 'text-ok'],
-                    ['Outstanding', fee.outstanding, fee.outstanding ? 'text-danger' : 'text-ok'],
+                    [tr('case.agreed'), fee.agreed, ''],
+                    [tr('case.received'), fee.received, 'text-ok'],
+                    [tr('case.outstanding'), fee.outstanding, fee.outstanding ? 'text-danger' : 'text-ok'],
                   ].map(([label, v, cls]) => (
                     <div key={label as string} className="rounded-xl border border-line bg-cream/50 p-4">
                       <p className="text-xs uppercase tracking-wide text-ink-soft">{label}</p>
@@ -547,7 +547,7 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
                 </div>
                 <div className="mt-5">
                   <div className="mb-1 flex justify-between text-xs text-ink-soft">
-                    <span>Collected</span>
+                    <span>{tr('case.collected')}</span>
                     <span className="tabular-nums">{Math.round((fee.received / Math.max(1, fee.agreed)) * 100)}%</span>
                   </div>
                   <div className="h-2.5 overflow-hidden rounded-full bg-line/60">
@@ -559,16 +559,16 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
                     />
                   </div>
                 </div>
-                <h3 className="mb-2 mt-6 font-sans text-xs font-semibold uppercase tracking-wide text-ink-soft">Payments</h3>
+                <h3 className="mb-2 mt-6 font-sans text-xs font-semibold uppercase tracking-wide text-ink-soft">{tr('case.payments')}</h3>
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="border-b border-line text-left text-xs text-ink-soft">
-                        <th className="py-2 font-medium">Date</th>
-                        <th className="py-2 font-medium">Mode</th>
-                        <th className="py-2 font-medium">Note</th>
-                        <th className="py-2 text-right font-medium">Amount</th>
-                        <th className="py-2 text-right font-medium"><span className="sr-only">Receipt</span></th>
+                        <th className="py-2 font-medium">{tr('case.date')}</th>
+                        <th className="py-2 font-medium">{tr('case.mode')}</th>
+                        <th className="py-2 font-medium">{tr('case.note')}</th>
+                        <th className="py-2 text-right font-medium">{tr('case.amount')}</th>
+                        <th className="py-2 text-right font-medium"><span className="sr-only">{tr('case.receipt')}</span></th>
                       </tr>
                     </thead>
                     <tbody>
