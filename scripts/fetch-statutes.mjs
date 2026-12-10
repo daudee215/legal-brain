@@ -33,6 +33,7 @@ import {
   balochistanPdf,
   finalise,
   kpPdf,
+  punjabPdf,
   pakistanCodePdf,
   parseArtList,
   parseBalochistan,
@@ -129,8 +130,9 @@ export const SOURCES = [
     province: 'Punjab',
     name: 'Punjab Code',
     site: 'https://punjabcode.punjab.gov.pk/',
-    // same listing software as the KP Code; layout checked on an archived copy only (the site is not reachable from here)
+    // same listing software as the KP Code; answers only from inside Pakistan
     list: () => pageThrough((offset) => `${PUNJAB_BASE}en/alphabetical/all/50/${offset}`, PUNJAB_BASE, 50),
+    pdfFrom: punjabPdf,
   },
   {
     id: 'sindh',

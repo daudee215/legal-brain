@@ -253,6 +253,12 @@ export function kpPdf(html) {
   return m ? m[1] : undefined;
 }
 
+/** The official PDF linked from a Punjab Code law page (en/show_article/<id>): uploads/articles/<NAME>.doc.pdf. */
+export function punjabPdf(html) {
+  const m = html.match(/href="(https?:\/\/punjabcode\.punjab\.gov\.pk\/uploads\/articles\/[^"]+\.pdf)"/i);
+  return m ? m[1] : undefined;
+}
+
 /* ------------------------------------------------- Balochistan ------------------------------------------------- */
 
 export const BALOCHISTAN_BASE = 'https://balochistancode.gob.pk/';

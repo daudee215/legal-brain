@@ -9,6 +9,7 @@ import {
   finalise,
   kindOf,
   kpPdf,
+  punjabPdf,
   pakistanCodePdf,
   parseArtList,
   parseBalochistan,
@@ -125,6 +126,12 @@ describe('KP Code and Punjab Code listings (real pages, trimmed)', () => {
       url: 'https://kpcode.kp.gov.pk/homepage/lawDetails/1624',
     });
     expect(kpPdf(fx('kp-law.html'))).toBe('https://kpcode.kp.gov.pk/uploads/The_KP_Aasan_Karobar_Act_2025.pdf');
+  });
+
+  it('Punjab: the official PDF linked from a law page', () => {
+    const page = '<a href="https://punjabcode.punjab.gov.pk/en/home">Home</a> <a target="_blank" href="https://punjabcode.punjab.gov.pk/uploads/articles/THE_PUNJAB_RENTED_PREMISES_ACT_2009.doc.pdf">Download</a>';
+    expect(punjabPdf(page)).toBe('https://punjabcode.punjab.gov.pk/uploads/articles/THE_PUNJAB_RENTED_PREMISES_ACT_2009.doc.pdf');
+    expect(punjabPdf('<a href="https://example.com/x.pdf">x</a>')).toBeUndefined();
   });
 
   it('Punjab: capitals tidied, Ordinance recognised', () => {
