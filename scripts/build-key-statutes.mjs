@@ -1,6 +1,6 @@
 /**
  * Full official text, every section, of the key statutes the app links to (src/data/library.ts).
- * Source: the official Pakistan Code PDFs (pakistancode.gov.pk), government publications of the law itself.
+ * Source: the official Pakistan Code and Punjab Code PDFs, government publications of the law itself.
  *
  *   node scripts/build-key-statutes.mjs            # download (cached in .cache/statutes-full) and build
  *
@@ -19,6 +19,7 @@ export const KEY_STATUTES = [
   { id: 'cpc-1908', title: 'Code of Civil Procedure, 1908', pdf: 'https://pakistancode.gov.pk/pdffiles/administrator6598dabbad120033d4d42d717dcf9755.pdf' },
   { id: 'qso-1984', title: 'Qanun-e-Shahadat Order, 1984', pdf: 'https://pakistancode.gov.pk/pdffiles/administrator01031a2c8cddc523d08a0df0ec37d7d0.pdf' },
   { id: 'limitation-1908', title: 'Limitation Act, 1908', pdf: 'https://pakistancode.gov.pk/pdffiles/administrator3294e35255f255ea96b3356091fb4844.pdf' },
+  { id: 'punjab-rent-2009', title: 'Punjab Rented Premises Act, 2009', pdf: 'https://punjabcode.punjab.gov.pk/uploads/articles/THE_PUNJAB_RENTED_PREMISES_ACT_2009.doc.pdf' },
   { id: 'family-courts-1964', title: 'Family Courts Act, 1964', pdf: 'https://pakistancode.gov.pk/pdffiles/administratorf08eaec19066a65a1b82cb4ad49feb4d.pdf' },
 ];
 

@@ -69,7 +69,7 @@ export function FullStatute({ data, constitutional }: { data: FullStatuteText; c
       <Card>
         <p className="text-sm">
           <span className="font-semibold">Full official text</span>, {data.sections.length.toLocaleString()}{' '}
-          {constitutional ? 'articles and schedules' : 'sections, orders and schedules'}, taken from the Pakistan Code PDF on {data.fetchedAt}. Amendment
+          {constitutional ? 'articles and schedules' : 'sections, orders and schedules'}, taken from the official {data.source.includes('punjabcode') ? 'Punjab Code' : 'Pakistan Code'} PDF on {data.fetchedAt}. Amendment
           footnotes are left out; check the{' '}
           <a href={data.source} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 text-bronze hover:underline">
             official PDF <ExternalLink className="h-3 w-3" aria-hidden />
