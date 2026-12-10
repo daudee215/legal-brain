@@ -26,6 +26,10 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || vars.PK_RUNNER == 'on'
     runs-on: [self-hosted, pakistan]
     timeout-minutes: 20
+    # The Windows PC runner blocks PowerShell scripts (execution policy); cmd works there and on any machine.
+    defaults:
+      run:
+        shell: cmd
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
