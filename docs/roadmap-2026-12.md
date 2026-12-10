@@ -15,8 +15,8 @@ saves them time every day.
 
 ## Month 2 (Jan): pilots
 - [ ] Onboard Arooj's chamber plus 3–5 pilot lawyers (Lahore, Islamabad, Peshawar, Karachi). Weekly feedback call.
-- [ ] In-app "report a problem / suggest" button feeding the admin page.
-- [ ] Usage numbers on the admin page (active chambers, cases, hearings added) with no tracking of content.
+- [x] In-app "report a problem / suggest" button feeding the admin page (live 10 Dec).
+- [x] Usage numbers on the admin page (active users, cases and hearings per chamber; already there).
 
 ## Month 3 (Feb): getting paid
 - [ ] Business registration: NTN (FBR IRIS), bank account in the business name.
@@ -44,7 +44,7 @@ saves them time every day.
 
 ## Month 8 (Jul): research depth
 - [ ] Full-text search inside judgments (not just titles and summaries), with court / year / statute filters.
-- [ ] Each judgment shows the cases it cites and the later cases that cite it.
+- [x] Each judgment shows the cases it cites and the later cases that cite it (10 Dec).
 - [ ] AI answers grounded in our judgments, always with links.
 
 ## Month 9 (Aug): phone

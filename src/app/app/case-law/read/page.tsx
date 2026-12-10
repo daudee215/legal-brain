@@ -10,6 +10,7 @@ import { JudgmentLockedError } from '../../../../lib/caselawLock';
 import { formatPk } from '../../../../lib/dates';
 import { listStatutes } from '../../../../lib/repo';
 import { BookmarkButton } from '../../../../components/caselaw/BookmarkButton';
+import { CitationLinks } from '../../../../components/caselaw/CitationLinks';
 import { useData } from '../../../../lib/useData';
 import { findCitations } from '../../../../lib/citations';
 import { citedHref } from '../../../../lib/precedents';
@@ -207,6 +208,7 @@ export default function ReadJudgmentPage() {
           </Card>
         </div>
         <aside className="space-y-6">
+          <CitationLinks judgmentId={j.id} citation={j.citation} body={text.body} />
           {j.judges.length > 0 && (
             <Card>
               <h2 className="mb-2 text-lg font-semibold">Bench</h2>
