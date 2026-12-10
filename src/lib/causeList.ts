@@ -127,7 +127,14 @@ export interface CaseNo {
   year: string;
 }
 
-const NUM = /(\d{1,6})(?:\s*-\s*([a-z]{1,2})\b)?\s*(?:\/|-|\bof\b)\s*((?:19|20)\d{2})\b/gi;
+// "20185/2026", "20185 of 2026", or the short "20185/26" lawyers often type (accepted only after a known case type).
+const NUM = /(\d{1,6})(?:\s*-\s*([a-z]{1,2})\b)?\s*(?:(?:\/|-|\bof\b)\s*((?:19|20)\d{2})\b|\/\s*(\d{2})\b(?![/\d-]))/gi;
+
+/** "26" → "2026"; a year more than one ahead of this one is read as last century ("98" → "1998"). */
+function fullYear(yy: string): string {
+  const n = Number(yy);
+  return String(n <= (new Date().getFullYear() % 100) + 1 ? 2000 + n : 1900 + n);
+}
 
 function squash(s: string): string {
   let t = s.toLowerCase().replace(/[^a-z]/g, '');
@@ -160,7 +167,7 @@ function build(prefix: string, m: RegExpExecArray): CaseNo {
     families: all.length ? all : [raw],
     number: String(Number(m[1])),
     suffix,
-    year: m[3],
+    year: m[3] ?? fullYear(m[4]),
   };
 }
 
@@ -170,7 +177,9 @@ function findCaseNos(line: string): CaseNo[] {
   let from = 0;
   NUM.lastIndex = 0;
   for (let m = NUM.exec(line); m; m = NUM.exec(line)) {
-    out.push(build(line.slice(from, m.index), m));
+    const prefix = line.slice(from, m.index);
+    if (m[4] && familiesOf(prefix).families.length === 0) continue;
+    out.push(build(prefix, m));
     from = m.index + m[0].length;
   }
   return out;

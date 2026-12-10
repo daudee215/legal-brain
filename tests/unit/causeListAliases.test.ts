@@ -152,3 +152,18 @@ describe('case-type aliases', () => {
     expect(by('f')).toBeUndefined(); // a criminal miscellaneous application is not a bail application
   });
 });
+
+describe('two-digit years', () => {
+  const same = (a: string, b: string) => sameCaseNo(parseCaseNo(a), parseCaseNo(b));
+  it('reads "/26" after a known case type as 2026', () => {
+    expect(same('WP 20185/26', 'Writ Petition 20185/2026')).toBe(true);
+    expect(same('Crl. Rev. 35173/21', 'Crl. Revision 35173/2021')).toBe(true);
+    expect(same('Crl. Misc. 1234-B/26', 'Crl. Misc. 1234-B/2026')).toBe(true);
+    expect(parseCaseNo('C.R. 15/98')?.year).toBe('1998');
+  });
+  it('ignores short years after unknown words and inside dates', () => {
+    expect(parseCaseNo('under section 302/34 PPC')).toBeNull();
+    expect(parseCaseNo('hearing on 12/10/2026')?.year).toBe('2026');
+    expect(same('WP 20185/25', 'Writ Petition 20185/2026')).toBe(false);
+  });
+});
