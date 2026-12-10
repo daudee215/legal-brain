@@ -4,6 +4,7 @@ import { AlertTriangle, Bug, Building2, Loader2, RefreshCw, UserPlus, Users } fr
 import { useCallback, useEffect, useState } from 'react';
 import { AdminAiCard } from '../../../components/assistant/AdminAiCard';
 import { AdminLibraryCard } from '../../../components/library/AdminLibraryCard';
+import { AdminFeedbackCard } from '../../../components/admin/AdminFeedbackCard';
 import { AdminPaymentsCard } from '../../../components/admin/AdminPaymentsCard';
 import { useCloud } from '../../../components/shell/CloudProvider';
 import { btn, Card, CardTitle, PageHeader, StatTile } from '../../../components/ui';
@@ -169,6 +170,7 @@ export default function AdminPage() {
             </Card>
           </div>
 
+          <AdminFeedbackCard />
           <AdminPaymentsCard />
 
           <AdminAiCard />

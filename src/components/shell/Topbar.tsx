@@ -1,7 +1,7 @@
 'use client';
 
 import { AnimatePresence, motion } from 'framer-motion';
-import { Cloud, CloudOff, Languages, Lock, LogOut, Menu, Moon, RefreshCw, Search, ShieldCheck, Sun, UserRound } from 'lucide-react';
+import { Cloud, CloudOff, Languages, Lock, LogOut, Menu, MessageSquarePlus, Moon, RefreshCw, Search, ShieldCheck, Sun, UserRound } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { amIAdmin } from '../../lib/cloud/admin';
@@ -11,6 +11,8 @@ import { useLang } from '../../lib/i18n';
 import type { Role } from '../../types';
 import { NAV, isActive, navLabelKey } from './nav';
 import { AppLockSettings } from './AppLockSettings';
+import { FeedbackDialog } from './FeedbackDialog';
+import { useToast } from '../ui/Toast';
 import { TwoStepSettings } from './TwoStepSettings';
 import { NotificationsMenu } from './Notifications';
 import { useRole } from './RoleProvider';
@@ -133,6 +135,8 @@ function AccountMenu({ initials, name }: { initials: string; name: string }) {
   const { plan } = useRole();
   const { t } = useLang();
   const [open, setOpen] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const toast = useToast();
   const [lockOpen, setLockOpen] = useState(false);
   const [twoStepOpen, setTwoStepOpen] = useState(false);
   const [admin, setAdmin] = useState(false);
@@ -221,6 +225,17 @@ function AccountMenu({ initials, name }: { initials: string; name: string }) {
           >
             <ShieldCheck className="h-4 w-4" aria-hidden /> {t('mfa.menu')}
           </button>
+          <button
+            role="menuitem"
+            type="button"
+            onClick={() => {
+              setOpen(false);
+              setFeedbackOpen(true);
+            }}
+            className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-sm text-ink hover:bg-line/50"
+          >
+            <MessageSquarePlus className="h-4 w-4" aria-hidden /> {t('fb.menu')}
+          </button>
           <button role="menuitem" type="button" onClick={() => void out()} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-sm text-danger hover:bg-danger/10">
             <LogOut className="h-4 w-4" aria-hidden /> {t('account.signOut')}
           </button>
@@ -228,6 +243,8 @@ function AccountMenu({ initials, name }: { initials: string; name: string }) {
       )}
       <AppLockSettings open={lockOpen} onClose={() => setLockOpen(false)} />
       <TwoStepSettings open={twoStepOpen} onClose={() => setTwoStepOpen(false)} />
+      <FeedbackDialog open={feedbackOpen} onClose={() => setFeedbackOpen(false)} onSent={() => toast.show(t('fb.sent'))} />
+      {toast.node}
     </div>
   );
 }

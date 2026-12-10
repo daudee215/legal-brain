@@ -5,11 +5,12 @@ Order follows what paying lawyers need first: their data is safe, their courts a
 saves them time every day.
 
 ## Month 1 (Dec): safety and Pakistan-only data
-- [x] Off-site backup actually runs (read-only `backup-read` function, passphrase saved). Needs `backup-grants.sql` run once.
-- [ ] Lahore HC judgments: bulk import from data.lhc.gov.pk (only 199 today). The site was down on 10 Dec; retry.
-- [ ] Lahore HC cause lists (4 seats): adapter exists, never run. This PC as the `pakistan` GitHub runner.
-- [ ] Punjab Code statutes, run from Pakistan (GitHub's servers can't reach it).
-- [ ] Merge the waiting weekly judgment refresh PR.
+- [x] Off-site backup actually runs (read-only `backup-read` function, passphrase saved); restore tested 10 Dec.
+- [x] Lahore HC judgments: bulk import from data.lhc.gov.pk (199 → 1,401 on 10 Dec; the rest downloading).
+- [x] Lahore HC cause lists (4 seats), daily from this PC as the `pakistan` GitHub runner (live 10 Dec).
+- [x] Punjab Code statutes, run from Pakistan (748 laws).
+- [x] Key statutes in full official text, every section (Arooj's request, 10 Dec).
+- [x] Merge the waiting weekly judgment refresh PR.
 - [ ] AI Assistant switched on (needs the AI key as a Supabase secret).
 
 ## Month 2 (Jan): pilots
@@ -19,7 +20,7 @@ saves them time every day.
 
 ## Month 3 (Feb): getting paid
 - [ ] Business registration: NTN (FBR IRIS), bank account in the business name.
-- [ ] Manual payments first: bank transfer / Easypaisa / JazzCash to the business account, upload receipt,
+- [x] Manual payments first (built 10 Dec; prices still to be set): bank transfer / Easypaisa / JazzCash to the business account, upload receipt,
       admin approves, plan switches on. Works before any merchant API.
 - [ ] Then JazzCash / Easypaisa merchant checkout once the merchant accounts are approved.
 - [ ] Invoices with NTN; "buy more AI credits".

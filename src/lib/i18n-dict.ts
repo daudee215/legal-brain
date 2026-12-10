@@ -24,6 +24,7 @@ import { STATUS } from './i18n-status';
 import { ACCOUNT } from './i18n-account';
 import { CAUSE } from './i18n-cause';
 import { LOCK } from './i18n-lock';
+import { FEEDBACK } from './i18n-feedback';
 import { PROMISES } from './i18n-promises';
 import { SAFETY } from './i18n-safety';
 import { SCAN } from './i18n-scan';
@@ -49,6 +50,7 @@ export const DICT = {
   ...CAUSE,
   ...PROMISES,
   ...LOCK,
+  ...FEEDBACK,
   ...STATUS,
   ...ACCOUNT,
   ...MFA,
