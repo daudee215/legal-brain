@@ -70,24 +70,24 @@ function DiaryPageBody({ db }: { db: Snapshot }) {
 
   return (
     <>
-      <PageHeader title="Digital Diary" subtitle="Your court diary — hearings, notes and follow-ups, day by day." />
+      <PageHeader title={t('diary.title')} subtitle={t('diary.subtitle')} />
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,420px)_1fr]">
         <Card className="self-start">
           <div className="mb-3 flex items-center justify-between">
-            <button onClick={() => shift(-1)} className="rounded p-1.5 hover:bg-line" aria-label="Previous month">
+            <button onClick={() => shift(-1)} className="rounded p-1.5 hover:bg-line" aria-label={t('diary.prev')}>
               <ChevronLeft className="h-5 w-5" />
             </button>
             <p className="font-serif text-lg font-semibold">
-              {MONTHS[m]} {y}
+              {t(`month.${m}`, undefined, MONTHS[m])} {y}
             </p>
-            <button onClick={() => shift(1)} className="rounded p-1.5 hover:bg-line" aria-label="Next month">
+            <button onClick={() => shift(1)} className="rounded p-1.5 hover:bg-line" aria-label={t('diary.next')}>
               <ChevronRight className="h-5 w-5" />
             </button>
           </div>
           <div className="grid grid-cols-7 gap-1 text-center text-xs text-ink-soft">
-            {['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map((d) => (
+            {['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map((d, i) => (
               <span key={d} className="py-1">
-                {d}
+                {t(`dayShort.${i}`, undefined, d)}
               </span>
             ))}
             {cells.map((k, i) =>
@@ -114,10 +114,10 @@ function DiaryPageBody({ db }: { db: Snapshot }) {
           </div>
           <p className="mt-3 flex gap-4 text-xs text-ink-soft">
             <span className="inline-flex items-center gap-1">
-              <span className="h-1.5 w-1.5 rounded-full bg-bronze" /> Hearing
+              <span className="h-1.5 w-1.5 rounded-full bg-bronze" /> {t('diary.legendHearing')}
             </span>
             <span className="inline-flex items-center gap-1">
-              <span className="h-1.5 w-1.5 rounded-full bg-night-soft" /> Note
+              <span className="h-1.5 w-1.5 rounded-full bg-night-soft" /> {t('diary.legendNote')}
             </span>
           </p>
         </Card>
@@ -125,11 +125,11 @@ function DiaryPageBody({ db }: { db: Snapshot }) {
         <div className="space-y-6">
           <Card>
             <CardTitle>
-              {weekday(sel)}, {formatPk(sel)}
+              {t(`today.day.${new Date(`${sel}T00:00:00Z`).getUTCDay()}`, undefined, weekday(sel))}, {formatPk(sel)}
             </CardTitle>
-            <h3 className="mb-2 font-sans text-xs font-semibold uppercase tracking-wide text-ink-soft">Hearings</h3>
+            <h3 className="mb-2 font-sans text-xs font-semibold uppercase tracking-wide text-ink-soft">{t('diary.hearings')}</h3>
             {dayHearings.length === 0 ? (
-              <p className="mb-4 text-sm text-ink-soft">No hearings.</p>
+              <p className="mb-4 text-sm text-ink-soft">{t('diary.noHearings')}</p>
             ) : (
               <ul className="mb-4 space-y-2">
                 {dayHearings.map((c) => (
@@ -144,9 +144,9 @@ function DiaryPageBody({ db }: { db: Snapshot }) {
                 ))}
               </ul>
             )}
-            <h3 className="mb-2 font-sans text-xs font-semibold uppercase tracking-wide text-ink-soft">Notes</h3>
+            <h3 className="mb-2 font-sans text-xs font-semibold uppercase tracking-wide text-ink-soft">{t('diary.notes')}</h3>
             {dayNotes.length === 0 ? (
-              <EmptyState title="No notes for this day" />
+              <EmptyState title={t('diary.noNotes')} />
             ) : (
               <ul className="space-y-3">
                 {dayNotes.map((n) => {
@@ -191,7 +191,7 @@ function DiaryPageBody({ db }: { db: Snapshot }) {
             <Card>
               <CardTitle>
                 <span className="inline-flex items-center gap-2">
-                  <NotebookPen className="h-5 w-5 text-bronze" /> Add a note for {formatPk(sel)}
+                  <NotebookPen className="h-5 w-5 text-bronze" /> {t('diary.addFor', { date: formatPk(sel) })}
                 </span>
               </CardTitle>
               <form
@@ -212,10 +212,10 @@ function DiaryPageBody({ db }: { db: Snapshot }) {
                   }
                 }}
               >
-                <textarea rows={3} className={inputCls} placeholder="Comments, follow-ups, feedback…" value={text} onChange={(e) => setText(e.target.value)} aria-label="Note" />
+                <textarea rows={3} className={inputCls} placeholder={t('diary.placeholder')} value={text} onChange={(e) => setText(e.target.value)} aria-label={t('diary.note')} />
                 <div className="flex flex-wrap gap-2">
-                  <select className={`${inputCls} sm:w-auto sm:flex-1`} value={caseId} onChange={(e) => setCaseId(e.target.value)} aria-label="Link to case">
-                    <option value="">Not linked to a case</option>
+                  <select className={`${inputCls} sm:w-auto sm:flex-1`} value={caseId} onChange={(e) => setCaseId(e.target.value)} aria-label={t('diary.link')}>
+                    <option value="">{t('diary.notLinked')}</option>
                     {db.cases.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.title}
@@ -223,7 +223,7 @@ function DiaryPageBody({ db }: { db: Snapshot }) {
                     ))}
                   </select>
                   <button type="submit" className={btn.primary} disabled={!text.trim()}>
-                    Save note
+                    {t('diary.save')}
                   </button>
                 </div>
                 <ShareSwitch shared={shared} onChange={setShared} lockedByCase={lockedByCase} />

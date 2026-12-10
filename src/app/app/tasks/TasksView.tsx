@@ -70,10 +70,10 @@ function TaskItem({ t, today, cases, members, showAssignee, onMsg, onEdit }: { t
     >
       <CheckBox
         done={t.done}
-        label={`${t.done ? 'Reopen' : 'Complete'}: ${t.title}`}
+        label={tr(t.done ? 'tasks.reopen' : 'tasks.complete', { title: t.title })}
         onToggle={() => {
           setTaskDone(t.id, !t.done);
-          if (!t.done) onMsg('Nicely done — task completed');
+          if (!t.done) onMsg(tr('tasks.completed'));
         }}
       />
       <div className="min-w-0 flex-1">
@@ -83,7 +83,7 @@ function TaskItem({ t, today, cases, members, showAssignee, onMsg, onEdit }: { t
           {t.due && (
             <span className={`inline-flex items-center gap-1 ${overdue ? 'font-semibold text-danger' : dueToday ? 'font-semibold text-bronze' : ''}`}>
               {overdue ? <AlertTriangle className="h-3 w-3" aria-hidden /> : <CalendarDays className="h-3 w-3" aria-hidden />}
-              {overdue ? `Overdue · ${formatPk(t.due)}` : dueToday ? 'Due today' : formatPk(t.due)}
+              {overdue ? tr('tasks.overdueOn', { date: formatPk(t.due) }) : dueToday ? tr('tasks.dueToday') : formatPk(t.due)}
             </span>
           )}
           {showAssignee && who && (
@@ -109,10 +109,10 @@ function TaskItem({ t, today, cases, members, showAssignee, onMsg, onEdit }: { t
       </button>
       <button
         className="self-start rounded-md p-1 text-ink-soft opacity-60 transition hover:bg-danger/10 hover:text-danger group-hover:opacity-100"
-        aria-label={`Delete task: ${t.title}`}
+        aria-label={tr('tasks.deleteAria', { title: t.title })}
         onClick={() => {
           deleteTask(t.id);
-          onMsg('Task deleted');
+          onMsg(tr('tasks.deleted'));
         }}
       >
         <Trash2 className="h-4 w-4" aria-hidden />
@@ -123,6 +123,7 @@ function TaskItem({ t, today, cases, members, showAssignee, onMsg, onEdit }: { t
 
 /** Who is doing what, by when: one tab of the Deadlines & Tasks page. */
 export function TasksView() {
+  const { t: tr } = useLang();
   const { member, plan } = useRole();
   // A solo advocate is the only person: tasks are grouped by due date, with nobody else to assign to.
   const solo = plan === 'solo';
@@ -140,7 +141,7 @@ export function TasksView() {
     return { tasks: db.tasks, cases: db.cases, members: await listMembers(), today: todayKey() };
   });
 
-  if (!data) return <Loading label="Loading tasks" />;
+  if (!data) return <Loading label={tr('tasks.loading')} />;
   const { cases, members, today } = data;
   const tasks = data.tasks.filter((t) => !mine || t.assigneeId === member.id);
   const order = (a: Task, b: Task) => Number(a.done) - Number(b.done) || (a.due ?? '9999').localeCompare(b.due ?? '9999');
@@ -151,16 +152,16 @@ export function TasksView() {
     view === 'person'
       ? members
           .filter((m) => !mine || m.id === member.id)
-          .map((m) => ({ id: m.id, title: m.name, hint: m.role[0].toUpperCase() + m.role.slice(1), rows: tasks.filter((t) => t.assigneeId === m.id).sort(order) }))
+          .map((m) => ({ id: m.id, title: m.name, hint: tr(`role.${m.role}`, undefined, m.role[0].toUpperCase() + m.role.slice(1)), rows: tasks.filter((t) => t.assigneeId === m.id).sort(order) }))
       : (() => {
           const week = addDays(today, 7);
           const open = tasks.filter((t) => !t.done);
           return [
-            { id: 'over', title: 'Overdue', tone: 'text-danger', rows: open.filter((t) => t.due && t.due < today) },
-            { id: 'today', title: 'Today', tone: 'text-bronze', rows: open.filter((t) => t.due === today) },
-            { id: 'week', title: 'Next 7 days', rows: open.filter((t) => t.due && t.due > today && t.due <= week) },
-            { id: 'later', title: 'Later / no date', rows: open.filter((t) => !t.due || t.due > week) },
-            { id: 'done', title: 'Done', tone: 'text-ok', rows: tasks.filter((t) => t.done) },
+            { id: 'over', title: tr('tasks.col.over'), tone: 'text-danger', rows: open.filter((t) => t.due && t.due < today) },
+            { id: 'today', title: tr('tasks.col.today'), tone: 'text-bronze', rows: open.filter((t) => t.due === today) },
+            { id: 'week', title: tr('tasks.col.week'), rows: open.filter((t) => t.due && t.due > today && t.due <= week) },
+            { id: 'later', title: tr('tasks.col.later'), rows: open.filter((t) => !t.due || t.due > week) },
+            { id: 'done', title: tr('tasks.col.done'), tone: 'text-ok', rows: tasks.filter((t) => t.done) },
           ].map((c) => ({ ...c, rows: [...c.rows].sort(order) }));
         })();
 
@@ -171,7 +172,7 @@ export function TasksView() {
       setForm({ title: '', assigneeId: form.assigneeId, caseId: '', due: '' });
       setShared(true);
       setErr('');
-      toast.show('Task added');
+      toast.show(tr('tasks.added'));
     } catch (x) {
       setErr((x as Error).message);
     }
@@ -181,14 +182,14 @@ export function TasksView() {
     <>
       <div className="mb-5 flex flex-wrap items-center gap-3">
         <button className={btn.primary} onClick={() => setAdding((v) => !v)}>
-          {adding ? <X className="h-4 w-4" aria-hidden /> : <Plus className="h-4 w-4" aria-hidden />} {adding ? 'Close' : 'Add task'}
+          {adding ? <X className="h-4 w-4" aria-hidden /> : <Plus className="h-4 w-4" aria-hidden />} {adding ? tr('tasks.close') : tr('tasks.add')}
         </button>
         {!solo && (
-          <div className="flex gap-1 rounded-xl border border-line bg-paper p-1 text-sm" role="tablist" aria-label="Group tasks">
+          <div className="flex gap-1 rounded-xl border border-line bg-paper p-1 text-sm" role="tablist" aria-label={tr('tasks.group')}>
             {(
               [
-                ['person', 'By person', Users],
-                ['due', 'By due date', CalendarDays],
+                ['person', tr('tasks.byPerson'), Users],
+                ['due', tr('tasks.byDue'), CalendarDays],
               ] as const
             ).map(([id, label, Icon]) => (
               <button
@@ -209,27 +210,27 @@ export function TasksView() {
             onClick={() => setMine((v) => !v)}
             className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition ${mine ? 'border-bronze bg-bronze/15 text-bronze' : 'border-line bg-paper hover:border-bronze/40'}`}
           >
-            <UserRound className="h-4 w-4" aria-hidden /> Mine only
+            <UserRound className="h-4 w-4" aria-hidden /> {tr('tasks.mine')}
           </button>
         )}
         {overdueCount > 0 && (
           <span className="inline-flex items-center gap-1.5 text-sm font-medium text-danger">
-            <AlertTriangle className="h-4 w-4" aria-hidden /> {overdueCount} overdue
+            <AlertTriangle className="h-4 w-4" aria-hidden /> {tr('tasks.overdueN', { n: overdueCount })}
           </span>
         )}
       </div>
 
       {adding && (
         <Card className="mb-6">
-          <CardTitle>New task</CardTitle>
+          <CardTitle>{tr('tasks.new')}</CardTitle>
           <form onSubmit={submit} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <label className="text-xs text-ink-soft sm:col-span-2 lg:col-span-4">
-              What needs doing
-              <input className={`${inputCls} mt-1`} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. Apply for certified copy" required />
+              {tr('tasks.what')}
+              <input className={`${inputCls} mt-1`} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder={tr('tasks.whatEg')} required />
             </label>
             {!solo && (
               <label className="text-xs text-ink-soft">
-                Assign to
+                {tr('tasks.assign')}
                 <select className={`${inputCls} mt-1`} value={form.assigneeId || member.id} onChange={(e) => setForm({ ...form, assigneeId: e.target.value })}>
                   {members.map((m) => (
                     <option key={m.id} value={m.id}>
@@ -240,9 +241,9 @@ export function TasksView() {
               </label>
             )}
             <label className={`text-xs text-ink-soft ${solo ? 'sm:col-span-1 lg:col-span-3' : 'lg:col-span-2'}`}>
-              Case (optional)
+              {tr('tasks.case')}
               <select className={`${inputCls} mt-1`} value={form.caseId} onChange={(e) => setForm({ ...form, caseId: e.target.value })}>
-                <option value="">No case</option>
+                <option value="">{tr('tasks.noCase')}</option>
                 {cases.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.title}
@@ -251,14 +252,14 @@ export function TasksView() {
               </select>
             </label>
             <label className="text-xs text-ink-soft">
-              Due
+              {tr('tasks.due')}
               <input type="date" className={`${inputCls} mt-1`} value={form.due} onChange={(e) => setForm({ ...form, due: e.target.value })} />
             </label>
             <ShareSwitch shared={shared} onChange={setShared} lockedByCase={lockedByCase} className="sm:col-span-2 lg:col-span-4" />
             {err && <p className="text-sm text-danger sm:col-span-2 lg:col-span-4">{err}</p>}
             <div className="sm:col-span-2 lg:col-span-4">
               <button type="submit" className={btn.primary}>
-                <Plus className="h-4 w-4" aria-hidden /> Add task
+                <Plus className="h-4 w-4" aria-hidden /> {tr('tasks.add')}
               </button>
             </div>
           </form>
@@ -267,8 +268,8 @@ export function TasksView() {
 
       {tasks.length === 0 && !adding ? (
         <EmptyState
-          title="No tasks yet"
-          body={solo ? 'Note what needs doing — collect a copy, file a reply, call a client.' : 'Give your junior or munshi something to do — collect a copy, file a reply, call a client.'}
+          title={tr('tasks.none')}
+          body={tr(solo ? 'tasks.noneSolo' : 'tasks.noneTeam')}
         />
       ) : (
         <div className={`grid grid-cols-1 gap-4 ${view === 'person' ? 'md:grid-cols-2 xl:grid-cols-3' : 'md:grid-cols-2 xl:grid-cols-5'}`}>
@@ -278,7 +279,7 @@ export function TasksView() {
                 <h2 className={`font-semibold ${col.tone ?? ''}`}>{col.title}</h2>
                 <span className="text-xs text-ink-soft">
                   {col.hint ? `${col.hint} · ` : ''}
-                  {col.rows.filter((t) => !t.done).length} open
+                  {tr('tasks.open', { n: col.rows.filter((t) => !t.done).length })}
                 </span>
               </header>
               <ul className="space-y-2">
@@ -288,7 +289,7 @@ export function TasksView() {
                   ))}
                 </AnimatePresence>
               </ul>
-              {col.rows.length === 0 && <p className="px-1 py-4 text-center text-xs text-ink-soft">Nothing here</p>}
+              {col.rows.length === 0 && <p className="px-1 py-4 text-center text-xs text-ink-soft">{tr('tasks.empty')}</p>}
             </section>
           ))}
         </div>
