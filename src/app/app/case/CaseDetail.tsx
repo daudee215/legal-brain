@@ -15,6 +15,7 @@ import type { DiaryEntry } from '../../../types';
 import { OutcomeDialog } from '../../../components/outcome/OutcomeDialog';
 import { StatusLinkDialog } from '../../../components/cases/StatusLinkDialog';
 import { useLang } from '../../../lib/i18n';
+import { caseStatusLink } from '../../../lib/courtStatusLinks';
 import { DeadlinesForCase } from '../../../components/deadlines/DeadlinesForCase';
 import { ExpensesPanel } from '../../../components/fees/ExpensesPanel';
 import { PaymentForm } from '../../../components/fees/PaymentForm';
@@ -190,12 +191,13 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
           )}
           {court && (
             <a
-              href={court.statusUrl}
+              href={caseStatusLink(court.id, c.caseNo)?.href ?? court.statusUrl}
               target="_blank"
               rel="noopener noreferrer"
+              title={caseStatusLink(court.id, c.caseNo) ? 'Opens the court’s own record of this case number (works from Pakistan)' : undefined}
               className="inline-flex items-center gap-2 rounded-lg bg-ivory px-4 py-2 text-sm font-medium text-night transition hover:-translate-y-0.5"
             >
-              Check status on {court.shortName} website <ExternalLink className="h-4 w-4" />
+              {caseStatusLink(court.id, c.caseNo)?.label ?? `Check status on ${court.shortName} website`} <ExternalLink className="h-4 w-4" />
             </a>
           )}
           {cloud && can(role, 'cases.edit') && (

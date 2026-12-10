@@ -37,7 +37,7 @@ saves them time every day.
 ## Month 6 (May): more courts
 - [ ] Supreme Court and Balochistan HC cause lists (both sites refuse bots from abroad; try from Pakistan).
 - [ ] Punjab district courts: help the lawyer import their own district cause list (the public form has a CAPTCHA).
-- [ ] Case-status lookup by case number for IHC / PHC / SHC, auto-filling the next date.
+- [~] Case-status lookup: Lahore HC cases link straight to the court's last-hearing record for their number (10 Dec). IHC uses hidden form calls (no plain link); PHC / SHC still to check. Auto-filling the next date would need fetching from Pakistan.
 
 ## Month 7 (Jun): Urdu
 - [ ] Full Urdu interface (RTL), switchable per user. Urdu drafts.
