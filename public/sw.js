@@ -1,21 +1,52 @@
 /* Wakeel Pro offline cache.
  * - /_next/static/ (hashed, immutable): cache-first.
  * - Page navigations: network-first, falling back to the last cached copy (or the dashboard shell).
+ * - On install, the pages a lawyer needs at court (CORE) are saved with the script and style files they list, so
+ *   they open offline even if they were never visited online. The chamber's data is already kept on the device.
  * - Cross-origin requests and non-GET requests are left alone.
  * - /status/ (public client status links): network only, never cached.
  * - The Smart search model's own cache (src/lib/semantic/protocol.ts) survives updates: it is a one-time download.
  */
-const VERSION = 'lb-v2';
+const VERSION = 'lb-v3';
 const STATIC = `${VERSION}-static`;
 const PAGES = `${VERSION}-pages`;
 const FALLBACK = '/app/';
 const KEEP = ['wakeel-smart-search'];
+const CORE = ['/app/', '/app/today/', '/app/cases/', '/app/case/', '/app/cause-list/', '/app/diary/', '/app/deadlines/', '/app/clients/'];
+
+/** The /_next/static/ script and style files a page's HTML loads. */
+function staticAssetsIn(html) {
+  const out = new Set();
+  const re = /["'(](\/_next\/static\/[^"'()\s\\]+?\.(?:js|css))["')\\]/g;
+  for (let m = re.exec(html); m; m = re.exec(html)) out.add(m[1]);
+  return [...out];
+}
+
+/** Save the CORE pages and their files. Best effort: a page that fails is simply cached on its first visit. */
+async function saveCore() {
+  const pages = await caches.open(PAGES);
+  const statics = await caches.open(STATIC);
+  for (const path of CORE) {
+    try {
+      const res = await fetch(path, { cache: 'no-cache' });
+      if (!res.ok) continue;
+      const html = await res.clone().text();
+      await pages.put(path, res);
+      for (const asset of staticAssetsIn(html)) {
+        if (!(await statics.match(asset))) {
+          const a = await fetch(asset);
+          if (a.ok) await statics.put(asset, a);
+        }
+      }
+    } catch {
+      /* offline during install: try on the next one */
+    }
+  }
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches
-      .open(PAGES)
-      .then((c) => c.add(FALLBACK))
+    saveCore()
       .catch(() => undefined)
       .then(() => self.skipWaiting()),
   );

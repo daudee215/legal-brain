@@ -49,7 +49,7 @@ saves them time every day.
 - [ ] AI answers grounded in our judgments, always with links.
 
 ## Month 9 (Aug): phone
-- [ ] Installable phone app polish (offline today page, camera scan of documents straight into a case).
+- [x] Installable phone app polish: camera scan straight into a case (Scan button on each case, with OCR of the next date) was already there; 11 Dec: the offline worker saves Dashboard, Today, Cases, a case, Cause List, Diary, Deadlines and Clients with their files when it installs, so they open offline even if never visited online.
 - [ ] Play Store listing (trusted web activity).
 
 ## Month 10 (Sep): grow
