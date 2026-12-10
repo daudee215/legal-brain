@@ -3,7 +3,8 @@
  * Supabase project (deleted, paused, corrupted, hacked) never means losing a lawyer's practice.
  * The nightly restore points in supabase/safety.sql live inside the same database; this is the copy that doesn't.
  *
- *   SUPABASE_URL=… SUPABASE_SERVICE_ROLE_KEY=… BACKUP_PASSPHRASE=… node scripts/backup/offsite-backup.mjs <out-dir>
+ *   SUPABASE_URL=… BACKUP_TOKEN=… BACKUP_PASSPHRASE=… node scripts/backup/offsite-backup.mjs <out-dir>
+ *   (BACKUP_TOKEN goes through the read-only backup-read Edge Function; SUPABASE_SERVICE_ROLE_KEY also works.)
  *
  * Writes <out-dir>/data.wpb (all tables) and <out-dir>/files/<n>.wpb (each stored file), all sealed by crypto.mjs.
  * Prints only counts and sizes, never names or contents: the GitHub Actions log of a public repo is public.
@@ -45,6 +46,26 @@ export function splitListing(prefix, entries) {
   return { files, folders };
 }
 
+/**
+ * How the backup reaches Supabase. With BACKUP_TOKEN it goes through the read-only backup-read Edge Function
+ * (supabase/functions/backup-read), so GitHub never holds the service role key. A service role key, if set,
+ * is used directly (for a one-off run on the operator's own machine).
+ */
+export function transport(url, svc, token, doFetch = fetch) {
+  if (svc) {
+    const headers = { apikey: svc, Authorization: `Bearer ${svc}` };
+    return (path, init = {}) => doFetch(`${url}${path}`, { ...init, headers: { ...headers, ...(init.headers ?? {}) } });
+  }
+  if (token) {
+    return (path, init = {}) => doFetch(`${url}/functions/v1/backup-read`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-backup-token': token },
+      body: JSON.stringify({ method: init.method ?? 'GET', path, range: init.headers?.Range, body: init.body }),
+    });
+  }
+  throw new Error('set BACKUP_TOKEN (or SUPABASE_SERVICE_ROLE_KEY)');
+}
+
 function env(name) {
   const v = process.env[name];
   if (!v) throw new Error(`${name} is not set`);
@@ -53,16 +74,15 @@ function env(name) {
 
 async function main(out) {
   const url = env('SUPABASE_URL').replace(/\/$/, '');
-  const svc = env('SUPABASE_SERVICE_ROLE_KEY');
   const pass = env('BACKUP_PASSPHRASE');
   checkPassphrase(pass);
   const maxBytes = Number(process.env.BACKUP_MAX_FILE_MB ?? 3000) * 1024 * 1024;
-  const headers = { apikey: svc, Authorization: `Bearer ${svc}` };
+  const send = transport(url, process.env.SUPABASE_SERVICE_ROLE_KEY, process.env.BACKUP_TOKEN);
 
   async function call(path, init = {}, tries = 3) {
     for (let i = 1; ; i++) {
       try {
-        const r = await fetch(`${url}${path}`, { ...init, headers: { ...headers, ...(init.headers ?? {}) } });
+        const r = await send(path, init);
         if (r.status >= 500 && i < tries) throw new Error(`HTTP ${r.status}`);
         return r;
       } catch (e) {

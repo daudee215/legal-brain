@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { checkPassphrase, open, seal } from '../../scripts/backup/crypto.mjs';
-import { isMissingTable, splitListing, TABLES } from '../../scripts/backup/offsite-backup.mjs';
+import { isMissingTable, splitListing, TABLES, transport } from '../../scripts/backup/offsite-backup.mjs';
 import { safeRelative } from '../../scripts/backup/open-backup.mjs';
 
 const PASS = 'correct horse battery staple 42';
@@ -63,5 +63,26 @@ describe('off-site backup helpers', () => {
     expect(safeRelative('abc/f1.pdf').replace(/\\/g, '/')).toBe('abc/f1.pdf');
     expect(safeRelative('../../etc/passwd').replace(/\\/g, '/')).toBe('etc/passwd');
     expect(safeRelative('/abs/x').replace(/\\/g, '/')).toBe('abs/x');
+  });
+});
+
+describe('off-site backup transport', () => {
+  it('goes through the read-only backup-read function with a token, never sending a service key', async () => {
+    const seen: Array<[string, RequestInit]> = [];
+    const send = transport('https://x.supabase.co', undefined, 'tok', async (u: string, i: RequestInit) => {
+      seen.push([u, i]);
+      return new Response('[]');
+    });
+    await send('/rest/v1/chambers?select=*&order=id', { headers: { Range: '0-499' } });
+    const [u, i] = seen[0];
+    expect(u).toBe('https://x.supabase.co/functions/v1/backup-read');
+    expect((i.headers as Record<string, string>)['x-backup-token']).toBe('tok');
+    expect(JSON.parse(String(i.body))).toEqual({ method: 'GET', path: '/rest/v1/chambers?select=*&order=id', range: '0-499' });
+    expect(JSON.stringify(i)).not.toMatch(/apikey|Authorization/);
+  });
+
+  it('uses a service key directly when one is given, and refuses with neither', () => {
+    expect(() => transport('https://x', undefined, undefined)).toThrow(/BACKUP_TOKEN/);
+    expect(typeof transport('https://x', 'svc', undefined)).toBe('function');
   });
 });

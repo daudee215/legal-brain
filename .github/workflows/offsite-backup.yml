@@ -2,8 +2,9 @@ name: Off-site backup
 
 # Every night, copy all chambers' data and files out of Supabase, encrypted with BACKUP_PASSPHRASE,
 # and keep them as a workflow artifact for 90 days. The repo is public: nothing unencrypted is ever
-# uploaded or printed. Needs repository secrets SUPABASE_SERVICE_ROLE_KEY and BACKUP_PASSPHRASE,
-# and the variable NEXT_PUBLIC_SUPABASE_URL (already set for the deploy). See docs/backups.md.
+# uploaded or printed. Needs repository secrets BACKUP_TOKEN and BACKUP_PASSPHRASE, and the variable
+# NEXT_PUBLIC_SUPABASE_URL (already set for the deploy). GitHub never holds the service role key: the
+# export reads through the read-only backup-read Edge Function. See docs/backups.md.
 
 on:
   schedule:
@@ -28,19 +29,19 @@ jobs:
           node-version: 22
       - name: Check the secrets are set
         env:
-          SVC: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          TOKEN: ${{ secrets.BACKUP_TOKEN }}
           PASS: ${{ secrets.BACKUP_PASSPHRASE }}
           URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
         run: |
           missing=""
-          [ -n "$SVC" ] || missing="$missing SUPABASE_SERVICE_ROLE_KEY"
+          [ -n "$TOKEN" ] || missing="$missing BACKUP_TOKEN"
           [ -n "$PASS" ] || missing="$missing BACKUP_PASSPHRASE"
           [ -n "$URL" ] || missing="$missing NEXT_PUBLIC_SUPABASE_URL"
           if [ -n "$missing" ]; then echo "::error::Missing:$missing (see docs/backups.md)"; exit 1; fi
       - name: Export and encrypt
         env:
           SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          BACKUP_TOKEN: ${{ secrets.BACKUP_TOKEN }}
           BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
         run: node scripts/backup/offsite-backup.mjs backup-out
       - uses: actions/upload-artifact@v4
