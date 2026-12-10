@@ -1,9 +1,9 @@
 {
-  "judgments": 7389,
-  "withCitations": 5628,
-  "distinct": 21557,
-  "listed": 21557,
-  "mentions": 52403,
+  "judgments": 7500,
+  "withCitations": 5651,
+  "distinct": 21597,
+  "listed": 21597,
+  "mentions": 52510,
   "minCount": 1,
-  "generatedAt": "2026-12-10T16:03:15.132Z"
+  "generatedAt": "2026-12-10T16:16:32.802Z"
 }
