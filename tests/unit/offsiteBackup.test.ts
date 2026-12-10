@@ -69,8 +69,8 @@ describe('off-site backup helpers', () => {
 describe('off-site backup transport', () => {
   it('goes through the read-only backup-read function with a token, never sending a service key', async () => {
     const seen: Array<[string, RequestInit]> = [];
-    const send = transport('https://x.supabase.co', undefined, 'tok', async (u: string, i: RequestInit) => {
-      seen.push([u, i]);
+    const send = transport('https://x.supabase.co', undefined, 'tok', async (u: string | URL | Request, i?: RequestInit) => {
+      seen.push([String(u), i ?? {}]);
       return new Response('[]');
     });
     await send('/rest/v1/chambers?select=*&order=id', { headers: { Range: '0-499' } });
