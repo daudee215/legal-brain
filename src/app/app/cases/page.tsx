@@ -21,11 +21,12 @@ import { useData } from '../../../lib/useData';
 import { CASE_CATEGORIES, CASE_STATUSES, type Case, type CaseCategory, type CaseStatus } from '../../../types';
 
 function Tabs() {
+  const { t } = useLang();
   return (
     <div className="mb-5 flex gap-1 rounded-xl border border-line bg-paper p-1 text-sm sm:w-fit">
-      <span className="flex-1 rounded-lg bg-night px-4 py-1.5 text-center text-ivory">Cases</span>
+      <span className="flex-1 rounded-lg bg-night px-4 py-1.5 text-center text-ivory">{t('cases.cases')}</span>
       <Link href="/app/clients/" className="flex-1 rounded-lg px-4 py-1.5 text-center hover:bg-line/50">
-        Clients
+        {t('cases.clients')}
       </Link>
     </div>
   );
@@ -67,20 +68,20 @@ function CasesInner() {
   return (
     <>
       <PageHeader
-        title="Cases & Clients"
-        subtitle="Every matter your chamber is handling."
+        title={t('cases.title')}
+        subtitle={t('cases.subtitle')}
         actions={
           can(role, 'cases.edit') ? (
             <button className={btn.primary} onClick={() => setAdding(true)}>
-              <Plus className="h-4 w-4" /> Add case
+              <Plus className="h-4 w-4" /> {t('cases.add')}
             </button>
           ) : undefined
         }
       />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <Tabs />
-        <div className="mb-5 flex gap-1 rounded-xl border border-line bg-paper p-1 text-sm" role="group" aria-label="Case view">
-          {([['table', 'Table', Rows3], ['board', 'Board', Kanban]] as const).map(([v, label, Icon]) => (
+        <div className="mb-5 flex gap-1 rounded-xl border border-line bg-paper p-1 text-sm" role="group" aria-label={t('cases.view')}>
+          {([['table', t('cases.table'), Rows3], ['board', t('cases.board'), Kanban]] as const).map(([v, label, Icon]) => (
             <button
               key={v}
               type="button"
@@ -98,27 +99,29 @@ function CasesInner() {
       <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <input
           className={inputCls}
-          placeholder="Search title, case no., client…"
-          aria-label="Search cases"
+          placeholder={t('cases.search')}
+          aria-label={t('cases.searchAria')}
           value={f.q ?? ''}
           onChange={(e) => setF({ ...f, q: e.target.value })}
         />
-        <select className={inputCls} aria-label="Status" value={f.status ?? ''} onChange={(e) => setF({ ...f, status: (e.target.value || undefined) as CaseStatus })}>
-          <option value="">All statuses</option>
+        <select className={inputCls} aria-label={t('cases.status')} value={f.status ?? ''} onChange={(e) => setF({ ...f, status: (e.target.value || undefined) as CaseStatus })}>
+          <option value="">{t('cases.allStatuses')}</option>
           {CASE_STATUSES.map((s) => (
             <option key={s} value={s}>
-              {s[0].toUpperCase() + s.slice(1)}
+              {t(`status.${s}`, undefined, s[0].toUpperCase() + s.slice(1))}
             </option>
           ))}
         </select>
-        <select className={inputCls} aria-label="Category" value={f.category ?? ''} onChange={(e) => setF({ ...f, category: (e.target.value || undefined) as CaseCategory })}>
-          <option value="">All categories</option>
+        <select className={inputCls} aria-label={t('cases.category')} value={f.category ?? ''} onChange={(e) => setF({ ...f, category: (e.target.value || undefined) as CaseCategory })}>
+          <option value="">{t('cases.allCategories')}</option>
           {CASE_CATEGORIES.map((c) => (
-            <option key={c}>{c}</option>
+            <option key={c} value={c}>
+              {t(`cat.${c}`, undefined, c)}
+            </option>
           ))}
         </select>
-        <select className={inputCls} aria-label="Court" value={f.courtId ?? ''} onChange={(e) => setF({ ...f, courtId: e.target.value || undefined })}>
-          <option value="">All courts</option>
+        <select className={inputCls} aria-label={t('cases.court')} value={f.courtId ?? ''} onChange={(e) => setF({ ...f, courtId: e.target.value || undefined })}>
+          <option value="">{t('cases.allCourts')}</option>
           {data?.courts.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
@@ -136,18 +139,18 @@ function CasesInner() {
           canEdit={can(role, 'cases.edit')}
           onMove={(c, to) => {
             updateCase(c.id, { status: to });
-            toast.show(`Moved “${c.title}” to ${to}`);
+            toast.show(t('cases.moved', { title: c.title, to: t(`status.${to}`, undefined, to) }));
           }}
         />
       ) : (
         <DataTable
           rows={data.rows}
           rowKey={(c) => c.id}
-          empty={<EmptyState title="No matching cases" body="Try a different search or clear the filters." />}
+          empty={<EmptyState title={t('cases.none')} body={t('cases.noneBody')} />}
           columns={[
-            { header: 'Case no.', cell: (c) => <span className="whitespace-nowrap text-ink-soft">{c.caseNo}</span> },
+            { header: t('cases.caseNo'), cell: (c) => <span className="whitespace-nowrap text-ink-soft">{c.caseNo}</span> },
             {
-              header: 'Title',
+              header: t('cases.titleCol'),
               cell: (c) => (
                 <div>
                   <Link href={`/app/case/?id=${c.id}`} className="font-medium hover:text-bronze">
@@ -157,11 +160,11 @@ function CasesInner() {
                 </div>
               ),
             },
-            { header: 'Category', cell: (c) => c.category },
-            { header: 'Court', cell: (c) => data.courts.find((x) => x.id === c.courtId)?.shortName },
-            { header: 'Next hearing', cell: (c) => <span className="whitespace-nowrap">{c.nextHearing ? formatPk(c.nextHearing) : '—'}</span> },
+            { header: t('cases.category'), cell: (c) => t(`cat.${c.category}`, undefined, c.category) },
+            { header: t('cases.court'), cell: (c) => data.courts.find((x) => x.id === c.courtId)?.shortName },
+            { header: t('cases.next'), cell: (c) => <span className="whitespace-nowrap">{c.nextHearing ? formatPk(c.nextHearing) : '—'}</span> },
             {
-              header: 'Status',
+              header: t('cases.status'),
               cell: (c) => (
                 <div className="flex flex-wrap items-center gap-1.5">
                   <StatusBadge status={c.status} />
@@ -210,7 +213,7 @@ function CasesInner() {
           onClose={() => setAdding(false)}
           onSaved={(c) => {
             setAdding(false);
-            toast.show(`Saved “${c.title}”`);
+            toast.show(t('cases.saved', { title: c.title }));
             setTimeout(() => router.push(`/app/case/?id=${c.id}`), 700);
           }}
         />

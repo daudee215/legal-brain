@@ -89,12 +89,12 @@ export function CaseFormModal({
 
   return (
     <FormModal
-      title={editing ? t('edit.case.title', undefined, 'Edit case') : 'Add a case'}
-      label={editing ? t('edit.case.title', undefined, 'Edit case') : 'Add case'}
+      title={editing ? t('edit.case.title', undefined, 'Edit case') : t('cases.addTitle')}
+      label={editing ? t('edit.case.title', undefined, 'Edit case') : t('cases.add')}
       onClose={onClose}
       onSubmit={save}
       error={error}
-      submitLabel={editing ? t('edit.save', undefined, 'Save changes') : 'Save case'}
+      submitLabel={editing ? t('edit.save', undefined, 'Save changes') : t('cases.saveCase')}
     >
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label={t('edit.case.caseTitle', undefined, 'Case title')} className="sm:col-span-2">
@@ -106,7 +106,9 @@ export function CaseFormModal({
         <Field label={t('edit.case.category', undefined, 'Category')}>
           <select className={inputCls} value={category} onChange={(e) => setCategory(e.target.value as CaseCategory)}>
             {CASE_CATEGORIES.map((c) => (
-              <option key={c}>{c}</option>
+              <option key={c} value={c}>
+                {t(`cat.${c}`, undefined, c)}
+              </option>
             ))}
           </select>
         </Field>
