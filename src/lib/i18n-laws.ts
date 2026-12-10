@@ -2,8 +2,10 @@ import type { Entry } from './i18n-dict';
 
 /** Strings for the official statute index on the Laws page. Keys are prefixed `laws.`. */
 export const LAWS = {
-  'laws.keyTitle': { en: 'Key statutes with section summaries', ur: 'اہم قوانین، دفعات کے خلاصے کے ساتھ' },
-  'laws.keyEmptyTitle': { en: 'No summarised statute matches', ur: 'خلاصے والا کوئی قانون نہیں ملا' },
+  'laws.keyTitle': { en: 'Key statutes, full official text', ur: 'اہم قوانین، مکمل سرکاری متن' },
+  'laws.fullText': { en: 'Every section, from the official code. Open to search inside.', ur: 'ہر دفعہ، سرکاری کوڈ سے۔ کھول کر اندر تلاش کریں۔' },
+  'laws.sectionsTitle': { en: 'Matching sections', ur: 'ملتی جلتی دفعات' },
+  'laws.keyEmptyTitle': { en: 'No key statute matches by name', ur: 'نام سے کوئی اہم قانون نہیں ملا' },
   'laws.keyEmptyBody': { en: 'Try fewer words or a section number, or see the full list from the official codes below.', ur: 'کم الفاظ یا دفعہ نمبر لکھیں، یا نیچے سرکاری کوڈز کی مکمل فہرست دیکھیں۔' },
   'laws.indexTitle': { en: 'All laws on the official codes', ur: 'سرکاری کوڈز پر موجود تمام قوانین' },
   'laws.indexNote': {

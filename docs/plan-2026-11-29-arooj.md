@@ -35,7 +35,7 @@ Rule for every item: do what she asked. Where the law or the code forces a chang
   - a required consent box at signup;
   - fonts, photos and OCR self-hosted (no page contacts another website);
   - WCAG 2.1 AA automated check passes on 12 pages, and keyboard-only signup is tested.
-- **Still to run in Supabase:** `supabase/personal.sql`. Until then bookmarks and hidden cards stay on each device.
+- `supabase/personal.sql` is on the live database (checked 10 Dec): bookmarks and hidden cards follow the account.
 
 ## Done 30 Nov
 - 14 Library uploads that earn credits (d7bb661): users upload judgments, laws and free books as PDFs; duplicates refused; admin approves in /app/admin/ (copyright check); approval publishes to everyone and gives bonus AI credits (judgment 5, law 10, book 20). supabase/contributions.sql run.

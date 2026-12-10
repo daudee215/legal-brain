@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { SmartSearchToggle, useSmartPref } from '../../../components/search/SmartSearch';
 import { OfficialIndex } from '../../../components/laws/OfficialIndex';
-import { SummaryNotice } from '../../../components/laws/SummaryNotice';
+import { SectionHits } from '../../../components/laws/SectionHits';
 import { useLang } from '../../../lib/i18n';
 import { Badge, Card, EmptyState, inputCls, PageHeader } from '../../../components/ui';
 import { searchItems } from '../../../lib/search';
@@ -20,6 +20,7 @@ function LawsPageBody({ db }: { db: Snapshot }) {
   const [j, setJ] = useState<Jurisdiction | ''>('');
   const [smartOn, setSmartOn] = useSmartPref();
   const [searching, setSearching] = useState(false);
+  const keyIds = useMemo(() => db.statutes.filter((s) => !j || s.jurisdiction === j).map((s) => s.id), [j, db.statutes]);
   const rows = useMemo(
     () =>
       searchItems(
@@ -33,7 +34,6 @@ function LawsPageBody({ db }: { db: Snapshot }) {
   return (
     <>
       <PageHeader title="Laws & Statutes" subtitle="Federal and provincial Acts, Ordinances, Rules and the Constitution." />
-      <SummaryNotice />
       <input
         className={`${inputCls} mb-2`}
         placeholder="Search by Act, section or keyword — e.g. “497 bail”, “limitation 12”"
@@ -54,6 +54,7 @@ function LawsPageBody({ db }: { db: Snapshot }) {
           </button>
         ))}
       </div>
+      <SectionHits query={q} lawIds={keyIds} />
       <h2 className="mb-3 text-xl font-semibold tracking-tight">{t('laws.keyTitle')}</h2>
       {rows.length === 0 ? (
         <EmptyState title={t('laws.keyEmptyTitle')} body={t('laws.keyEmptyBody')} />
@@ -73,7 +74,7 @@ function LawsPageBody({ db }: { db: Snapshot }) {
                       <Badge>{s.category}</Badge>
                     </div>
                     <p className="mt-3 text-sm text-ink-soft">
-                      {s.sections.length} key sections · e.g. {s.sections[0]?.no} {s.sections[0]?.heading}
+                      {t('laws.fullText')}
                     </p>
                   </div>
                 </div>

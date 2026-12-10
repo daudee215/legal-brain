@@ -1,0 +1,106 @@
+/** Search across every section of the key statutes' full official text (public/statutes/full/*.json). */
+
+export type FullSection = { no: string; title: string; text: string };
+export type FullLaw = { id: string; title: string; sections: FullSection[] };
+export type SectionHit = { lawId: string; law: string; short: string; no: string; title: string; snippet: string; score: number };
+
+/** Short names lawyers type, so "497 crpc" or "ppc 302" narrows to that law. */
+export const SHORT_NAMES: Record<string, string[]> = {
+  'constitution-1973': ['constitution', 'const', 'art', 'article'],
+  'crpc-1898': ['crpc', 'cr.p.c', 'cr.p.c.', 'ccp'],
+  'ppc-1860': ['ppc', 'p.p.c', 'p.p.c.', 'penal'],
+  'cpc-1908': ['cpc', 'c.p.c', 'c.p.c.', 'order', 'o.'],
+  'qso-1984': ['qso', 'qanun', 'shahadat', 'evidence'],
+  'limitation-1908': ['limitation'],
+  'family-courts-1964': ['family'],
+  'punjab-rent-2009': ['rent', 'rented', 'tenant', 'landlord'],
+};
+const SHORT_LABEL: Record<string, string> = {
+  'constitution-1973': 'Constitution',
+  'crpc-1898': 'CrPC',
+  'ppc-1860': 'PPC',
+  'cpc-1908': 'CPC',
+  'qso-1984': 'QSO',
+  'limitation-1908': 'Limitation Act',
+  'family-courts-1964': 'Family Courts Act',
+  'punjab-rent-2009': 'Punjab Rent Act',
+};
+
+/** "Art. 199", "S. 497", or "O. XXXIX" / "Sch. 1" as written. */
+export function sectionLabel(lawId: string, no: string): string {
+  if (!/^\d/.test(no)) return no;
+  return lawId === 'constitution-1973' ? `Art. ${no}` : `S. ${no}`;
+}
+
+function snippetAround(text: string, words: string[], size = 160): string {
+  const lower = text.toLowerCase();
+  const at =
+    words
+      .map((w) => lower.indexOf(w))
+      .filter((i) => i >= 0)
+      .sort((a, b) => a - b)[0] ?? 0;
+  const start = Math.max(0, at - 50);
+  const cut = text
+    .slice(start, start + size)
+    .replace(/\s+/g, ' ')
+    .trim();
+  return `${start > 0 ? '…' : ''}${cut}${start + size < text.length ? '…' : ''}`;
+}
+
+/**
+ * Every query word must appear in the section's number, title or text. A bare number ("497", "12A") must be the
+ * section number; a law's short name ("crpc") picks that law. Title matches rank above text matches.
+ */
+export function searchSections(laws: FullLaw[], query: string, limit = 20): SectionHit[] {
+  const tokens = query
+    .toLowerCase()
+    .split(/[\s,]+/)
+    .filter(Boolean);
+  if (tokens.length === 0) return [];
+  const pickLaws = new Set<string>();
+  const numbers: string[] = [];
+  const words: string[] = [];
+  for (const t of tokens) {
+    const law = Object.entries(SHORT_NAMES).find(([, names]) => names.includes(t));
+    if (law && !['art', 'article', 'order', 'o.'].includes(t)) pickLaws.add(law[0]);
+    else if (/^\d{1,3}[a-z]{0,3}$/.test(t)) numbers.push(t);
+    else if (!['s', 's.', 'sec', 'sec.', 'section', 'art', 'art.', 'article', 'order', 'o.'].includes(t)) words.push(t);
+  }
+  if (numbers.length === 0 && words.length === 0) return [];
+  const hits: SectionHit[] = [];
+  for (const law of laws) {
+    if (pickLaws.size && !pickLaws.has(law.id)) continue;
+    for (const s of law.sections) {
+      const no = s.no.toLowerCase();
+      if (numbers.length && !numbers.includes(no)) continue;
+      const title = s.title.toLowerCase();
+      const text = s.text.toLowerCase();
+      if (!words.every((w) => title.includes(w) || text.includes(w))) continue;
+      const score = (numbers.length ? 100 : 0) + words.filter((w) => title.includes(w)).length * 10 + (s.text ? 1 : 0);
+      hits.push({
+        lawId: law.id,
+        law: law.title,
+        short: SHORT_LABEL[law.id] ?? law.title,
+        no: s.no,
+        title: s.title,
+        snippet: snippetAround(s.text, words),
+        score,
+      });
+    }
+  }
+  return hits.sort((a, b) => b.score - a.score).slice(0, limit);
+}
+
+let cache: Promise<FullLaw[]> | null = null;
+
+/** Loads the eight full statutes once per page visit (about 2.5 MB). */
+export function loadFullLaws(ids: string[]): Promise<FullLaw[]> {
+  cache ??= Promise.all(
+    ids.map((id) =>
+      fetch(`/statutes/full/${id}.json`)
+        .then((r) => (r.ok ? (r.json() as Promise<FullLaw>) : null))
+        .catch(() => null),
+    ),
+  ).then((all) => all.filter((x): x is FullLaw => !!x));
+  return cache;
+}
