@@ -28,6 +28,7 @@ import { FEEDBACK } from './i18n-feedback';
 import { PROMISES } from './i18n-promises';
 import { SAFETY } from './i18n-safety';
 import { SCAN } from './i18n-scan';
+import { TODAY } from './i18n-today';
 import { STUDIO } from './i18n-studio';
 import { EDIT } from './i18n-edit';
 import { PRECEDENTS } from './i18n-precedents';
@@ -46,6 +47,7 @@ export const DICT = {
   ...STUDIO,
   ...SAFETY,
   ...SCAN,
+  ...TODAY,
   ...BRIEFS,
   ...CAUSE,
   ...PROMISES,
