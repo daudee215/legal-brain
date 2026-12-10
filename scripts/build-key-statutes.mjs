@@ -1,0 +1,188 @@
+/**
+ * Full official text, every section, of the key statutes the app links to (src/data/library.ts).
+ * Source: the official Pakistan Code PDFs (pakistancode.gov.pk), government publications of the law itself.
+ *
+ *   node scripts/build-key-statutes.mjs            # download (cached in .cache/statutes-full) and build
+ *
+ * Writes public/statutes/full/<id>.json: { id, title, source, fetchedAt, sections: [{ no, title, text }] }.
+ * How it finds sections: the PDF opens with a table of contents ("302. Punishment of qatl-i-amd"); the body
+ * repeats each heading at the start of a line. Walking the contents in order and only accepting the next
+ * expected number stops footnote numbers and clause numbers being mistaken for sections.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+
+export const KEY_STATUTES = [
+  { id: 'constitution-1973', title: 'Constitution of the Islamic Republic of Pakistan, 1973', pdf: 'https://pakistancode.gov.pk/pdffiles/administrator9d8e2ecc414c6d3371ac41114b61a2c4.pdf' },
+  { id: 'crpc-1898', title: 'Code of Criminal Procedure, 1898', pdf: 'https://pakistancode.gov.pk/pdffiles/administrator7db1e56f0f1d39a6e67573ec6b0944e2.pdf' },
+  { id: 'ppc-1860', title: 'Pakistan Penal Code, 1860', pdf: 'https://pakistancode.gov.pk/pdffiles/administratord5622ea3f15bfa00b17d2cf7770a8434.pdf' },
+  { id: 'cpc-1908', title: 'Code of Civil Procedure, 1908', pdf: 'https://pakistancode.gov.pk/pdffiles/administrator6598dabbad120033d4d42d717dcf9755.pdf' },
+  { id: 'qso-1984', title: 'Qanun-e-Shahadat Order, 1984', pdf: 'https://pakistancode.gov.pk/pdffiles/administrator01031a2c8cddc523d08a0df0ec37d7d0.pdf' },
+  { id: 'limitation-1908', title: 'Limitation Act, 1908', pdf: 'https://pakistancode.gov.pk/pdffiles/administrator3294e35255f255ea96b3356091fb4844.pdf' },
+  { id: 'family-courts-1964', title: 'Family Courts Act, 1964', pdf: 'https://pakistancode.gov.pk/pdffiles/administratorf08eaec19066a65a1b82cb4ad49feb4d.pdf' },
+];
+
+const HEAD = /^(\d{1,3}[A-Z]{0,3})\.\s+(.*)$/;
+/** In the body an inserted provision starts with the amendment bracket: "[10A. Right to fair trial." */
+const BODY_HEAD = /^\[?(\d{1,3}[A-Z]{0,3})\.\s*(.*)$/;
+/** Page furniture and amendment footnotes, not law. */
+const NOISE = [
+  /^Page \d+ of \d+$/i,
+  /^_{2,}$/,
+  /^\d{1,3}$/,
+  /^\[[:;.,]?\]$/,
+  /^(?:\d{1,3}\s*)?(?:Ins|Subs|Added|Omitted|Rep|Renumbered|The words?|Original|Now see|For the|Sub-?section|Clause|Proviso)\b.{0,160}\b(?:by|vide|ibid)\b.*\b(?:Act|Ord(?:inance)?|P\.?O\.?|Order|A\.?O\.?|Regulation|Law)\b.*$/i,
+];
+const isNoise = (line) => NOISE.some((re) => re.test(line.trim()));
+
+const num = (no) => {
+  const m = no.match(/^(\d+)([A-Z]*)$/);
+  return m ? [Number(m[1]), m[2]] : [Infinity, ''];
+};
+const after = (a, b) => {
+  const [x, xs] = num(a);
+  const [y, ys] = num(b);
+  return x > y || (x === y && xs > ys);
+};
+
+/** Contents entries in order, up to where the body starts (the second "1." heading). */
+export function contents(lines) {
+  const toc = [];
+  let start = -1;
+  for (const [i, raw] of lines.entries()) {
+    const m = raw.trim().match(HEAD);
+    if (!m) continue;
+    if (m[1] === toc[0]?.no && toc.length > 3) {
+      start = i;
+      break;
+    }
+    if (toc.length && !after(m[1], toc.at(-1).no)) continue;
+    toc.push({ no: m[1], title: m[2].replace(/\s+/g, ' ').trim() });
+  }
+  return { toc, start };
+}
+
+const key = (t) => t.toLowerCase().replace(/\[[^\]]*\]?/g, '').replace(/[^a-z]/g, '').slice(0, 14);
+
+/** Does this body line open the contents entry? Same number, and the title starts the same way (or it is a
+ *  bracketed repealed heading). That keeps numbered lists inside a section from being taken for sections. */
+function opens(line, next, entry) {
+  const m = line.match(BODY_HEAD);
+  if (!m || m[1] !== entry.no) return null;
+  const rest = m[2] || next || '';
+  const want = key(entry.title);
+  const got = key(rest);
+  const repealed = /^\[/.test(m[2]) || /repealed|omitted/i.test(entry.title);
+  if (repealed && /^\[|repealed|omitted/i.test(rest)) return [m[0], m[1], m[2]];
+  const n = Math.min(want.length, 10);
+  if (n >= 3 && got.length >= Math.min(n, 5) && (got.startsWith(want.slice(0, n)) || want.startsWith(got.slice(0, n)))) return [m[0], m[1], m[2]];
+  return null;
+}
+
+/** Cut the body into sections, finding each contents entry in turn further down the text. */
+export function splitSections(lines) {
+  const { toc, start } = contents(lines);
+  if (start < 0 || toc.length < 3) return [];
+  const body = lines.slice(start).map((l) => l.trim()).filter((l) => l && !isNoise(l));
+  const found = [];
+  let pos = 0;
+  for (const entry of toc) {
+    for (let i = pos; i < Math.min(body.length, pos + 4000); i++) {
+      const m = opens(body[i], body[i + 1], entry);
+      if (!m) continue;
+      found.push({ entry, at: i, rest: m[2] });
+      pos = i + 1;
+      break;
+    }
+  }
+  // The schedules (the CPC's Orders and Rules, the Limitation Act's table of periods) follow the last section.
+  const lastAt = found.at(-1)?.at ?? 0;
+  const schedAt = body.findIndex((l, i) => i > lastAt && SCHEDULE.test(l) && !CONTD.test(l));
+  const sectionsEnd = schedAt > 0 ? schedAt : body.length;
+  const sections = found.map(({ entry, at, rest }, k) => {
+    const end = k + 1 < found.length ? found[k + 1].at : sectionsEnd;
+    const title = entry.title.replace(/[.\s]+$/, '');
+    const t = title.toLowerCase();
+    const first = rest.toLowerCase().startsWith(t) ? rest.slice(t.length).replace(/^[\s.:\-—–]+/, '') : rest;
+    return { no: entry.no, title, text: joinLines(dropHeadings([first, ...body.slice(at + 1, end)])) };
+  });
+  return schedAt > 0 ? [...sections, ...splitSchedules(body.slice(schedAt))] : sections;
+}
+
+const ORDINAL = { FIRST: 1, SECOND: 2, THIRD: 3, FOURTH: 4, FIFTH: 5, SIXTH: 6, SEVENTH: 7, EIGHTH: 8, NINTH: 9 };
+const ROMAN = { I: 1, II: 2, III: 3, IV: 4, V: 5, VI: 6, VII: 7, VIII: 8, IX: 9 };
+const SCHEDULE = /^(?:THE\s+)?(?:(FIRST|SECOND|THIRD|FOURTH|FIFTH|SIXTH|SEVENTH|EIGHTH|NINTH)\s+)?SCHEDULE(?:\s*[–\-—]?\s*([IVX]+))?\b\.?$/i;
+const CONTD = /contd/i;
+const ORDER = /^ORDER\s+([IVXL]+[A-Z]?)\.?$/;
+const dropHeadings = (lines) =>
+  lines.filter((l) => l && !/^(?:CHAPTER|PART|SCHEDULE)\b/i.test(l) && !(l.length > 6 && l === l.toUpperCase() && /[A-Z]{4}/.test(l)));
+const titleCase = (s) => s.toLowerCase().replace(/(^|[\s(-])([a-z])/g, (_, a, b) => a + b.toUpperCase()).replace(/[.\s]+$/, '');
+
+/** Each schedule as its own entry ("Sch. 1"), and a schedule made of Orders (the CPC) as one entry per Order. */
+export function splitSchedules(lines) {
+  const parts = [];
+  let cur = null;
+  for (const [i, line] of lines.entries()) {
+    const s = !CONTD.test(line) && line.match(SCHEDULE);
+    const o = line.match(ORDER);
+    if (s) {
+      const n = ORDINAL[(s[1] ?? '').toUpperCase()] ?? ROMAN[(s[2] ?? '').toUpperCase()] ?? parts.filter((p) => p.no.startsWith('Sch.')).length + 1;
+      cur = { no: `Sch. ${n}`, title: lines[i + 1] && !ORDER.test(lines[i + 1]) && !SCHEDULE.test(lines[i + 1]) ? `Schedule ${n}: ${titleCase(lines[i + 1])}` : `Schedule ${n}`, lines: [] };
+      parts.push(cur);
+    } else if (o) {
+      cur = { no: `O. ${o[1]}`, title: titleCase(lines[i + 1] ?? `Order ${o[1]}`), lines: [], skip: 1 };
+      parts.push(cur);
+    } else if (cur) {
+      if (cur.skip) cur.skip--;
+      else cur.lines.push(line);
+    }
+  }
+  // A schedule heading with nothing under it but Orders is only a divider.
+  return parts
+    .map((p) => ({ no: p.no, title: p.title, text: joinLines(p.lines.filter((l) => !(CONTD.test(l) && SCHEDULE.test(l.replace(/[.\s—–-]*contd\.?/i, ''))))) }))
+    .filter((p) => p.text.length > 40);
+}
+
+/** Re-flow PDF lines into paragraphs: a new paragraph at "(1)", "(a)", "1. " (a rule), "Explanation", "Illustration", "Provided". */
+export function joinLines(lines) {
+  const paras = [];
+  for (const line of lines) {
+    const fresh = /^(?:\(\w{1,5}\)|Explanation|Illustrations?|Provided|Exception|\d{1,3}[A-Z]?\.\s)/.test(line);
+    if (!paras.length || fresh) paras.push(line);
+    else paras[paras.length - 1] += (paras[paras.length - 1].endsWith('-') ? '' : ' ') + line;
+  }
+  return paras.map((p) => p.replace(/\s+/g, ' ').trim()).join('\n');
+}
+
+async function download(url, file) {
+  if (fs.existsSync(file) && fs.statSync(file).size > 10_000) return;
+  const r = await fetch(url, { headers: { 'user-agent': 'WakeelPro statutes (wakeelpropk.com)' }, signal: AbortSignal.timeout(180_000) });
+  if (!r.ok) throw new Error(`HTTP ${r.status} for ${url}`);
+  fs.writeFileSync(file, Buffer.from(await r.arrayBuffer()));
+}
+
+async function main() {
+  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const { pdfText } = await import('./import-shc-judgments.mjs');
+  const cache = path.join('.cache', 'statutes-full');
+  const out = path.join('public', 'statutes', 'full');
+  fs.mkdirSync(cache, { recursive: true });
+  fs.mkdirSync(out, { recursive: true });
+  for (const s of KEY_STATUTES) {
+    const pdf = path.join(cache, `${s.id}.pdf`);
+    await download(s.pdf, pdf);
+    const sections = splitSections(await pdfText(pdf, getDocument));
+    const { toc } = contents(await pdfText(pdf, getDocument));
+    if (sections.length < 10) throw new Error(`${s.id}: only ${sections.length} sections found`);
+    fs.writeFileSync(path.join(out, `${s.id}.json`), JSON.stringify({ id: s.id, title: s.title, source: s.pdf, fetchedAt: new Date().toISOString().slice(0, 10), sections }));
+    const empty = sections.filter((x) => !x.text).length;
+    console.log(`${s.id}: ${sections.length} of ${toc.length} sections (${empty} with no text)`);
+  }
+}
+
+if (process.argv[1]?.endsWith('build-key-statutes.mjs')) {
+  main().catch((e) => {
+    console.error(e.message);
+    process.exitCode = 1;
+  });
+}

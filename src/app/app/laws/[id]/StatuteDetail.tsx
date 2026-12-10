@@ -2,6 +2,7 @@
 
 import { ArrowLeft, ExternalLink } from 'lucide-react';
 import Link from 'next/link';
+import { FullStatute, loadFullStatute } from '../../../../components/laws/FullStatute';
 import { SummaryNotice } from '../../../../components/laws/SummaryNotice';
 import { Badge, Card, EmptyState } from '../../../../components/ui';
 import { Loading } from '../../../../components/ui/Loading';
@@ -17,15 +18,15 @@ export function StatuteDetail({ id }: { id: string }) {
   const data = useData(async () => {
     const s = await getStatute(id);
     if (!s) return { s: undefined } as const;
-    const [official, index] = await Promise.all([loadOfficialJudgments().catch(() => []), loadStatuteIndex().catch(() => null)]);
+    const [official, index, full] = await Promise.all([loadOfficialJudgments().catch(() => []), loadStatuteIndex().catch(() => null), loadFullStatute(s.id)]);
     const sc = official.filter((j) => j.statutesCited.includes(s.id));
     // this law's own page on the official code, when the index has it
     const entry = index ? findOfficialEntry(index.laws, s) : undefined;
-    return { s, sc, entry };
+    return { s, sc, entry, full };
   }, [id]);
   if (!data) return <Loading />;
   if (!data.s) return <EmptyState title="Law not found" />;
-  const { s, sc, entry } = data;
+  const { s, sc, entry, full } = data;
 
   return (
     <div className="space-y-6">
@@ -45,41 +46,56 @@ export function StatuteDetail({ id }: { id: string }) {
             Official source <ExternalLink className="h-3.5 w-3.5" />
           </a>
           {entry?.pdf && (
-            <a href={entry.pdf} target="_blank" rel="noopener noreferrer" aria-label={t('laws.pdfAria', { title: entry.title })} className="inline-flex items-center gap-1 text-bronze hover:underline">
+            <a
+              href={entry.pdf}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={t('laws.pdfAria', { title: entry.title })}
+              className="inline-flex items-center gap-1 text-bronze hover:underline"
+            >
               {t('laws.pdf')} <ExternalLink className="h-3.5 w-3.5" aria-hidden />
             </a>
           )}
         </div>
       </div>
-      <SummaryNotice jurisdiction={s.jurisdiction} />
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[220px_1fr]">
-        <nav aria-label="Sections" className="hidden lg:block">
-          <ul className="sticky top-24 space-y-1 text-sm">
-            {s.sections.map((x) => (
-              <li key={x.no}>
-                <a href={`#s-${x.no}`} className="block rounded px-2 py-1 text-ink-soft hover:bg-line/50 hover:text-ink">
-                  {/^\d/.test(x.no) ? 'S. ' : ''}
-                  {x.no}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
+      {full ? <FullStatute data={full} constitutional={s.category === 'Constitutional'} /> : <SummaryNotice jurisdiction={s.jurisdiction} />}
+      <div className={full ? 'space-y-4' : 'grid grid-cols-1 gap-6 lg:grid-cols-[220px_1fr]'}>
+        {!full && (
+          <nav aria-label="Sections" className="hidden lg:block">
+            <ul className="sticky top-24 space-y-1 text-sm">
+              {s.sections.map((x) => (
+                <li key={x.no}>
+                  <a href={`#s-${x.no}`} className="block rounded px-2 py-1 text-ink-soft hover:bg-line/50 hover:text-ink">
+                    {/^\d/.test(x.no) ? 'S. ' : ''}
+                    {x.no}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )}
         <div className="space-y-4">
-          {s.sections.map((x) => (
-            <Card key={x.no}>
-              <article id={`s-${x.no}`} className="scroll-mt-24">
-                <h2 className="text-lg font-semibold">
-                  <span className="text-bronze">{/^\d/.test(x.no) ? (s.category === 'Constitutional' ? 'Art. ' : 'S. ') : ''}{x.no}</span> — {x.heading}
-                </h2>
-                <p className="mt-2 font-reading text-[1.02rem] leading-relaxed">{x.text}</p>
-              </article>
-            </Card>
-          ))}
+          {!full &&
+            s.sections.map((x) => (
+              <Card key={x.no}>
+                <article id={`s-${x.no}`} className="scroll-mt-24">
+                  <h2 className="text-lg font-semibold">
+                    <span className="text-bronze">
+                      {/^\d/.test(x.no) ? (s.category === 'Constitutional' ? 'Art. ' : 'S. ') : ''}
+                      {x.no}
+                    </span>{' '}
+                    — {x.heading}
+                  </h2>
+                  <p className="mt-2 font-reading text-[1.02rem] leading-relaxed">{x.text}</p>
+                </article>
+              </Card>
+            ))}
           {sc.length > 0 && (
             <Card>
               <h2 className="mb-1 text-lg font-semibold">Judgments citing this law</h2>
-              <p className="mb-3 text-xs text-ink-soft">Latest {Math.min(5, sc.length)} of {sc.length.toLocaleString()}</p>
+              <p className="mb-3 text-xs text-ink-soft">
+                Latest {Math.min(5, sc.length)} of {sc.length.toLocaleString()}
+              </p>
               <ul className="space-y-2 text-sm">
                 {sc.slice(0, 5).map((j) => (
                   <li key={j.id}>
