@@ -22,6 +22,7 @@ import { fetchIhc } from './adapters/ihc.mjs';
 import { fetchFcc } from './adapters/fcc.mjs';
 import { fetchPhc } from './adapters/phc.mjs';
 import { fetchShc } from './adapters/shc.mjs';
+import { fetchSc } from './adapters/sc.mjs';
 import { fetchLhc, fetchPunjab } from './adapters/pakistan-only.mjs';
 import { districtDay, fetchSindhDistrict, SINDH_DISTRICTS } from './adapters/sindh-district.mjs';
 
@@ -40,6 +41,7 @@ export const COURTS = [
   { id: 'phc-dikhan', fetch: (d) => fetchPhc(d, { court: 'phc-dikhan' }) },
   { id: 'phc-mingora', fetch: (d) => fetchPhc(d, { court: 'phc-mingora' }) },
   { id: 'phc-bannu', fetch: (d) => fetchPhc(d, { court: 'phc-bannu' }) },
+  { id: 'sc', fetch: (d) => fetchSc(d) },
   { id: 'fcc', fetch: (d) => fetchFcc(d) },
   { id: 'shc', fetch: (d) => fetchShc(d) },
   { id: 'lhc', pk: true, fetch: (d) => fetchLhc(d) },

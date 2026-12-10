@@ -34,8 +34,8 @@ export const CAUSE = {
 
   // Automatic cause lists: which courts are fetched (cause-list page notice)
   'cause.autoCourts': {
-    en: 'Lists for the Federal Constitutional Court, the Islamabad High Court, the Islamabad district courts, the Peshawar High Court (Peshawar, Abbottabad, D.I. Khan, Mingora and Bannu benches) and the Karachi district courts (South, East, West, Central and Malir) are fetched automatically.',
-    ur: 'وفاقی آئینی عدالت، اسلام آباد ہائی کورٹ، اسلام آباد کی ضلعی عدالتوں، پشاور ہائی کورٹ (پشاور، ایبٹ آباد، ڈی آئی خان، مینگورہ اور بنوں بنچ) اور کراچی کی ضلعی عدالتوں (جنوبی، شرقی، غربی، وسطی اور ملیر) کی Cause Lists خود بخود حاصل کی جاتی ہیں۔',
+    en: 'Lists for the Supreme Court (Islamabad and the Lahore Branch Registry), the Federal Constitutional Court, the Lahore High Court (all four seats), the Islamabad High Court, the Islamabad district courts, the Peshawar High Court (Peshawar, Abbottabad, D.I. Khan, Mingora and Bannu benches) and the Karachi district courts (South, East, West, Central and Malir) are fetched automatically.',
+    ur: 'سپریم کورٹ (اسلام آباد اور لاہور برانچ رجسٹری)، وفاقی آئینی عدالت، لاہور ہائی کورٹ (چاروں نشستیں)، اسلام آباد ہائی کورٹ، اسلام آباد کی ضلعی عدالتوں، پشاور ہائی کورٹ (پشاور، ایبٹ آباد، ڈی آئی خان، مینگورہ اور بنوں بنچ) اور کراچی کی ضلعی عدالتوں (جنوبی، شرقی، غربی، وسطی اور ملیر) کی Cause Lists خود بخود حاصل کی جاتی ہیں۔',
   },
   'cause.autoOther': {
     en: "For other courts, upload the court's published cause list below to find your cases with serial number and court room. Always double-check against the official list.",

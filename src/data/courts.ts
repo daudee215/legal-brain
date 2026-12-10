@@ -5,7 +5,7 @@
 import type { Court } from '../types';
 
 export const courts: Court[] = [
-  { id: 'sc', name: 'Supreme Court of Pakistan', shortName: 'SC', level: 'SC', city: 'Islamabad', statusUrl: 'https://www.supremecourt.gov.pk' },
+  { id: 'sc', name: 'Supreme Court of Pakistan', shortName: 'SC', level: 'SC', city: 'Islamabad', statusUrl: 'https://scp.gov.pk/CauseList' },
   { id: 'fcc', name: 'Federal Constitutional Court', shortName: 'FCC', level: 'FCC', city: 'Islamabad', statusUrl: 'https://www.fccp.gov.pk/online-case-information' },
   { id: 'lhc', name: 'Lahore High Court', shortName: 'LHC', level: 'HC', city: 'Lahore', statusUrl: 'https://www.lhc.gov.pk' },
   { id: 'ihc', name: 'Islamabad High Court', shortName: 'IHC', level: 'HC', city: 'Islamabad', statusUrl: 'https://www.ihc.gov.pk' },
