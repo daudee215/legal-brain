@@ -41,7 +41,7 @@ saves them time every day.
 - [~] Case-status lookup: Lahore HC cases link straight to the court's last-hearing record for their number (10 Dec); Sindh HC cases to cases.shc.gov.pk's search for the number and year, with last hearing and next date (11 Dec). IHC uses hidden form calls (no plain link); Peshawar HC has no public search by case number. Auto-filling the next date would need fetching from Pakistan.
 
 ## Month 7 (Jun): Urdu
-- [ ] Full Urdu interface (RTL), switchable per user. Urdu drafts.
+- [~] Full Urdu interface (RTL), switchable per user. Urdu drafts. 11 Dec: the pages used every day are fully Urdu: Today, Cases, a case's page, Add case, Daily Cause List, Diary, Tasks and Limitation deadlines, plus every page's section label. Still mostly English: Case Law, Precedents, Clients, Documents, Settings/Studio, Data & Backup, Admin.
 
 ## Month 8 (Jul): research depth
 - [x] Full-text search inside judgments (11 Dec): a word index of all 15,792 judgments (public/search/fulltext, 23 MB in 512 pieces of ~20 kB; `npm run fulltext`, rebuilt by the weekly refresh). A search downloads only the pieces it needs, works with the court / year / subject / statute filters, shows how often each word appears, and opening a judgment highlights the rarest word. No text is in the index, so locked judgments stay locked.
