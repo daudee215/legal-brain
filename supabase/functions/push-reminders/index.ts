@@ -16,7 +16,7 @@
  *   npx supabase secrets set PUSH_CRON_TOKEN=<random> VAPID_PUBLIC_KEY=<…> VAPID_PRIVATE_KEY=<…> --project-ref <project-ref>
  */
 import { COURT_NAMES } from '../_shared/courtNames.ts';
-import { planReminders, testNote, withSent, type CaseLite, type PushRow } from '../_shared/pushPlan.ts';
+import { planReminders, testNote, withSent, type CaseLite, type PushRow, isPushService } from '../_shared/pushPlan.ts';
 import { importP256, sendPush, type EcdhKeys } from '../_shared/webpush.ts';
 
 const URL_BASE = (Deno.env.get('SUPABASE_URL') ?? '').replace(/\/$/, '');
@@ -80,6 +80,11 @@ const ROW = 'endpoint,user_id,p256dh,auth,lang,evening_hour,morning_hour,sent';
 
 /** Send one note; a subscription the push service says is gone (404, 410) is deleted. */
 async function deliver(row: PushRow, note: unknown, ttl: number): Promise<number> {
+  // Only the browsers' push services: a row pointing anywhere else is removed, never called.
+  if (!isPushService(row.endpoint)) {
+    await rest(`push_subscriptions?endpoint=eq.${encodeURIComponent(row.endpoint)}`, { method: 'DELETE' });
+    return 410;
+  }
   const status = await sendPush(row, JSON.stringify(note), await vapid(), { ttl });
   if (status === 404 || status === 410) await rest(`push_subscriptions?endpoint=eq.${encodeURIComponent(row.endpoint)}`, { method: 'DELETE' });
   return status;

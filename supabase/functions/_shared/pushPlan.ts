@@ -46,6 +46,23 @@ export interface Due {
 const PKT_MS = 5 * 3600 * 1000;
 const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
 
+/** The browsers' own push services. Anything else is refused, so the sender can't be pointed at other sites.
+ *  Keep in step with the pattern in push_register (supabase/push.sql). */
+export const PUSH_HOSTS = ['fcm.googleapis.com', 'android.googleapis.com', 'push.services.mozilla.com', 'push.apple.com', 'notify.windows.com'];
+
+/** Is this a push address a browser could have given us (Chrome, Edge, Firefox, Safari)? */
+export function isPushService(endpoint: string): boolean {
+  let u: URL;
+  try {
+    u = new URL(endpoint);
+  } catch {
+    return false;
+  }
+  if (u.protocol !== 'https:' || u.port !== '' || u.username || u.password) return false;
+  const host = u.hostname.toLowerCase();
+  return PUSH_HOSTS.some((h) => host === h || host.endsWith(`.${h}`));
+}
+
 export function pktNow(now: Date): { day: string; hour: number } {
   const t = new Date(now.getTime() + PKT_MS);
   return { day: t.toISOString().slice(0, 10), hour: t.getUTCHours() };

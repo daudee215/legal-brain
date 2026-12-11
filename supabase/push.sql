@@ -46,6 +46,10 @@ begin
   if auth.uid() is null then
     raise exception 'sign in first';
   end if;
+  -- Only the browsers' own push services (keep in step with PUSH_HOSTS in functions/_shared/pushPlan.ts).
+  if p_endpoint is null or p_endpoint !~ '^https://([a-z0-9-]+\.)*(fcm\.googleapis\.com|android\.googleapis\.com|push\.services\.mozilla\.com|push\.apple\.com|notify\.windows\.com)/' then
+    raise exception 'not a browser push address';
+  end if;
   delete from public.push_subscriptions where endpoint = p_endpoint;
   insert into public.push_subscriptions (endpoint, user_id, p256dh, auth, lang, evening_hour, morning_hour)
   values (p_endpoint, auth.uid(), p_p256dh, p_auth, case when p_lang = 'ur' then 'ur' else 'en' end, p_evening, p_morning);

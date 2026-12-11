@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { courts } from '../../src/data/courts';
 import { COURT_NAMES } from '../../supabase/functions/_shared/courtNames';
@@ -121,5 +122,40 @@ describe('planning a run', () => {
     expect(next).toHaveLength(20);
     expect(next.at(-1)).toBe('k3');
     expect(next.filter((k) => k === 'k3')).toHaveLength(1);
+  });
+});
+
+describe('only browser push services are accepted', () => {
+  it('accepts Chrome, Edge, Firefox and Safari addresses', async () => {
+    const { isPushService } = await import('../../supabase/functions/_shared/pushPlan');
+    for (const ok of [
+      'https://fcm.googleapis.com/fcm/send/abc:APA91b',
+      'https://updates.push.services.mozilla.com/wpush/v2/gAAAA',
+      'https://web.push.apple.com/QGuQyavXutnMH',
+      'https://wns2-par02p.notify.windows.com/w/?token=BQYAAAD',
+    ])
+      expect(isPushService(ok), ok).toBe(true);
+  });
+
+  it('refuses anything else, including look-alikes', async () => {
+    const { isPushService } = await import('../../supabase/functions/_shared/pushPlan');
+    for (const bad of [
+      'https://example.com/push',
+      'http://fcm.googleapis.com/fcm/send/x',
+      'https://fcm.googleapis.com.evil.com/x',
+      'https://evilfcm.googleapis.com.example/x',
+      'https://notfcm-googleapis.com/x',
+      'https://fcm.googleapis.com:8443/x',
+      'https://user:pw@fcm.googleapis.com/x',
+      'not a url',
+    ])
+      expect(isPushService(bad), bad).toBe(false);
+  });
+
+  it('the database allows the same services', async () => {
+    const { PUSH_HOSTS } = await import('../../supabase/functions/_shared/pushPlan');
+    const sql = readFileSync('supabase/push.sql', 'utf8');
+    const alt = /\(\[a-z0-9-\]\+\\\.\)\*\(([^)]+)\)\//.exec(sql)![1];
+    expect(alt.split('|').map((h) => h.replace(/\\\./g, '.')).sort()).toEqual([...PUSH_HOSTS].sort());
   });
 });

@@ -56,7 +56,7 @@ saves them time every day.
 ## Month 10 (Sep): grow
 - [ ] Referral credits (a lawyer who brings a lawyer gets a free month).
 - [ ] Bar association demos; landing page with real pilot testimonials (with permission).
-- [ ] Security review and a restore drill from the off-site backup.
+- [~] Security review and a restore drill from the off-site backup. 11 Dec: review done (docs/security-review-2026-12.md); four fixes, live once supabase/security-2026-12.sql and push.sql are run and push-reminders is redeployed. The restore drill was done 10 Dec.
 
 ## Needs Daud / Arooj, not code
 - Business registration and NTN; merchant accounts; Supabase Pro; GitHub Pro (then make the repo private).
