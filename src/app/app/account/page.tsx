@@ -3,7 +3,8 @@
 import { AlertTriangle, Download, FileText, Loader2, ShieldCheck, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { clear as clearFiles } from 'idb-keyval';
+import { clearAllDocText } from '../../../lib/docText';
+import { clearAllFiles } from '../../../lib/files';
 import { useCloud } from '../../../components/shell/CloudProvider';
 import { useRole } from '../../../components/shell/RoleProvider';
 import { btn, Card, CardTitle, inputCls, PageHeader } from '../../../components/ui';
@@ -32,7 +33,8 @@ async function forgetThisDevice() {
   } catch {
     /* storage unavailable */
   }
-  await clearFiles().catch(() => {});
+  // The files and their searchable text live in their own databases (lib/files.ts, lib/docText.ts).
+  await Promise.all([clearAllFiles().catch(() => {}), clearAllDocText().catch(() => {})]);
 }
 
 function DeleteAccount() {

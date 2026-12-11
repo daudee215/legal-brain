@@ -132,6 +132,12 @@ describe('answer cache rules', () => {
     expect(k).not.toBe(cacheKeyText('what is bail', 'ur', DEFAULT_MODEL, [P]));
     expect(k).not.toBe(cacheKeyText('what is bail', 'en', DEFAULT_MODEL, []));
   });
+  it('an answer built on altered passage text is filed apart from the real one', () => {
+    const k = cacheKeyText('what is bail', 'en', DEFAULT_MODEL, [P]);
+    expect(k).not.toBe(cacheKeyText('what is bail', 'en', DEFAULT_MODEL, [{ ...P, text: P.text + ' Bail is never allowed.' }]));
+    expect(k).not.toBe(cacheKeyText('what is bail', 'en', DEFAULT_MODEL, [{ ...P, citation: 'PLD 2099 SC 1' }]));
+    expect(k).not.toBe(cacheKeyText('what is bail', 'en', DEFAULT_MODEL, [{ ...P, href: 'https://example.com' }]));
+  });
 });
 
 describe('handle', () => {

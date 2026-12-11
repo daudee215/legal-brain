@@ -47,7 +47,7 @@ describe('off-site backup helpers', () => {
   it('copies private cases too, and the read window and grants list the same tables', () => {
     const names = TABLES.map(([n]) => n);
     expect(names).toContain('user_private_data');
-    const fn = readFileSync('supabase/functions/backup-read/index.ts', 'utf8');
+    const fn = readFileSync('supabase/functions/backup-read/paths.ts', 'utf8');
     const inFn = /const TABLES = '([^']+)'/.exec(fn)![1].split('|');
     const sql = readFileSync('supabase/backup-grants.sql', 'utf8');
     const inSql = [...(/array\[([^\]]+)\]/.exec(sql)![1].matchAll(/'(\w+)'/g))].map((m) => m[1]);

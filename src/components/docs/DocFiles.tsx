@@ -4,7 +4,7 @@ import { CloudOff, Loader2 } from 'lucide-react';
 import { useCallback, useState, useSyncExternalStore } from 'react';
 import { subscribeUploads, uploadState, uploadsVersion } from '../../lib/cloud/storage';
 import { docBlob } from '../../lib/docText';
-import { downloadBlob } from '../../lib/files';
+import { downloadBlob, viewableType } from '../../lib/files';
 import { getMode } from '../../lib/store';
 import type { DocFile } from '../../types';
 import { Badge } from '../ui';
@@ -69,13 +69,21 @@ export function useDocFile(toast: { show: (m: string) => void }) {
 
   const open = useCallback(
     async (d: DocFile) => {
+      // Only PDFs, pictures and plain text open in a tab, always shown as that type; anything else (HTML, SVG...)
+      // is downloaded instead, so an uploaded file can never run as code on this site.
       const w = window.open('', '_blank');
       const b = await blobOf(d);
       if (!b) {
         w?.close();
         return;
       }
-      const url = URL.createObjectURL(b.type ? b : new Blob([b], { type: d.mime ?? 'application/octet-stream' }));
+      const type = viewableType(b.type, d.mime);
+      if (!type) {
+        w?.close();
+        downloadBlob(b, d.name, 'application/octet-stream');
+        return;
+      }
+      const url = URL.createObjectURL(new Blob([b], { type }));
       if (w) w.location.href = url;
       else window.location.href = url;
       setTimeout(() => URL.revokeObjectURL(url), 60_000);

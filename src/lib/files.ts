@@ -3,7 +3,7 @@
  * In a cloud chamber this is the cache: lib/cloud/storage.ts also keeps each file in Supabase Storage
  * and fills this cache when a file is first opened on another device.
  */
-import { createStore, del, get, set } from 'idb-keyval';
+import { clear, createStore, del, get, set } from 'idb-keyval';
 import { uid } from './store';
 
 let store: ReturnType<typeof createStore> | null = null;
@@ -27,6 +27,11 @@ export async function getFile(key: string): Promise<Blob | undefined> {
   return get<Blob>(key, s());
 }
 
+/** Remove every file kept on this device (used by "forget this device"). */
+export async function clearAllFiles(): Promise<void> {
+  await clear(s());
+}
+
 export async function deleteFile(key: string): Promise<void> {
   await del(key, s());
 }
@@ -42,4 +47,22 @@ export function downloadBlob(data: Blob | Uint8Array, filename: string, mime = '
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+/**
+ * File types that are safe to show in a browser tab. Anything else (HTML, SVG, scripts, unknown) is downloaded
+ * instead: opened in a tab on our own site, an HTML or SVG file could run code as the person who opened it.
+ */
+const VIEWABLE = new Set(['application/pdf', 'image/png', 'image/jpeg', 'image/webp', 'image/gif', 'text/plain']);
+
+/**
+ * The type to show a file as in a new tab, or null when it must be downloaded instead. The file is always shown
+ * as the type returned here (never as whatever it claims), so a page disguised as a PDF just fails to open.
+ */
+export function viewableType(...types: (string | undefined | null)[]): string | null {
+  for (const t of types) {
+    const base = (t ?? '').split(';')[0].trim().toLowerCase();
+    if (VIEWABLE.has(base)) return base;
+  }
+  return null;
 }

@@ -124,3 +124,26 @@ describe('rights for one named person', () => {
     expect(dataChangeProblem('clerk', base, next, 'u1')).toBe('settings');
   });
 });
+
+/** Every row here must also hold for supabase/hardening-2026-12.sql. */
+describe('odd shapes never slip past the check', () => {
+  it('settings sent as an object instead of a list is refused', () => {
+    const next = { ...saved(), settings: { 0: { memberAccess: { u1: ['cases.edit'] } } } };
+    expect(dataChangeProblem('clerk', {}, { settings: next.settings } as never, 'u1')).toBe('settings');
+    expect(dataChangeProblem('clerk', saved(), next as never, 'u1')).toBe('settings');
+  });
+  it('any part sent as something other than a list is refused for non-seniors', () => {
+    expect(dataChangeProblem('clerk', {}, { cases: { a: 1 } } as never)).toBe('cases');
+    expect(dataChangeProblem('junior', {}, { tasks: 'x' } as never)).toBe('tasks');
+    expect(dataChangeProblem('senior', {}, { settings: { 0: {} } } as never)).toBeNull();
+  });
+  it('a missing part counts as an empty list', () => {
+    expect(dataChangeProblem('clerk', {}, { cases: [] })).toBeNull();
+    expect(dataChangeProblem('clerk', {}, { diary: [{ id: 'd' }] })).toBeNull();
+  });
+  it('rights stored in an odd shape grant nothing', () => {
+    const odd = { settings: { 0: { access: { clerk: ['cases.edit'] } } } } as never;
+    expect(dataChangeProblem('clerk', odd, { cases: [kase('X')] })).not.toBeNull();
+    expect(undoForbidden('clerk', odd, { cases: [kase('X')] }).undone.length).toBeLessThan(3);
+  });
+});

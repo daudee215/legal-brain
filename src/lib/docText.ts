@@ -6,7 +6,7 @@
  * - text pulled out of each PDF (one string per page) is kept in IndexedDB under `text:<blobKey>`.
  * pdfjs is loaded only inside the functions that need it, so nothing runs at build time.
  */
-import { createStore, del, get, set } from 'idb-keyval';
+import { clear, createStore, del, get, set } from 'idb-keyval';
 import { getBlob, removeShared, shareDocument, tooBigMessage } from './cloud/storage';
 import { deleteFile, putFile } from './files';
 import { todayKey } from './dates';
@@ -26,6 +26,11 @@ export async function setDocText(blobKey: string, pages: string[]): Promise<void
 export async function getDocText(blobKey: string): Promise<string[] | undefined> {
   return get<string[]>(`text:${blobKey}`, s());
 }
+/** Remove every document's searchable text kept on this device. */
+export async function clearAllDocText(): Promise<void> {
+  await clear(s());
+}
+
 export async function deleteDocText(blobKey: string): Promise<void> {
   await del(`text:${blobKey}`, s());
 }

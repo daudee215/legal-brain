@@ -29,8 +29,14 @@ concurrency:
 
 jobs:
   build:
-    # After a Pakistan-runner run, only rebuild if it actually produced lists.
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    # After a cause-list run, only rebuild if it produced lists, and only for our own scheduled or hand-started
+    # runs on main: a run started by a pull request (even one that edits those workflows) is never published.
+    if: >-
+      github.event_name != 'workflow_run' || (
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        contains(fromJSON('["schedule","workflow_dispatch"]'), github.event.workflow_run.event))
     runs-on: ubuntu-latest
     env:
       # Scheduled / cause-list-only runs rebuild the same commit that was already tested when it was pushed,
@@ -38,6 +44,8 @@ jobs:
       DATA_ONLY: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_run' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -71,7 +79,9 @@ jobs:
             id=""
             case "$TRIGGER_PATH" in *"/$1") id="$TRIGGER_ID" ;; esac
             if [ -z "$id" ]; then
-              id=$(gh run list -R "$GITHUB_REPOSITORY" --workflow "$1" --status success --limit 1 --json databaseId -q '.[0].databaseId' 2>/dev/null || true)
+              # Only our own scheduled or hand-started runs on main, never one a pull request started.
+              id=$(gh run list -R "$GITHUB_REPOSITORY" --workflow "$1" --branch main --status success --limit 20 \
+                --json databaseId,event -q '[.[] | select(.event == "schedule" or .event == "workflow_dispatch")][0].databaseId // empty' 2>/dev/null || true)
             fi
             if [ -n "$id" ]; then
               gh run download "$id" -R "$GITHUB_REPOSITORY" -n "$2" -D "$3" 2>/dev/null || echo "no $2 artifact in run $id"

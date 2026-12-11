@@ -60,11 +60,16 @@ export function isOutcomeOnly(oldCases: unknown, newCases: unknown): boolean {
 /** The first part of the data this role may not change, or null when every change is allowed. */
 export function dataChangeProblem(role: Role, saved: Half, next: Half, userId?: string): string | null {
   if (role === 'senior') return null;
-  const settings = arr(saved.settings)[0] as ChamberSettings | undefined;
+  const first = arr(saved.settings)[0];
+  const settings = (first && typeof first === 'object' && !Array.isArray(first) ? first : undefined) as ChamberSettings | undefined;
   const allowed = accessOf(role, settings?.access, userId ? settings?.memberAccess?.[userId] : null);
   const keys = new Set([...Object.keys(saved), ...Object.keys(next)]);
   for (const k of keys) {
-    if (same(arr(saved[k]), arr(next[k]))) continue;
+    // A missing part counts as an empty list; anything else must be a list to be sent at all.
+    const n = next[k] === undefined ? [] : next[k];
+    if (!Array.isArray(n)) return k;
+    const o = saved[k] === undefined ? [] : saved[k];
+    if (same(o, n)) continue;
     if (!(k in NEEDS)) return k;
     const need = NEEDS[k];
     if (need === null) continue;
@@ -84,7 +89,7 @@ export function undoForbidden(role: Role, saved: Half, next: Half, userId?: stri
   // Each pass finds one offending key; a handful at most.
   for (let i = 0; i < 20; i++) {
     const k = dataChangeProblem(role, saved, data, userId);
-    if (!k) break;
+    if (!k || undone.includes(k)) break;
     undone.push(k);
     data = { ...data, [k]: saved[k] ?? [] };
   }

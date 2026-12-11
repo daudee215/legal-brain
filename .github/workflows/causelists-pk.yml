@@ -32,10 +32,13 @@ jobs:
         shell: cmd
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm ci --no-audit --no-fund
+      # No package install scripts on this PC: the fetcher only needs plain JavaScript packages.
+      - run: npm ci --no-audit --no-fund --ignore-scripts
       - name: Fetch Pakistan-only cause lists
         env:
           PK_NETWORK: '1'

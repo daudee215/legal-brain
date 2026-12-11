@@ -1,6 +1,7 @@
 -- Real data protection: the server refuses a save that breaks the role rules.
 -- Mirrors src/lib/roleGuard.ts (rule table: tests/unit/roleGuard.test.ts). Keep both in step.
 -- Safe to run more than once. Run in the Supabase SQL editor.
+-- role_allows and data_change_problem were tightened in hardening-2026-12.sql (run after this file).
 
 -- Older signatures (before rights for one person existed) are dropped so nothing can call them.
 drop function if exists public.data_change_problem(text, jsonb, jsonb);

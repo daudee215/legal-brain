@@ -137,8 +137,12 @@ export function normaliseQuestion(q: string): string {
     .trim();
 }
 
-export function cacheKeyText(question: string, lang: Lang, model: string, passages: Pick<Passage, 'id'>[]): string {
-  return ['v1', model, lang, normaliseQuestion(question), ...passages.map((p) => p.id)].join('\n');
+/**
+ * What a shared answer is filed under. The passages are taken whole (not just their ids): the app sends them, so
+ * an answer built on altered or invented passage text is filed apart and never reaches anyone using the real library.
+ */
+export function cacheKeyText(question: string, lang: Lang, model: string, passages: Pick<Passage, 'id' | 'kind' | 'citation' | 'href' | 'text'>[]): string {
+  return JSON.stringify(['v2', model, lang, normaliseQuestion(question), passages.map((p) => [p.id, p.kind, p.citation, p.href, p.text])]);
 }
 
 export const DISCLAIMER: Record<Lang, string> = {

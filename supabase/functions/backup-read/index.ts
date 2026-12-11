@@ -17,17 +17,11 @@
  * Response: the upstream response (status, body, content-type) · 401 wrong token · 403 path not allowed · 503 not set up
  */
 
+import { allowedPath } from './paths.ts';
+
 const URL_BASE = (Deno.env.get('SUPABASE_URL') ?? '').replace(/\/$/, '');
 const SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
 const TOKEN = Deno.env.get('BACKUP_TOKEN') ?? '';
-
-// Keep in step with TABLES and BUCKET in scripts/backup/offsite-backup.mjs.
-const TABLES = 'chambers|members|invites|chamber_data|chamber_billing|chamber_activity|status_links|user_private|user_private_data';
-const ALLOWED: Array<[string, RegExp]> = [
-  ['GET', new RegExp(`^/rest/v1/(?:${TABLES})\\?select=\\*&order=[a-z_,]+$`)],
-  ['POST', /^\/storage\/v1\/object\/list\/chamber-files$/],
-  ['GET', /^\/storage\/v1\/object\/chamber-files\/(?!.*(?:^|\/)\.\.(?:\/|$))[^?#]+$/],
-];
 
 function sameToken(a: string, b: string): boolean {
   const x = new TextEncoder().encode(a);
@@ -53,7 +47,7 @@ Deno.serve(async (req) => {
   }
   const method = ask.method === 'POST' ? 'POST' : 'GET';
   const path = String(ask.path ?? '');
-  if (!ALLOWED.some(([m, re]) => m === method && re.test(path))) return reply(403, 'path not allowed');
+  if (!allowedPath(method, path)) return reply(403, 'path not allowed');
 
   const headers: Record<string, string> = { apikey: SERVICE, Authorization: `Bearer ${SERVICE}` };
   if (ask.range && /^\d{1,9}-\d{1,9}$/.test(ask.range)) {
