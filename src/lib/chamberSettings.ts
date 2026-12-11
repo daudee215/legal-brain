@@ -62,15 +62,33 @@ export function resetAccess() {
 }
 
 
-const clean = (s?: string) => (s ?? '').replace(/s+/g, ' ').trim();
+const clean = (s?: string) => (s ?? '').replace(/\s+/g, ' ').trim();
 
-/** Save the letterhead details (blank fields are dropped). */
+/** Save the letterhead, tax and payment details (blank fields are dropped; the logo and invoice count stay). */
 export function saveProfile(p: ChamberProfile) {
+  const cur = settingsOf(getDb())?.profile ?? {};
   const out: ChamberProfile = {};
-  for (const k of ['tagline', 'address', 'phone', 'email'] as const) if (clean(p[k])) out[k] = clean(p[k]);
-  const logo = settingsOf(getDb())?.profile?.logo;
-  if (logo) out.logo = logo;
+  for (const k of ['tagline', 'address', 'phone', 'email', 'ntn', 'strn', 'taxName'] as const) if (clean(p[k])) out[k] = clean(p[k]);
+  const payTo = (p.payTo ?? '').split('\n').map(clean).filter(Boolean).slice(0, 4).join('\n');
+  if (payTo) out.payTo = payTo;
+  if (typeof p.taxRate === 'number' && p.taxRate > 0 && p.taxRate <= 30) out.taxRate = Math.round(p.taxRate * 100) / 100;
+  if (cur.logo) out.logo = cur.logo;
+  if (cur.nextInvoice) out.nextInvoice = cur.nextInvoice;
+  if (cur.invoiceYear) out.invoiceYear = cur.invoiceYear;
   saveSettings({ profile: out });
+}
+
+/** The number the next invoice will carry this year. */
+export function nextInvoiceNumber(db: Pick<Db, 'settings'>, year: number): number {
+  const p = settingsOf(db)?.profile ?? {};
+  return p.invoiceYear === year && p.nextInvoice ? p.nextInvoice : 1;
+}
+
+/** After an invoice is made: the following one takes the next number. Only a senior can save it for the chamber. */
+export function invoiceIssued(n: number, year: number) {
+  const cur = { ...(settingsOf(getDb())?.profile ?? {}) };
+  if (cur.invoiceYear === year && (cur.nextInvoice ?? 1) > n) return;
+  saveSettings({ profile: { ...cur, nextInvoice: n + 1, invoiceYear: year } });
 }
 
 /** Shrink a chosen image to a small PNG so it stays light inside the shared chamber data. */

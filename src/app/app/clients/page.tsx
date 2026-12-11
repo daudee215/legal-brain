@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { ClientFormModal } from '../../../components/clients/ClientForm';
 import { ConflictCheck } from '../../../components/clients/ConflictCheck';
 import { FeeStatementButton } from '../../../components/pdf/PdfButtons';
+import { InvoiceButton } from '../../../components/fees/InvoiceDialog';
 import { useRole } from '../../../components/shell/RoleProvider';
 import { Card, EmptyState, inputCls, PageHeader, StatusBadge } from '../../../components/ui';
 import { Loading } from '../../../components/ui/Loading';
@@ -82,8 +83,9 @@ export default function ClientsPage() {
                   ))}
                 </ul>
                 {seeFees && cs.length > 0 && (
-                  <div className="mt-3 border-t border-line pt-3">
+                  <div className="mt-3 flex flex-wrap gap-2 border-t border-line pt-3">
                     <FeeStatementButton clientId={cl.id} label={t('clients.feeStatement')} />
+                    <InvoiceButton clientId={cl.id} clientName={cl.name} />
                   </div>
                 )}
               </Card>

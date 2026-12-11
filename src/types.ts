@@ -187,6 +187,20 @@ export interface ChamberProfile {
   email?: string;
   /** The chamber's logo as a small PNG or JPEG data URL, printed on PDFs. */
   logo?: string;
+  /** Printed on invoices. */
+  ntn?: string;
+  /** Sales tax registration number, for a chamber registered for sales tax on services. */
+  strn?: string;
+  /** Sales tax on services, percent (e.g. 16 in Punjab); none when not registered. */
+  taxRate?: number;
+  /** e.g. Punjab Sales Tax on Services. */
+  taxName?: string;
+  /** Bank account or other payment details printed on invoices. */
+  payTo?: string;
+  /** The next invoice number in this year's series. */
+  nextInvoice?: number;
+  /** Year of the invoice series, so numbering restarts each January. */
+  invoiceYear?: number;
 }
 
 export interface ChamberSettings {

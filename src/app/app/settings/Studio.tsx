@@ -84,6 +84,11 @@ function Profile({ db, solo = false }: { db: Snapshot; solo?: boolean }) {
   const [address, setAddress] = useState(cur.address ?? '');
   const [phone, setPhone] = useState(cur.phone ?? '');
   const [email, setEmail] = useState(cur.email ?? '');
+  const [ntn, setNtn] = useState(cur.ntn ?? '');
+  const [strn, setStrn] = useState(cur.strn ?? '');
+  const [taxRate, setTaxRate] = useState(cur.taxRate ? String(cur.taxRate) : '');
+  const [taxName, setTaxName] = useState(cur.taxName ?? '');
+  const [payTo, setPayTo] = useState(cur.payTo ?? '');
   const logo = cur.logo;
   const preview = letterheadOf({ settings: [{ id: 'main', accent: 'bronze', updatedOn: '', profile: { tagline, address, phone, email } }] });
   const field = 'block text-sm';
@@ -146,7 +151,7 @@ function Profile({ db, solo = false }: { db: Snapshot; solo?: boolean }) {
           className="space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
-            saveProfile({ tagline, address, phone, email });
+            saveProfile({ tagline, address, phone, email, ntn, strn, taxName, payTo, taxRate: Number(taxRate) || undefined });
             toast.show(t('studio.profile.saved', undefined, 'Letterhead saved'));
           }}
         >
@@ -168,6 +173,32 @@ function Profile({ db, solo = false }: { db: Snapshot; solo?: boolean }) {
               <input className={inputCls} type="email" value={email} maxLength={80} placeholder={solo ? 'you@example.pk' : 'chamber@example.pk'} onChange={(e) => setEmail(e.target.value)} />
             </label>
           </div>
+          <fieldset className="space-y-4 rounded-xl border border-line p-4">
+            <legend className="px-1 text-sm font-semibold">{t('inv.settings')}</legend>
+            <p className="text-xs text-ink-soft">{t('inv.settingsHelp')}</p>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className={field}>
+                <span className="mb-1 block font-medium">{t('inv.ntn')}</span>
+                <input className={inputCls} value={ntn} maxLength={20} placeholder="1234567-8" onChange={(e) => setNtn(e.target.value)} />
+              </label>
+              <label className={field}>
+                <span className="mb-1 block font-medium">{t('inv.strn')}</span>
+                <input className={inputCls} value={strn} maxLength={20} onChange={(e) => setStrn(e.target.value)} />
+              </label>
+              <label className={field}>
+                <span className="mb-1 block font-medium">{t('inv.taxRate')}</span>
+                <input className={inputCls} value={taxRate} inputMode="decimal" maxLength={5} placeholder="16" onChange={(e) => setTaxRate(e.target.value.replace(/[^0-9.]/g, ''))} />
+              </label>
+              <label className={field}>
+                <span className="mb-1 block font-medium">{t('inv.taxName')}</span>
+                <input className={inputCls} value={taxName} maxLength={60} placeholder="Punjab Sales Tax on Services" onChange={(e) => setTaxName(e.target.value)} />
+              </label>
+            </div>
+            <label className={field}>
+              <span className="mb-1 block font-medium">{t('inv.payTo')}</span>
+              <textarea className={inputCls} rows={3} value={payTo} maxLength={240} placeholder={t('inv.payToPh')} onChange={(e) => setPayTo(e.target.value)} />
+            </label>
+          </fieldset>
           <button type="submit" className={btn.bronze}>
             {t('studio.profile.save', undefined, 'Save letterhead')}
           </button>
