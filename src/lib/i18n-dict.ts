@@ -42,11 +42,13 @@ import { LAWS } from './i18n-laws';
 import { ASSISTANT } from './i18n-assistant';
 import { SMART } from './i18n-search';
 import { INSIGHTS } from './i18n-insights';
+import { FIRST_STEPS } from './i18n-firststeps';
 
 export const DICT = {
   ...ASSISTANT,
   ...SMART,
   ...INSIGHTS,
+  ...FIRST_STEPS,
   ...DRAFTING,
   ...LAWS,
   ...PRECEDENTS,

@@ -28,6 +28,7 @@ import { can } from '../../lib/permissions';
 import { scheduleDb } from '../../lib/privateSplit';
 import { caseStats, feeSummary, hearingLoad, hearingsOn, listCases, listClients, listCourts, recentActivity, upcomingHearings } from '../../lib/repo';
 import { getDb } from '../../lib/store';
+import { FirstSteps } from '../../components/dashboard/FirstSteps';
 import { useData } from '../../lib/useData';
 import { setHidden, usePersonal } from '../../lib/personal';
 
@@ -91,6 +92,8 @@ export default function DashboardPage() {
           <span className="font-medium text-bronze">{tr('dash.sendReminders')} <span className="inline-block rtl:rotate-180">→</span></span>
         </Link>
       )}
+
+      <FirstSteps />
 
       <ScheduleToggle />
 
