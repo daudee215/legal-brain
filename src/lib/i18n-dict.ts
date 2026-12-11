@@ -41,10 +41,12 @@ import { DRAFTING } from './i18n-drafting';
 import { LAWS } from './i18n-laws';
 import { ASSISTANT } from './i18n-assistant';
 import { SMART } from './i18n-search';
+import { INSIGHTS } from './i18n-insights';
 
 export const DICT = {
   ...ASSISTANT,
   ...SMART,
+  ...INSIGHTS,
   ...DRAFTING,
   ...LAWS,
   ...PRECEDENTS,

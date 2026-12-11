@@ -13,7 +13,7 @@ describe('Sidebar', () => {
         <Sidebar />
       </RoleProvider>,
     );
-    expect(NAV).toHaveLength(16);
+    expect(NAV).toHaveLength(17);
     // The unit-test build has no Supabase project, so the AI Assistant is hidden.
     for (const n of NAV.filter((x) => !x.cloudOnly)) expect(screen.getByText(n.label)).toBeInTheDocument();
     expect(screen.queryByText('AI Assistant')).toBeNull();

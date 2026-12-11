@@ -1,4 +1,5 @@
 import {
+  BarChart3,
   BookMarked,
   BookOpen,
   CalendarCheck2,
@@ -40,6 +41,7 @@ export interface NavItem {
 export const NAV: NavItem[] = [
   { href: '/app/', label: 'Dashboard', icon: LayoutDashboard, group: 'Overview', hint: 'Your day at a glance' },
   { href: '/app/today/', label: 'Today', icon: CalendarCheck2, group: 'Overview', hint: 'Briefing, clashes, record outcomes' },
+  { href: '/app/insights/', label: 'Practice Insights', icon: BarChart3, group: 'Overview', hint: 'Adjournments, waiting times, cases needing a date' },
   { href: '/app/cases/', label: 'Cases & Clients', icon: Briefcase, group: 'Practice', hint: 'Every matter and client' },
   { href: '/app/cause-list/', label: 'Daily Cause List', icon: CalendarDays, group: 'Practice', hint: 'Today in court' },
   { href: '/app/diary/', label: 'Digital Diary', icon: NotebookPen, group: 'Practice', hint: 'Hearing notes & reminders' },
