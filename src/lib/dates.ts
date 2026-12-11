@@ -70,6 +70,14 @@ export function weekday(key: string): string {
   return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
 }
 
+const DAYS_UR = ['اتوار', 'پیر', 'منگل', 'بدھ', 'جمعرات', 'جمعہ', 'ہفتہ'];
+/** 'Monday' or 'پیر' for a day key. */
+export function weekdayIn(key: string, lang: 'en' | 'ur'): string {
+  if (lang !== 'ur') return weekday(key);
+  const [y, m, d] = key.split('-').map(Number);
+  return DAYS_UR[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+}
+
 /** ISO instant for a day key + 'HH:MM' in PKT. */
 export function pktIso(key: string, hhmm = '09:00'): string {
   return `${key}T${hhmm}:00+05:00`;

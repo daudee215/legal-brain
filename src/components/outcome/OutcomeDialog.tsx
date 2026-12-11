@@ -188,7 +188,7 @@ export function OutcomeDialog({ c, court, client, onClose }: { c: Case; court?: 
               <a
                 href={waLink(
                   client?.phone,
-                  outcomeMessage({ clientName: client?.name, caseTitle: c.title, caseNo: c.caseNo, court: court?.shortName, happened: saved.happened, nextDate: saved.nextDate, result: saved.result }),
+                  outcomeMessage({ clientName: client?.name, caseTitle: c.title, caseNo: c.caseNo, court: court?.shortName, happened: saved.happened, nextDate: saved.nextDate, result: saved.result, lang: client?.msgLang }),
                 )}
                 target="_blank"
                 rel="noopener noreferrer"

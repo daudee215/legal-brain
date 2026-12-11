@@ -4,7 +4,7 @@ import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useLang } from '../../lib/i18n';
 import { deleteClient, updateClient } from '../../lib/mutations';
-import type { Client } from '../../types';
+import type { Client, MsgLang } from '../../types';
 import { btn, inputCls } from '../ui';
 import { attempt, Field, FormModal } from '../ui/Modal';
 
@@ -22,6 +22,7 @@ export function ClientFormModal({ client, caseCount, onClose, onDone }: { client
   const [phone, setPhone] = useState(client.phone);
   const [city, setCity] = useState(client.city);
   const [cnic, setCnic] = useState(client.cnicMasked);
+  const [msgLang, setMsgLang] = useState<MsgLang>(client.msgLang ?? 'both');
   const [confirming, setConfirming] = useState(false);
   const [err, setErr] = useState('');
 
@@ -32,7 +33,7 @@ export function ClientFormModal({ client, caseCount, onClose, onDone }: { client
       error={err}
       onSubmit={() =>
         attempt(
-          () => updateClient(client.id, { name, phone, city, cnicMasked: maskCnic(cnic) }),
+          () => updateClient(client.id, { name, phone, city, cnicMasked: maskCnic(cnic), msgLang }),
           setErr,
           () => onDone(t('edit.client.saved', { name: name.trim() }, `Saved ${name.trim()}`)),
         )
@@ -72,6 +73,13 @@ export function ClientFormModal({ client, caseCount, onClose, onDone }: { client
         </Field>
         <Field label={t('edit.client.city', undefined, 'City')}>
           <input className={inputCls} value={city} onChange={(e) => setCity(e.target.value)} />
+        </Field>
+        <Field label={t('edit.client.msgLang')} className="sm:col-span-2">
+          <select className={inputCls} value={msgLang} onChange={(e) => setMsgLang(e.target.value as MsgLang)}>
+            <option value="both">{t('edit.client.msgLang.both')}</option>
+            <option value="ur">{t('edit.client.msgLang.ur')}</option>
+            <option value="en">{t('edit.client.msgLang.en')}</option>
+          </select>
         </Field>
         <Field label={t('edit.client.cnic', undefined, 'CNIC (masked)')} className="sm:col-span-2">
           <input className={inputCls} dir="ltr" placeholder="35202-*****-1" value={cnic} onChange={(e) => setCnic(e.target.value)} autoComplete="off" />

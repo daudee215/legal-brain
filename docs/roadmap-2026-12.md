@@ -33,7 +33,7 @@ saves them time every day.
 ## Month 5 (Apr): reminders where lawyers actually look
 - [x] Hearing reminders as free phone notifications (Web Push), the evening before and that morning, even with the app closed: live since 11 Dec (docs/push-reminders.md). Android and computers directly; iPhone after Add to Home Screen. Messages name no client or case.
 - [ ] Also on WhatsApp (WhatsApp Business API) and SMS fallback, the night before and morning of.
-- [ ] Client-facing hearing updates the lawyer can switch on per client.
+- [~] Client-facing hearing updates the lawyer can switch on per client. 11 Dec: each client has a message language (English then Urdu, Urdu only, English only) used by the night-before reminder and the after-hearing update, with Urdu dates, times and outcomes. Sending is still one tap per client in WhatsApp; automatic sending needs the WhatsApp Business API.
 
 ## Month 6 (May): more courts
 - [x] Supreme Court cause lists (11 Dec): the court moved to scp.gov.pk, which publishes weekly and supplementary lists as PDFs and allows bots in robots.txt. It refuses GitHub's servers abroad, so the Pakistan runner fetches them: Islamabad and the Lahore Branch Registry, about 80–180 cases a day.

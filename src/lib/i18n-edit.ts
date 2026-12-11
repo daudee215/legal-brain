@@ -35,6 +35,10 @@ export const EDIT = {
   'edit.case.assigned': { en: 'Assigned to', ur: 'کس کے ذمے' },
 
   'edit.client.title': { en: 'Edit client', ur: 'موکل کی تفصیل میں ترمیم' },
+  'edit.client.msgLang': { en: 'WhatsApp reminders and updates to this client', ur: 'اس موکل کو واٹس ایپ یاد دہانی اور اطلاعات' },
+  'edit.client.msgLang.both': { en: 'English, then Urdu', ur: 'انگریزی، پھر اردو' },
+  'edit.client.msgLang.ur': { en: 'Urdu only', ur: 'صرف اردو' },
+  'edit.client.msgLang.en': { en: 'English only', ur: 'صرف انگریزی' },
   'edit.client.editAria': { en: 'Edit client {name}', ur: 'موکل {name} کی تفصیل میں ترمیم کریں' },
   'edit.client.saved': { en: 'Saved {name}', ur: '{name} کی تفصیل محفوظ ہو گئی' },
   'edit.client.name': { en: 'Client name', ur: 'موکل کا نام' },

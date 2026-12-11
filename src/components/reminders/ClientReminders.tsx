@@ -18,6 +18,8 @@ function messageFor(r: ReminderRow, dayKey: string, attend: boolean, bring: stri
     court: r.court.name,
     dayKey,
     time: r.case.nextHearing ? formatTime(r.case.nextHearing) : '',
+    timeIso: r.case.nextHearing?.includes('T') ? r.case.nextHearing : undefined,
+    lang: r.client?.msgLang,
     courtRoom: r.courtRoom,
     srNo: r.srNo,
     attend,

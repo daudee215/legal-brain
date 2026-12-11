@@ -8,7 +8,7 @@
  * `private: true` on a case, client, note or task keeps it out of the chamber's shared data (lib/privateSplit.ts):
  * the store sends it only to the person's private store. It means nothing outside a cloud chamber.
  */
-import { CASE_CATEGORIES, type Db, type Book, type Case, type CaseCategory, type CaseStatus, type Client, type DiaryEntry, type DocFile, type DraftTemplate, type Expense, type FeePayment, type Hearing, type Precedent, type Task, type TemplateField } from '../types';
+import { CASE_CATEGORIES, type Db, type Book, type Case, type CaseCategory, type CaseStatus, type Client, type DiaryEntry, type DocFile, type DraftTemplate, type Expense, type FeePayment, type Hearing, type MsgLang, type Precedent, type Task, type TemplateField } from '../types';
 import { autoKeep } from './promises';
 import { isPrivateItem } from './privateSplit';
 import { getDb, uid, updateDb } from './store';
@@ -26,7 +26,7 @@ export function addClient(p: { name: string; phone?: string; city?: string; cnic
 }
 
 /** Correct a client's details. The CNIC is kept masked, as entered — never in full. */
-export function updateClient(id: string, p: { name?: string; phone?: string; city?: string; cnicMasked?: string }) {
+export function updateClient(id: string, p: { name?: string; phone?: string; city?: string; cnicMasked?: string; msgLang?: MsgLang }) {
   const patch: Partial<Client> = {};
   if (p.name !== undefined) {
     patch.name = p.name.trim();
@@ -35,6 +35,7 @@ export function updateClient(id: string, p: { name?: string; phone?: string; cit
   if (p.phone !== undefined) patch.phone = p.phone.trim();
   if (p.city !== undefined) patch.city = p.city.trim();
   if (p.cnicMasked !== undefined) patch.cnicMasked = p.cnicMasked.trim();
+  if (p.msgLang !== undefined) patch.msgLang = p.msgLang === 'both' ? undefined : p.msgLang;
   updateDb((db) => {
     const c = db.clients.find((x) => x.id === id);
     if (!c) throw new Error('Client not found');

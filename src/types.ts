@@ -48,6 +48,9 @@ export interface Chamber {
   /** Solo, Chamber or Firm (absent: Chamber). */
   plan?: import('./lib/plans').Plan;
 }
+/** 'both': English, then the same in Urdu. */
+export type MsgLang = 'both' | 'ur' | 'en';
+
 export interface Client {
   id: string;
   name: string;
@@ -55,6 +58,8 @@ export interface Client {
   cnicMasked: string;
   city: string;
   caseIds: string[];
+  /** Language of the WhatsApp messages sent to this client; unset means English and Urdu. */
+  msgLang?: MsgLang;
   /** Only the person who added it can see it: kept in their private store, never in the chamber's shared data. */
   private?: boolean;
 }

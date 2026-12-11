@@ -3,11 +3,11 @@
  * Sending is a wa.me link (the user taps Send in WhatsApp); the app remembers who was reminded
  * for which date, so a chamber never double-messages a client and nobody is forgotten.
  */
-import { addDays, formatPk, weekday } from './dates';
+import { addDays, formatPk, formatPkIn, formatTimeIn, weekday, weekdayIn } from './dates';
 import type { HearingRow } from './repo';
 import { updateDb } from './store';
 import { toWaNumber } from './whatsapp';
-import type { Case, Client, Court } from '../types';
+import type { Case, Client, Court, MsgLang } from '../types';
 
 /** The next day courts sit: tomorrow, or Monday when tomorrow is Sunday. */
 export function nextCourtDay(todayKey: string): string {
@@ -29,11 +29,30 @@ export interface ReminderMsg {
   bring?: string;
   /** ask the client to come to court */
   attend?: boolean;
+  /** the hearing's time as an ISO instant, so the Urdu text can say it in Urdu ('صبح 9:00') */
+  timeIso?: string;
+  /** Default 'both': English, then the same in Urdu. */
+  lang?: MsgLang;
 }
 
-/** Reminder for the client: English, then Urdu. */
+function reminderUrdu(m: ReminderMsg, first?: string): string[] {
+  const time = m.timeIso ? formatTimeIn(m.timeIso, 'ur') : m.time;
+  const room = m.courtRoom ? ` — کمرہ عدالت ${m.courtRoom}${m.srNo ? `، سیریل نمبر ${m.srNo}` : ''}` : '';
+  const lines = [
+    `السلام علیکم${first ? ` ${first}` : ''}،`,
+    `یاد دہانی: آپ کے کیس ${m.caseTitle}${m.caseNo ? ` (${m.caseNo})` : ''} کی سماعت ${weekdayIn(m.dayKey, 'ur')}، ${formatPkIn(m.dayKey, 'ur')}${time ? ` کو ${time}` : ' کو'} ہے۔`,
+    `عدالت: ${m.court}${room}`,
+  ];
+  if (m.attend) lines.push('براہ کرم وقت پر عدالت میں حاضر ہوں۔');
+  if (m.bring?.trim()) lines.push(`ساتھ لائیں: ${m.bring.trim()}`);
+  return lines;
+}
+
+/** Reminder for the client, in the client's message language (default English, then Urdu). */
 export function reminderMessage(m: ReminderMsg): string {
   const first = m.clientName?.trim().split(/\s+/)[0];
+  const lang = m.lang ?? 'both';
+  if (lang === 'ur') return reminderUrdu(m, first).join('\n');
   const when = `${weekday(m.dayKey).slice(0, 3)}, ${formatPk(m.dayKey)}${m.time ? ` at ${m.time}` : ''}`;
   const where = [m.court, m.courtRoom ? `Court room ${m.courtRoom}${m.srNo ? `, serial ${m.srNo}` : ''}` : ''].filter(Boolean).join(' — ');
   const lines = [
@@ -43,10 +62,7 @@ export function reminderMessage(m: ReminderMsg): string {
   ];
   if (m.attend) lines.push('Please be present in court on time.');
   if (m.bring?.trim()) lines.push(`Please bring: ${m.bring.trim().replace(/\.$/, '')}.`);
-  lines.push('');
-  lines.push(`یاد دہانی: آپ کے کیس کی سماعت ${formatPk(m.dayKey)}${m.time ? ` کو ${m.time}` : ' کو'} ${m.court} میں ہے۔`);
-  if (m.attend) lines.push('براہ کرم وقت پر عدالت میں حاضر ہوں۔');
-  if (m.bring?.trim()) lines.push(`ساتھ لائیں: ${m.bring.trim()}`);
+  if (lang === 'both') lines.push('', ...reminderUrdu(m).slice(1));
   return lines.join('\n');
 }
 
