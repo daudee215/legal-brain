@@ -73,3 +73,27 @@ export const NEWS = {
   'news.phone': { en: 'Want hearing reminders on your phone, even with the app closed?', ur: 'پیشیوں کی یاد دہانی فون پر چاہیے، چاہے ایپ بند ہو؟' },
   'news.phoneGo': { en: 'Set them up in Account', ur: 'اکاؤنٹ میں چالو کریں' },
 } satisfies Record<string, Entry>;
+
+/** The "Remind clients" card on Today (components/reminders/ClientReminders.tsx). The messages themselves follow each client's language. */
+export const REMIND = {
+  'rem.title': { en: 'Remind clients · {day}', ur: 'مؤکلوں کو یاد دہانی · {day}' },
+  'rem.count': { en: '{sent} of {total} reminded', ur: '{total} میں سے {sent} کو یاد دہانی ہو گئی' },
+  'rem.help': {
+    en: 'Each button opens WhatsApp with the reminder ready, in the language set for that client. Press Send there; the app remembers who has been reminded.',
+    ur: 'ہر بٹن واٹس ایپ میں یاد دہانی تیار کھولتا ہے، اسی زبان میں جو اس مؤکل کے لیے چنی گئی ہے۔ وہاں بھیجیں دبائیں؛ ایپ یاد رکھتی ہے کہ کس کو یاد دہانی ہو چکی۔',
+  },
+  'rem.attend': { en: 'Ask clients to attend', ur: 'مؤکلوں سے حاضری کا کہیں' },
+  'rem.bring': { en: 'Anything to bring? e.g. original CNIC (optional)', ur: 'کچھ ساتھ لانا ہے؟ مثلاً اصل شناختی کارڈ (اختیاری)' },
+  'rem.bringAria': { en: 'Anything clients should bring', ur: 'مؤکل کیا ساتھ لائیں' },
+  'rem.sendNext': { en: 'Send next', ur: 'اگلے کو بھیجیں' },
+  'rem.allDone': { en: 'All reminded', ur: 'سب کو یاد دہانی ہو گئی' },
+  'rem.restNeedNumber': { en: 'Rest need a number', ur: 'باقیوں کا نمبر درکار ہے' },
+  'rem.noClient': { en: 'No client on file', ur: 'کوئی مؤکل درج نہیں' },
+  'rem.reminded': { en: 'Reminded', ur: 'یاد دہانی ہو گئی' },
+  'rem.undoAria': { en: 'Undo reminder for {name}', ur: '{name} کی یاد دہانی واپس لیں' },
+  'rem.noWhatsApp': { en: 'No WhatsApp number', ur: 'واٹس ایپ نمبر نہیں' },
+  'rem.copied': { en: 'Copied', ur: 'کاپی ہو گیا' },
+  'rem.copy': { en: 'Copy', ur: 'کاپی' },
+  'rem.markDone': { en: 'Mark done', ur: 'ہو گیا' },
+  'rem.notYet': { en: 'Not yet', ur: 'ابھی نہیں' },
+} satisfies Record<string, Entry>;
