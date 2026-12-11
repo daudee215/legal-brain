@@ -7,7 +7,7 @@ import { Badge, btn, Card, CardTitle, inputCls } from '../../../components/ui';
 import { ConfirmDialog, type Confirm } from '../../../components/ui/ConfirmDialog';
 import { Loading } from '../../../components/ui/Loading';
 import { useToast } from '../../../components/ui/Toast';
-import { formatPk, formatTime } from '../../../lib/dates';
+import { formatDate, formatClock } from '../../../lib/dates';
 import { cellText, FIELDS, guessMapping, parseCsv, planImport, runImport, type Cell, type Field, type ImportSummary, type Mapping } from '../../../lib/importCases';
 import { exportBackup, getDb, getMode, importBackup, startFresh } from '../../../lib/store';
 import { useData } from '../../../lib/useData';
@@ -148,7 +148,7 @@ function ImportCases({ onDone }: { onDone: (m: string) => void }) {
                       <td className="px-3 py-2">{r.caseNo || '—'}</td>
                       <td className="px-3 py-2">{r.courtName}</td>
                       <td className="px-3 py-2">{r.category}</td>
-                      <td className="px-3 py-2">{r.nextHearing ? formatPk(r.nextHearing) : '—'}</td>
+                      <td className="px-3 py-2">{r.nextHearing ? formatDate(r.nextHearing) : '—'}</td>
                       <td className="px-3 py-2">
                         {r.clientName || '—'}
                         {r.clientPhone ? ` · ${r.clientPhone}` : ''}
@@ -273,7 +273,7 @@ function SettingsPageInner() {
                 <p className="mt-1 text-sm text-ink-soft">
                   {mine
                     ? data.savedAt
-                      ? t('data.lastSaved', { date: formatPk(data.savedAt), time: formatTime(data.savedAt), cases: data.cases, clients: data.clients })
+                      ? t('data.lastSaved', { date: formatDate(data.savedAt), time: formatClock(data.savedAt), cases: data.cases, clients: data.clients })
                       : t('data.counts', { cases: data.cases, clients: data.clients })
                     : t('data.firstHint')}
                 </p>

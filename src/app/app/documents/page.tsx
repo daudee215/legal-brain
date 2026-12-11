@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
 import { useRole } from '../../../components/shell/RoleProvider';
 import { Badge, DataTable, EmptyState, inputCls, PageHeader } from '../../../components/ui';
 import { useToast } from '../../../components/ui/Toast';
-import { formatPk } from '../../../lib/dates';
+import { formatDate } from '../../../lib/dates';
 import { hasFile, UploadBadge, useDocFile } from '../../../components/docs/DocFiles';
 import { BOOK_FOLDER, removeDocument, searchDocs, uploadDocument, type DocSearchHit } from '../../../lib/docText';
 import { can } from '../../../lib/permissions';
@@ -305,7 +305,7 @@ function DocumentsPageBody({ db }: { db: Snapshot }) {
                 header: t('docs.colUploaded', undefined, 'Uploaded'),
                 cell: (d) => (
                   <span className="whitespace-nowrap text-ink-soft">
-                    {formatPk(d.uploadedOn)} · {db.chamber.members.find((m) => m.id === d.uploadedBy)?.name.split(' ')[0]}
+                    {formatDate(d.uploadedOn)} · {db.chamber.members.find((m) => m.id === d.uploadedBy)?.name.split(' ')[0]}
                   </span>
                 ),
               },

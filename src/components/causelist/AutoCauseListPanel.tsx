@@ -3,13 +3,13 @@
 import { AlertTriangle, CalendarCheck, CheckCircle2, CloudDownload, HelpCircle, RefreshCw, X } from 'lucide-react';
 import Link from 'next/link';
 import { placeOf, type Finding } from '../../lib/autoCauseList';
-import { formatPk, formatTime, weekday } from '../../lib/dates';
+import { formatDate, formatClock, weekday } from '../../lib/dates';
 import { Badge, btn, Card, CardTitle } from '../ui';
 import { useToast } from '../ui/Toast';
 import type { AutoCauseLists } from './useAutoCauseLists';
 
-const shortDay = (key: string) => `${weekday(key).slice(0, 3)} ${formatPk(key)}`;
-const when = (iso: string) => `${formatTime(iso)}, ${formatPk(iso)}`;
+const shortDay = (key: string) => `${weekday(key).slice(0, 3)} ${formatDate(key)}`;
+const when = (iso: string) => `${formatClock(iso)}, ${formatDate(iso)}`;
 
 function FindingRow({ f, auto, kind, onDone }: { f: Finding; auto: AutoCauseLists; kind: 'other' | 'possible'; onDone: (msg: string) => void }) {
   const c = auto.cases.find((x) => x.id === f.caseId);
@@ -49,7 +49,7 @@ function FindingRow({ f, auto, kind, onDone }: { f: Finding; auto: AutoCauseList
               className={btn.bronze}
               onClick={() => {
                 auto.accept(f);
-                onDone(kind === 'other' ? `Next date set to ${formatPk(f.date)}` : `Confirmed for ${formatPk(f.date)}`);
+                onDone(kind === 'other' ? `Next date set to ${formatDate(f.date)}` : `Confirmed for ${formatDate(f.date)}`);
               }}
             >
               <CalendarCheck className="h-4 w-4" /> {kind === 'other' ? 'Update next date' : 'Yes, this is my case'}
@@ -107,8 +107,8 @@ export function AutoCauseListPanel({ day, auto }: { day: string; auto: AutoCause
                     </span>
                   ) : known ? (
                     <span>
-                      <span className="font-medium">{name}</span>: list for {formatPk(day)} not published yet{' '}
-                      {download && <span className="text-xs text-ink-soft">· checked {formatTime(download.checkedAt)}</span>}
+                      <span className="font-medium">{name}</span>: list for {formatDate(day)} not published yet{' '}
+                      {download && <span className="text-xs text-ink-soft">· checked {formatClock(download.checkedAt)}</span>}
                     </span>
                   ) : (
                     <span>
@@ -125,7 +125,7 @@ export function AutoCauseListPanel({ day, auto }: { day: string; auto: AutoCause
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
               <span>
                 {sameToday.length} of your case{sameToday.length === 1 ? '' : 's'} found on the list for{' '}
-                {formatPk(day)} — court room and serial number {auto.canEdit ? 'added' : 'shown below once a senior or junior opens the app'}.
+                {formatDate(day)} — court room and serial number {auto.canEdit ? 'added' : 'shown below once a senior or junior opens the app'}.
               </span>
             </p>
           )}

@@ -12,7 +12,7 @@ import { btn, DataTable, EmptyState, inputCls, PageHeader, StatusBadge } from '.
 import { Loading } from '../../../components/ui/Loading';
 import { LockBadge } from '../../../components/ui/Privacy';
 import { useToast } from '../../../components/ui/Toast';
-import { formatPk } from '../../../lib/dates';
+import { formatDate } from '../../../lib/dates';
 import { useLang } from '../../../lib/i18n';
 import { updateCase } from '../../../lib/mutations';
 import { can } from '../../../lib/permissions';
@@ -162,7 +162,7 @@ function CasesInner() {
             },
             { header: t('cases.category'), cell: (c) => t(`cat.${c.category}`, undefined, c.category) },
             { header: t('cases.court'), cell: (c) => data.courts.find((x) => x.id === c.courtId)?.shortName },
-            { header: t('cases.next'), cell: (c) => <span className="whitespace-nowrap">{c.nextHearing ? formatPk(c.nextHearing) : '—'}</span> },
+            { header: t('cases.next'), cell: (c) => <span className="whitespace-nowrap">{c.nextHearing ? formatDate(c.nextHearing) : '—'}</span> },
             {
               header: t('cases.status'),
               cell: (c) => (

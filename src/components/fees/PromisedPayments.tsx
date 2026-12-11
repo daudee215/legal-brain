@@ -2,7 +2,7 @@
 
 import { Check, HandCoins, MessageCircle, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { todayKey, formatPk } from '../../lib/dates';
+import { todayKey, formatDate } from '../../lib/dates';
 import { useLang } from '../../lib/i18n';
 import { openPromises, promiseReminderText, promiseStatus, type PromiseStatus } from '../../lib/promises';
 import { addFeePromise, deleteFeePromise } from '../../lib/promisesStore';
@@ -128,9 +128,9 @@ export function PromisedPayments({
                     <Badge tone={TONE[s]}>{chip}</Badge>
                   </p>
                   <p className="text-xs text-ink-soft">
-                    {formatPk(p.dueOn)}
+                    {formatDate(p.dueOn)}
                     {late > 0 && ` · ${late === 1 ? t('promises.dayLate', undefined, '1 day late') : t('promises.daysLate', { n: late }, `${late} days late`)}`}
-                    {p.keptOn && ` · ${t('promises.keptOn', { date: formatPk(p.keptOn) }, `Kept on ${formatPk(p.keptOn)}`)}`}
+                    {p.keptOn && ` · ${t('promises.keptOn', { date: formatDate(p.keptOn) }, `Kept on ${formatDate(p.keptOn)}`)}`}
                     {p.note && ` · ${p.note}`}
                   </p>
                 </div>

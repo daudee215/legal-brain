@@ -29,7 +29,7 @@ import { Badge, btn, Card, CardTitle, EmptyState, StatusBadge } from '../../../c
 import { Loading } from '../../../components/ui/Loading';
 import { LockBadge } from '../../../components/ui/Privacy';
 import { useToast } from '../../../components/ui/Toast';
-import { formatPk, formatTime, pktDateKey, todayKey } from '../../../lib/dates';
+import { formatDate, formatClock, pktDateKey, todayKey } from '../../../lib/dates';
 import { tooBigMessage } from '../../../lib/cloud/storage';
 import { uploadDocument } from '../../../lib/docText';
 import { can } from '../../../lib/permissions';
@@ -167,7 +167,7 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
           </div>
           <div>
             <dt className="text-ivory/50">{tr('case.next')}</dt>
-            <dd className="font-semibold text-bronze-soft">{c.nextHearing ? `${formatPk(c.nextHearing)}, ${formatTime(c.nextHearing)}` : tr('case.notFixed')}</dd>
+            <dd className="font-semibold text-bronze-soft">{c.nextHearing ? `${formatDate(c.nextHearing)}, ${formatClock(c.nextHearing)}` : tr('case.notFixed')}</dd>
           </div>
         </dl>
         <div className="mt-6 flex flex-wrap items-center gap-3">
@@ -262,9 +262,9 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
                 <CardTitle action={<button onClick={() => setTab('hearings')} className="text-sm text-bronze hover:underline">{tr('case.allHearings')}</button>}>{tr('case.latest')}</CardTitle>
                 {hearings[0] ? (
                   <div>
-                    <p className="text-sm font-semibold">{formatPk(hearings[0].date)}</p>
+                    <p className="text-sm font-semibold">{formatDate(hearings[0].date)}</p>
                     <p className="mt-1 font-reading">{hearings[0].proceedings}</p>
-                    {hearings[0].nextDate && <p className="mt-2 text-xs text-ink-soft">{tr('case.adjournedTo', { date: formatPk(hearings[0].nextDate) })}</p>}
+                    {hearings[0].nextDate && <p className="mt-2 text-xs text-ink-soft">{tr('case.adjournedTo', { date: formatDate(hearings[0].nextDate) })}</p>}
                   </div>
                 ) : (
                   <EmptyState title={tr('case.noHearings')} />
@@ -274,7 +274,7 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
                 <Card>
                   <CardTitle action={<button onClick={() => setTab('notes')} className="text-sm text-bronze hover:underline">{tr('case.allNotes')}</button>}>{tr('case.latestNote')}</CardTitle>
                   <p>{notes[0].text}</p>
-                  <p className="mt-1 text-xs text-ink-soft">{formatPk(notes[0].date)}</p>
+                  <p className="mt-1 text-xs text-ink-soft">{formatDate(notes[0].date)}</p>
                 </Card>
               )}
               <DeadlinesForCase caseId={c.id} />
@@ -325,7 +325,7 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
                   <Badge key={m.id}>{m.name}</Badge>
                 ))}
               </div>
-              <p className="mt-5 text-xs text-ink-soft">{tr('case.filedOn', { date: formatPk(c.filedOn) })}</p>
+              <p className="mt-5 text-xs text-ink-soft">{tr('case.filedOn', { date: formatDate(c.filedOn) })}</p>
               <p className="mt-5 text-xs uppercase tracking-wide text-ink-soft">{tr('case.shareClient')}</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 <StatusSheetLink caseId={c.id} />
@@ -347,7 +347,7 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
                   <li className="relative">
                     <span className="absolute -left-[31px] top-1 h-3.5 w-3.5 rounded-full border-2 border-paper bg-bronze ring-4 ring-bronze/20" />
                     <p className="text-sm font-semibold text-bronze">
-                      {formatPk(c.nextHearing)} · {formatTime(c.nextHearing)} — {tr('case.upcoming')}
+                      {formatDate(c.nextHearing)} · {formatClock(c.nextHearing)} — {tr('case.upcoming')}
                     </p>
                     <p className="text-sm text-ink-soft">{c.stage}</p>
                   </li>
@@ -357,15 +357,15 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
                     <span className="absolute -left-[31px] top-1 h-3.5 w-3.5 rounded-full border-2 border-paper bg-ink-soft" />
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="text-sm font-semibold">{formatPk(h.date)}</p>
+                        <p className="text-sm font-semibold">{formatDate(h.date)}</p>
                         <p className="font-reading text-sm">{h.proceedings}</p>
-                        {h.nextDate && <p className="text-xs text-ink-soft">{tr('case.nextDate', { date: formatPk(h.nextDate) })}</p>}
+                        {h.nextDate && <p className="text-xs text-ink-soft">{tr('case.nextDate', { date: formatDate(h.nextDate) })}</p>}
                       </div>
                       {canEditCase && (
                         <button
                           type="button"
                           className={`${iconBtnCls} shrink-0`}
-                          aria-label={tr('edit.hearing.editAria', { date: formatPk(h.date) }, `Correct hearing of ${formatPk(h.date)}`)}
+                          aria-label={tr('edit.hearing.editAria', { date: formatDate(h.date) }, `Correct hearing of ${formatDate(h.date)}`)}
                           title={tr('edit.hearing.title', undefined, 'Correct hearing')}
                           onClick={() => setEditHearing(at)}
                         >
@@ -428,7 +428,7 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium">{d.name}</span>
                       <span className="text-xs text-ink-soft">
-                        {d.folder} · {d.sizeKb >= 1024 ? `${(d.sizeKb / 1024).toFixed(1)} MB` : `${d.sizeKb} KB`} · {formatPk(d.uploadedOn)}
+                        {d.folder} · {d.sizeKb >= 1024 ? `${(d.sizeKb / 1024).toFixed(1)} MB` : `${d.sizeKb} KB`} · {formatDate(d.uploadedOn)}
                       </span>
                       <span className="mt-1 flex flex-wrap items-center gap-1.5 empty:hidden">
                         <LockBadge item={d} db={db} />
@@ -478,14 +478,14 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
                       <p>{n.text}</p>
                       <p className="text-xs text-ink-soft">
                         <LockBadge item={n} db={db} />{' '}
-                        {formatPk(n.date)} · {db.chamber.members.find((m) => m.id === n.authorId)?.name}
+                        {formatDate(n.date)} · {db.chamber.members.find((m) => m.id === n.authorId)?.name}
                       </p>
                     </div>
                     {canWriteDiary && (
                       <button
                         type="button"
                         className={`${iconBtnCls} self-start`}
-                        aria-label={tr('edit.diary.editAria', { date: formatPk(n.date) }, `Edit note of ${formatPk(n.date)}`)}
+                        aria-label={tr('edit.diary.editAria', { date: formatDate(n.date) }, `Edit note of ${formatDate(n.date)}`)}
                         title={tr('edit.edit', undefined, 'Edit')}
                         onClick={() => setEditNote(n)}
                       >
@@ -577,7 +577,7 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
                         .sort((a, b) => (a.p.date < b.p.date ? 1 : -1))
                         .map(({ p, i }) => (
                           <tr key={i} className="border-b border-line/60">
-                            <td className="whitespace-nowrap py-2.5">{formatPk(p.date)}</td>
+                            <td className="whitespace-nowrap py-2.5">{formatDate(p.date)}</td>
                             <td className="py-2.5">{p.mode}</td>
                             <td className="py-2.5 text-ink-soft">{p.note ?? '—'}</td>
                             <td className="py-2.5 text-right font-medium tabular-nums">{pkr(p.amount)}</td>
@@ -587,7 +587,7 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
                                 <button
                                   type="button"
                                   className={iconBtnCls}
-                                  aria-label={tr('edit.payment.editAria', { amount: pkr(p.amount), date: formatPk(p.date) }, `Edit payment of ${pkr(p.amount)} on ${formatPk(p.date)}`)}
+                                  aria-label={tr('edit.payment.editAria', { amount: pkr(p.amount), date: formatDate(p.date) }, `Edit payment of ${pkr(p.amount)} on ${formatDate(p.date)}`)}
                                   title={tr('edit.edit', undefined, 'Edit')}
                                   onClick={() => setEditPayment(i)}
                                 >

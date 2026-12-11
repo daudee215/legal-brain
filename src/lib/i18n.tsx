@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { setScreenDateLang } from './dates';
 import { DICT, type Lang } from './i18n-dict';
 
 export type { Lang } from './i18n-dict';
@@ -70,6 +71,7 @@ export function LanguageProvider({ children, initialLang = 'en' }: { children: R
     }
   }, []);
 
+  setScreenDateLang(lang);
   const value = useMemo<LangCtx>(
     () => ({
       lang,

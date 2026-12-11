@@ -12,7 +12,7 @@ import { addDiary } from '../../../lib/mutations';
 import { btn, Card, CardTitle, EmptyState, inputCls, PageHeader } from '../../../components/ui';
 import { Loading } from '../../../components/ui/Loading';
 import { useToast } from '../../../components/ui/Toast';
-import { formatPk, formatTime, pktDateKey, todayKey, weekday } from '../../../lib/dates';
+import { formatDate, formatClock, pktDateKey, todayKey, weekday } from '../../../lib/dates';
 import { can } from '../../../lib/permissions';
 import { privateCaseIds } from '../../../lib/privateSplit';
 import type { DiaryEntry } from '../../../types';
@@ -96,7 +96,7 @@ function DiaryPageBody({ db }: { db: Snapshot }) {
                   key={k}
                   onClick={() => setSel(k)}
                   aria-pressed={sel === k}
-                  aria-label={formatPk(k)}
+                  aria-label={formatDate(k)}
                   className={`relative aspect-square rounded-lg text-sm ${
                     sel === k ? 'bg-night text-ivory' : k === today ? 'border border-bronze text-ink' : 'text-ink hover:bg-line/60'
                   }`}
@@ -125,7 +125,7 @@ function DiaryPageBody({ db }: { db: Snapshot }) {
         <div className="space-y-6">
           <Card>
             <CardTitle>
-              {t(`today.day.${new Date(`${sel}T00:00:00Z`).getUTCDay()}`, undefined, weekday(sel))}, {formatPk(sel)}
+              {t(`today.day.${new Date(`${sel}T00:00:00Z`).getUTCDay()}`, undefined, weekday(sel))}, {formatDate(sel)}
             </CardTitle>
             <h3 className="mb-2 font-sans text-xs font-semibold uppercase tracking-wide text-ink-soft">{t('diary.hearings')}</h3>
             {dayHearings.length === 0 ? (
@@ -135,7 +135,7 @@ function DiaryPageBody({ db }: { db: Snapshot }) {
                 {dayHearings.map((c) => (
                   <li key={c.id} className="flex items-center gap-2 text-sm">
                     <Gavel className="h-4 w-4 text-bronze" />
-                    <span className="w-16 text-ink-soft">{formatTime(c.nextHearing!)}</span>
+                    <span className="w-16 text-ink-soft">{formatClock(c.nextHearing!)}</span>
                     <Link href={`/app/case/?id=${c.id}`} className="min-w-0 truncate hover:text-bronze">
                       {c.title}
                     </Link>
@@ -160,7 +160,7 @@ function DiaryPageBody({ db }: { db: Snapshot }) {
                           <button
                             type="button"
                             className={`${iconBtnCls} shrink-0`}
-                            aria-label={t('edit.diary.editAria', { date: formatPk(n.date) }, `Edit note of ${formatPk(n.date)}`)}
+                            aria-label={t('edit.diary.editAria', { date: formatDate(n.date) }, `Edit note of ${formatDate(n.date)}`)}
                             title={t('edit.edit', undefined, 'Edit')}
                             onClick={() => setEditing(n)}
                           >
@@ -170,7 +170,7 @@ function DiaryPageBody({ db }: { db: Snapshot }) {
                       </div>
                       <p className="mt-1 text-xs text-ink-soft">
                         <LockBadge item={n} db={db} />{' '}
-                        {author?.name} · {formatTime(n.date)}
+                        {author?.name} · {formatClock(n.date)}
                         {c && (
                           <>
                             {' · '}
@@ -191,7 +191,7 @@ function DiaryPageBody({ db }: { db: Snapshot }) {
             <Card>
               <CardTitle>
                 <span className="inline-flex items-center gap-2">
-                  <NotebookPen className="h-5 w-5 text-bronze" /> {t('diary.addFor', { date: formatPk(sel) })}
+                  <NotebookPen className="h-5 w-5 text-bronze" /> {t('diary.addFor', { date: formatDate(sel) })}
                 </span>
               </CardTitle>
               <form

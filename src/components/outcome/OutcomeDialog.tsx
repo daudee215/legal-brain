@@ -3,7 +3,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { CheckCircle2, MessageCircle, Mic, MicOff, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { addDays, formatPk, pktDateKey, pktIso, todayKey } from '../../lib/dates';
+import { addDays, formatDate, pktDateKey, pktIso, todayKey } from '../../lib/dates';
 import { recordOutcome } from '../../lib/mutations';
 import { outcomeMessage, waLink } from '../../lib/whatsapp';
 import type { Case, CaseStatus, Client, Court } from '../../types';
@@ -162,7 +162,7 @@ export function OutcomeDialog({ c, court, client, onClose }: { c: Case; court?: 
       >
         <div className="mb-4 flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-bronze">Record outcome · {formatPk(hearingIso)}</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-bronze">Record outcome · {formatDate(hearingIso)}</p>
             <h2 className="mt-1 truncate text-xl font-semibold">{c.title}</h2>
             <p className="text-xs text-ink-soft">
               {c.caseNo}
@@ -182,7 +182,7 @@ export function OutcomeDialog({ c, court, client, onClose }: { c: Case; court?: 
                 <p className="font-serif text-lg font-semibold">Saved</p>
                 <p className="text-sm text-ink-soft">
                   {saved.happened}
-                  {saved.nextDate ? ` — next date ${formatPk(saved.nextDate)}` : ''}
+                  {saved.nextDate ? ` — next date ${formatDate(saved.nextDate)}` : ''}
                 </p>
               </div>
               <a
@@ -235,7 +235,7 @@ export function OutcomeDialog({ c, court, client, onClose }: { c: Case; court?: 
                     })}
                     <input type="date" aria-label="Next date" className={`${inputCls} w-auto`} min={today} value={nextKey} onChange={(e) => setNextKey(e.target.value)} />
                   </div>
-                  {nextKey && <p className="mt-1.5 text-xs text-ink-soft">{formatPk(nextKey)}</p>}
+                  {nextKey && <p className="mt-1.5 text-xs text-ink-soft">{formatDate(nextKey)}</p>}
                 </div>
               )}
 

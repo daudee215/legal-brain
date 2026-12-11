@@ -4,7 +4,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { AlarmClock, AlertOctagon, CalendarCheck, CheckCircle2, Hourglass, Pencil, Plus, Trash2, Undo2, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
-import { formatPk, todayKey } from '../../lib/dates';
+import { formatDate, todayKey } from '../../lib/dates';
 import { addDeadline, computeDeadline, deleteDeadline, markFiled, sortByUrgency, updateDeadline, type DeadlineInfo, type DeadlineStatus } from '../../lib/deadlines';
 import { REMEDIES } from '../../lib/limitation';
 import { useLang } from '../../lib/i18n';
@@ -28,7 +28,7 @@ const LOOK: Record<DeadlineStatus, { icon: LucideIcon; label: string; ring: stri
 };
 
 function countdownText(info: DeadlineInfo, d: Deadline) {
-  if (info.status === 'filed') return { big: '✓', small: d.filedOn ? `Filed ${formatPk(d.filedOn)}` : 'Filed' };
+  if (info.status === 'filed') return { big: '✓', small: d.filedOn ? `Filed ${formatDate(d.filedOn)}` : 'Filed' };
   if (info.daysLeft < 0) return { big: String(-info.daysLeft), small: `day${info.daysLeft === -1 ? '' : 's'} overdue` };
   if (info.daysLeft === 0) return { big: '0', small: 'Last day is today' };
   return { big: String(info.daysLeft), small: `day${info.daysLeft === 1 ? '' : 's'} left` };
@@ -99,11 +99,11 @@ export function DeadlineCard({
           <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-ink-soft sm:grid-cols-3">
             <div>
               <dt>Order passed</dt>
-              <dd className="font-medium text-ink">{formatPk(d.orderDate)}</dd>
+              <dd className="font-medium text-ink">{formatDate(d.orderDate)}</dd>
             </div>
             <div>
               <dt>Last day to file</dt>
-              <dd className={`font-semibold ${look.text}`}>{formatPk(info.lastDay)}</dd>
+              <dd className={`font-semibold ${look.text}`}>{formatDate(info.lastDay)}</dd>
             </div>
             <div>
               <dt>Copy time excluded</dt>

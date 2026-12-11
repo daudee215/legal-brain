@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Badge, btn, Card, EmptyState, inputCls, PageHeader } from '../../../components/ui';
 import { Loading } from '../../../components/ui/Loading';
 import { LIBRARY_COURTS, libraryCourt, loadOfficialJudgments, officialHref, type LibraryCourtId, type OfficialJudgment } from '../../../lib/caselaw';
-import { formatPk } from '../../../lib/dates';
+import { formatDate } from '../../../lib/dates';
 import { snapshot, type Snapshot } from '../../../lib/repo';
 import { searchItems } from '../../../lib/search';
 import { useData } from '../../../lib/useData';
@@ -57,7 +57,7 @@ function JudgmentCard({ j, court, href, meaning = false, counts }: { j: Row; cou
         {j.date && (
           <>
             <span aria-hidden>·</span>
-            <span>{dateKnown ? formatPk(j.date) : j.date.slice(0, 4)}</span>
+            <span>{dateKnown ? formatDate(j.date) : j.date.slice(0, 4)}</span>
           </>
         )}
         {j.citation && (

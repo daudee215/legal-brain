@@ -15,7 +15,7 @@ import {
   type ContributionKind,
 } from '../../lib/cloud/contributions';
 import { formatBytes } from '../../lib/cloud/storage';
-import { formatPk } from '../../lib/dates';
+import { formatDate } from '../../lib/dates';
 import { useLang } from '../../lib/i18n';
 import { searchItems } from '../../lib/search';
 import { Badge, btn, EmptyState, inputCls } from '../ui';
@@ -111,7 +111,7 @@ export function Contribute({ enabled, onToast }: { enabled: boolean; onToast: (m
                 <div className="min-w-0">
                   <p className="font-medium">{c.title}</p>
                   <p className="text-xs text-ink-soft">
-                    {t(`contrib.kind.${c.kind}`)} · {c.createdAt ? formatPk(c.createdAt.slice(0, 10)) : ''}
+                    {t(`contrib.kind.${c.kind}`)} · {c.createdAt ? formatDate(c.createdAt.slice(0, 10)) : ''}
                   </p>
                   {c.reviewNote && <p className="mt-1 text-xs text-ink">{t('contrib.reviewNote', { note: c.reviewNote }, `Reviewer: ${c.reviewNote}`)}</p>}
                 </div>

@@ -22,7 +22,7 @@ import { Loading } from '../../components/ui/Loading';
 import { ScheduleToggle, useSchedule } from '../../components/ui/Privacy';
 import { useToast } from '../../components/ui/Toast';
 import { useLang } from '../../lib/i18n';
-import { addDays, formatPk, pktHour, todayKey } from '../../lib/dates';
+import { addDays, formatDate, pktHour, todayKey } from '../../lib/dates';
 import { nextCourtDay, remindersFor } from '../../lib/reminders';
 import { can } from '../../lib/permissions';
 import { scheduleDb } from '../../lib/privateSplit';
@@ -86,7 +86,7 @@ export default function DashboardPage() {
         >
           <BellRing className="h-5 w-5 shrink-0 text-bronze" aria-hidden />
           <span className="min-w-0 flex-1">
-            {tr('dash.reminded', { n: '%%', date: formatPk(remindDay) }).split('%%').flatMap((part, i) => (i === 0 ? [part] : [<b key="n">{remindLeft === 1 ? tr('dash.clientOne') : tr('dash.clientMany', { n: remindLeft })}</b>, part]))}
+            {tr('dash.reminded', { n: '%%', date: formatDate(remindDay) }).split('%%').flatMap((part, i) => (i === 0 ? [part] : [<b key="n">{remindLeft === 1 ? tr('dash.clientOne') : tr('dash.clientMany', { n: remindLeft })}</b>, part]))}
           </span>
           <span className="font-medium text-bronze">{tr('dash.sendReminders')} <span className="inline-block rtl:rotate-180">→</span></span>
         </Link>

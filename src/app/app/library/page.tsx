@@ -15,7 +15,7 @@ import { btn, EmptyState, inputCls, Notice, PageHeader } from '../../../componen
 import { Loading } from '../../../components/ui/Loading';
 import { useToast } from '../../../components/ui/Toast';
 import { tooBigMessage } from '../../../lib/cloud/storage';
-import { todayKey, formatPk } from '../../../lib/dates';
+import { todayKey, formatDate } from '../../../lib/dates';
 import { BOOK_FOLDER, isPdf, removeDocument, uploadDocument } from '../../../lib/docText';
 import { snapshot, type Snapshot } from '../../../lib/repo';
 import { searchItems } from '../../../lib/search';
@@ -178,7 +178,7 @@ function LibraryPageBody({ db }: { db: Snapshot }) {
                     <p className="text-xs text-ink-soft">
                       {b.author ? `${b.author} · ` : ''}
                       {b.pages ? t('library.pagesDot', { n: b.pages.toLocaleString() }, `${b.pages.toLocaleString()} pages · `) : ''}
-                      {t('library.addedOn', { date: formatPk(b.addedOn) }, `added ${formatPk(b.addedOn)}`)}
+                      {t('library.addedOn', { date: formatDate(b.addedOn) }, `added ${formatDate(b.addedOn)}`)}
                     </p>
                     <span className="flex shrink-0 gap-1 opacity-70 transition group-hover:opacity-100">
                       {openable && doc && (

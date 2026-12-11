@@ -3,7 +3,7 @@
 import { Calculator } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Card, CardTitle, inputCls } from '../ui';
-import { formatPk, todayKey, weekday } from '../../lib/dates';
+import { formatDate, todayKey, weekday } from '../../lib/dates';
 import { limitationDeadline, REMEDIES } from '../../lib/limitation';
 
 /** Work out the last date to file from an order date (lives on the Deadlines & Tasks page). */
@@ -48,9 +48,9 @@ export function LimitationCalculator() {
       {result && (
         <div className="mt-6 rounded-2xl bg-night p-6 text-ivory">
           <p className="text-sm text-ivory/70">Last date to file</p>
-          <p className="mt-1 font-serif text-4xl font-bold text-ivory">{formatPk(result.deadlineKey)}</p>
+          <p className="mt-1 font-serif text-4xl font-bold text-ivory">{formatDate(result.deadlineKey)}</p>
           <p className="mt-1 text-sm text-ivory/70">
-            {weekday(result.deadlineKey)} · {result.daysTotal} days from {formatPk(order)}
+            {weekday(result.deadlineKey)} · {result.daysTotal} days from {formatDate(order)}
           </p>
           <p className="mt-3 text-xs text-ivory/60">If the last day falls on a court holiday, it may be filed on the next working day (s.4 Limitation Act).</p>
         </div>

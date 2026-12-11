@@ -6,7 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import { Badge, btn, Card, EmptyState, PageHeader } from '../../../components/ui';
 import { Loading } from '../../../components/ui/Loading';
-import { formatPk, formatTime } from '../../../lib/dates';
+import { formatDate, formatClock } from '../../../lib/dates';
 import type { AppNotification } from '../../../types';
 import { snapshot, type Snapshot } from '../../../lib/repo';
 import { useData } from '../../../lib/useData';
@@ -63,7 +63,7 @@ function NewsInnerBody({ db }: { db: Snapshot }) {
                     <div className="min-w-0 flex-1">
                       <p className={`text-sm ${n.read ? '' : 'font-semibold'}`}>{n.title}</p>
                       <p className="text-xs text-ink-soft">
-                        {formatPk(n.date)}, {formatTime(n.date)} · {n.kind}
+                        {formatDate(n.date)}, {formatClock(n.date)} · {n.kind}
                       </p>
                     </div>
                     {!n.read && <Badge tone="danger">New</Badge>}

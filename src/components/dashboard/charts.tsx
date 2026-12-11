@@ -2,7 +2,7 @@
 
 import { motion, useReducedMotion } from 'framer-motion';
 import { Area, AreaChart, Bar, BarChart, Cell, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { formatPk } from '../../lib/dates';
+import { formatDate } from '../../lib/dates';
 
 /** Single-series charts only, all in the brand bronze (theme-aware via CSS variables). */
 const BRONZE = 'var(--bronze)';
@@ -31,7 +31,7 @@ function LoadTooltip({ active, payload }: { active?: boolean; payload?: { payloa
   const p = payload[0].payload;
   return (
     <div className="rounded-lg border border-line bg-paper px-3 py-2 text-xs shadow-lg">
-      <p className="font-medium text-ink">{formatPk(p.date)}</p>
+      <p className="font-medium text-ink">{formatDate(p.date)}</p>
       <p className="text-ink-soft">
         {p.count} case{p.count === 1 ? '' : 's'} listed
       </p>
@@ -41,9 +41,9 @@ function LoadTooltip({ active, payload }: { active?: boolean; payload?: { payloa
 
 /** Cases listed per day across a window: one bar per day, today picked out in ink. */
 export function HearingLoadChart({ data, today }: { data: { date: string; count: number }[]; today: string }) {
-  const tick = (d: string) => formatPk(d).split(' ').slice(0, 2).join(' ');
+  const tick = (d: string) => formatDate(d).split(' ').slice(0, 2).join(' ');
   return (
-    <div className="h-56 w-full" role="img" aria-label={`Cases listed per day, ${formatPk(data[0]?.date ?? today)} to ${formatPk(data.at(-1)?.date ?? today)}`}>
+    <div className="h-56 w-full" role="img" aria-label={`Cases listed per day, ${formatDate(data[0]?.date ?? today)} to ${formatDate(data.at(-1)?.date ?? today)}`}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 14, right: 8, bottom: 0, left: -24 }} barCategoryGap="10%">
           <defs>

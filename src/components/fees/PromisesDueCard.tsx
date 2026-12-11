@@ -2,7 +2,7 @@
 
 import { HandCoins, MessageCircle } from 'lucide-react';
 import Link from 'next/link';
-import { formatPk, todayKey } from '../../lib/dates';
+import { formatDate, todayKey } from '../../lib/dates';
 import { useLang } from '../../lib/i18n';
 import { can } from '../../lib/permissions';
 import { promiseReminderText } from '../../lib/promises';
@@ -47,7 +47,7 @@ export function PromisesDueCard() {
                   <Badge tone={s === 'overdue' ? 'danger' : 'bronze'}>{chip}</Badge>
                 </p>
                 <p className="truncate text-xs text-ink-soft">
-                  {c.title} · {formatPk(p.dueOn)}
+                  {c.title} · {formatDate(p.dueOn)}
                   {late > 0 && ` · ${late === 1 ? t('promises.dayLate', undefined, '1 day late') : t('promises.daysLate', { n: late }, `${late} days late`)}`}
                 </p>
               </div>

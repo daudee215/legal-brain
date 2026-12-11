@@ -17,7 +17,7 @@ import { Loading } from '../../../components/ui/Loading';
 import { LockBadge, ScheduleToggle, useSchedule } from '../../../components/ui/Privacy';
 import { useToast } from '../../../components/ui/Toast';
 import { assignCover, findClashes, overdueCases } from '../../../lib/clashes';
-import { addDays, formatPk, formatTime, greeting, pktDateKey, pktHour, todayKey, weekday } from '../../../lib/dates';
+import { addDays, formatDate, formatClock, formatTime, greeting, pktDateKey, pktHour, todayKey, weekday } from '../../../lib/dates';
 import { nextCourtDay, remindersFor } from '../../../lib/reminders';
 import { can } from '../../../lib/permissions';
 import { scheduleDb } from '../../../lib/privateSplit';
@@ -52,7 +52,7 @@ function HearingCard({ row, i, canEdit, onRecord, members }: { row: HearingRow; 
       className="group flex flex-col gap-4 rounded-2xl border border-line bg-paper p-4 transition hover:border-bronze/40 hover:shadow-lg hover:shadow-bronze/5 sm:flex-row sm:items-center sm:p-5"
     >
       <div className="flex shrink-0 items-center gap-3 sm:w-28 sm:flex-col sm:items-start sm:gap-0.5">
-        <p className="font-serif text-2xl font-bold tabular-nums">{c.nextHearing ? formatTime(c.nextHearing) : '—'}</p>
+        <p className="font-serif text-2xl font-bold tabular-nums">{c.nextHearing ? formatClock(c.nextHearing) : '—'}</p>
         <p className="text-xs font-medium text-bronze">{court.shortName}</p>
         {entry && (
           <p className="text-[11px] text-ink-soft">
@@ -156,7 +156,7 @@ export default function TodayPage() {
         <div className="flex flex-wrap items-end justify-between gap-5">
           <div>
             <p className="text-xs uppercase tracking-[0.2em] text-bronze-soft">
-              {tr(`today.day.${dayIndex(t)}`, undefined, weekday(t))} · {formatPk(t)}
+              {tr(`today.day.${dayIndex(t)}`, undefined, weekday(t))} · {formatDate(t)}
             </p>
             <motion.h1
               initial={{ opacity: 0, y: 12 }}
@@ -216,7 +216,7 @@ export default function TodayPage() {
                   const free = advocates.filter((m) => !c.assignedTo.includes(m.id) && !g.cases.some((o) => o.id !== c.id && o.assignedTo.includes(m.id) && o.assignedTo.length === 1));
                   return (
                     <li key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-paper px-3 py-2.5 text-sm">
-                      <span className="w-20 shrink-0 font-semibold tabular-nums">{c.nextHearing ? formatTime(c.nextHearing) : ''}</span>
+                      <span className="w-20 shrink-0 font-semibold tabular-nums">{c.nextHearing ? formatClock(c.nextHearing) : ''}</span>
                       <span className="w-24 shrink-0 text-xs text-bronze">
                         {courtOf(c)?.shortName} · {courtOf(c)?.city}
                       </span>
@@ -264,7 +264,7 @@ export default function TodayPage() {
                       {c.title}
                     </Link>
                     <p className="text-xs text-ink-soft">
-                      {c.caseNo} · {courtOf(c)?.shortName} · {tr('today.listed', { date: formatPk(c.nextHearing!) })}
+                      {c.caseNo} · {courtOf(c)?.shortName} · {tr('today.listed', { date: formatDate(c.nextHearing!) })}
                     </p>
                   </div>
                   <span className="text-xs font-semibold text-danger">{d === 1 ? tr('today.yesterday') : tr('today.daysAgo', { n: d })}</span>
@@ -298,14 +298,14 @@ export default function TodayPage() {
       {!remindFirst && remindCard}
 
       <Card>
-        <CardTitle action={<span className="text-xs text-ink-soft">{formatPk(addDays(t, 1))}</span>}>{tr('today.tomorrow')}</CardTitle>
+        <CardTitle action={<span className="text-xs text-ink-soft">{formatDate(addDays(t, 1))}</span>}>{tr('today.tomorrow')}</CardTitle>
         {tomorrow.length === 0 ? (
           <p className="text-sm text-ink-soft">{tr('today.tomorrowNone')}</p>
         ) : (
           <ul className="divide-y divide-line">
             {tomorrow.map(({ case: c, court, entry }) => (
               <li key={c.id} className="flex items-center gap-4 py-2.5">
-                <span className="w-20 shrink-0 text-sm font-semibold tabular-nums">{c.nextHearing ? formatTime(c.nextHearing) : '—'}</span>
+                <span className="w-20 shrink-0 text-sm font-semibold tabular-nums">{c.nextHearing ? formatClock(c.nextHearing) : '—'}</span>
                 <div className="min-w-0 flex-1">
                   <Link href={`/app/case/?id=${c.id}`} className="font-medium hover:text-bronze">
                     {c.title}

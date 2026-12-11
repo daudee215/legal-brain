@@ -2,7 +2,7 @@
 
 import { ExternalLink, FileText } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { formatPk } from '../../lib/dates';
+import { formatDate } from '../../lib/dates';
 import { useLang } from '../../lib/i18n';
 import { loadStatuteIndex, searchStatuteIndex, type IndexedStatute, type IndexSource, type StatuteIndex } from '../../lib/statuteIndex';
 import type { Jurisdiction } from '../../types';
@@ -34,8 +34,8 @@ function SourceLine({ s }: { s: IndexSource }) {
       </li>
     );
   }
-  if (s.status !== 'ok') return <li>{t('laws.sourceStale', { name: s.name, n: fmt(s.count), date: s.updatedAt ? formatPk(s.updatedAt) : '—' })}</li>;
-  return <li>{t('laws.sourceCount', { name: s.name, n: fmt(s.count), date: s.updatedAt ? formatPk(s.updatedAt) : '—' })}</li>;
+  if (s.status !== 'ok') return <li>{t('laws.sourceStale', { name: s.name, n: fmt(s.count), date: s.updatedAt ? formatDate(s.updatedAt) : '—' })}</li>;
+  return <li>{t('laws.sourceCount', { name: s.name, n: fmt(s.count), date: s.updatedAt ? formatDate(s.updatedAt) : '—' })}</li>;
 }
 
 function LawRow({ l, meaning = false }: { l: IndexedStatute; meaning?: boolean }) {
@@ -50,7 +50,7 @@ function LawRow({ l, meaning = false }: { l: IndexedStatute; meaning?: boolean }
         {l.repealed && <Badge tone="danger">{t('laws.repealed')}</Badge>}
         {meaning && <MeaningBadge />}
         {l.no && <span>{l.no}</span>}
-        {l.date && <span>· {t('laws.promulgated', { date: formatPk(l.date) })}</span>}
+        {l.date && <span>· {t('laws.promulgated', { date: formatDate(l.date) })}</span>}
         {l.dept && <span className="hidden sm:inline">· {l.dept}</span>}
       </div>
       <div className="mt-2 flex flex-wrap gap-3 text-sm">

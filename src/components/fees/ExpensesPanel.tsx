@@ -2,7 +2,7 @@
 
 import { CheckCircle2, CircleDashed, Pencil, Plus, Receipt, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { formatPk, todayKey } from '../../lib/dates';
+import { formatDate, todayKey } from '../../lib/dates';
 import { useLang } from '../../lib/i18n';
 import { addExpense, deleteExpense, EXPENSE_KINDS, setExpenseReimbursed, updateExpense } from '../../lib/mutations';
 import { attempt, Field, FormModal, iconBtnCls } from '../ui/Modal';
@@ -104,7 +104,7 @@ export function ExpensesPanel({ caseId }: { caseId: string }) {
               <Receipt className="h-4 w-4 shrink-0 text-bronze" aria-hidden />
               <div className="min-w-0 flex-1">
                 <p className="font-medium">
-                  {e.kind} <span className="font-normal text-ink-soft">· {formatPk(e.date)}</span>
+                  {e.kind} <span className="font-normal text-ink-soft">· {formatDate(e.date)}</span>
                 </p>
                 {e.note && <p className="truncate text-xs text-ink-soft">{e.note}</p>}
               </div>
@@ -112,7 +112,7 @@ export function ExpensesPanel({ caseId }: { caseId: string }) {
               <button
                 type="button"
                 className={iconBtnCls}
-                aria-label={t('edit.expense.editAria', { kind: e.kind, date: formatPk(e.date) }, `Edit expense ${e.kind} of ${formatPk(e.date)}`)}
+                aria-label={t('edit.expense.editAria', { kind: e.kind, date: formatDate(e.date) }, `Edit expense ${e.kind} of ${formatDate(e.date)}`)}
                 title={t('edit.edit', undefined, 'Edit')}
                 onClick={() => setEditing(e)}
               >

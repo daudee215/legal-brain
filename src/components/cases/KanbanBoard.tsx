@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { CalendarClock, GripVertical } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
-import { formatPk } from '../../lib/dates';
+import { formatDate } from '../../lib/dates';
 import { LockBadge } from '../ui/Privacy';
 import { CASE_STATUSES, type Case, type CaseStatus, type Client, type Court } from '../../types';
 
@@ -110,7 +110,7 @@ export function KanbanBoard({
                           <span className="truncate">{clients.find((x) => x.id === c.clientId)?.name}</span>
                           {c.nextHearing && (
                             <span className="inline-flex shrink-0 items-center gap-1">
-                              <CalendarClock className="h-3 w-3" /> {formatPk(c.nextHearing).split(' ').slice(0, 2).join(' ')}
+                              <CalendarClock className="h-3 w-3" /> {formatDate(c.nextHearing).split(' ').slice(0, 2).join(' ')}
                             </span>
                           )}
                         </div>

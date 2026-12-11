@@ -11,7 +11,7 @@ import { Badge, btn, Card, CardTitle, EmptyState, inputCls, Notice, PageHeader }
 import { Loading } from '../../../components/ui/Loading';
 import { useToast } from '../../../components/ui/Toast';
 import { matchCauseList, saveCauseListHits, type CauseListHit } from '../../../lib/causeList';
-import { addDays, formatPk, formatTime, todayKey, weekday } from '../../../lib/dates';
+import { addDays, formatDate, formatClock, todayKey, weekday } from '../../../lib/dates';
 import { extractPdfText, isPdf } from '../../../lib/docText';
 import { hearingsOn, listCases, listCourts, type HearingRow } from '../../../lib/repo';
 import { useLang } from '../../../lib/i18n';
@@ -62,7 +62,7 @@ function CauseListUpload({ day, cases, courts }: { day: string; cases: Case[]; c
     if (!hits) return;
     const chosen = hits.filter((h) => picked.has(h.caseId));
     const n = saveCauseListHits(day, chosen);
-    toast.show(n === 1 ? tr('cl.saved1', { date: formatPk(day) }) : tr('cl.savedN', { n, date: formatPk(day) }));
+    toast.show(n === 1 ? tr('cl.saved1', { date: formatDate(day) }) : tr('cl.savedN', { n, date: formatDate(day) }));
   }
 
   const caseOf = (id: string) => cases.find((c) => c.id === id);
@@ -182,7 +182,7 @@ function CauseListUpload({ day, cases, courts }: { day: string; cases: Case[]; c
               <span className="font-medium text-ink">{source}</span> — {tr('cl.counts', { found: matched.length, possible: possible.length })}
             </p>
             <button type="button" className={btn.bronze} disabled={picked.size === 0} onClick={save}>
-              <Save className="h-4 w-4" /> {isToday ? tr('cl.saveToday') : tr('cl.saveDay', { date: formatPk(day) })} ({picked.size})
+              <Save className="h-4 w-4" /> {isToday ? tr('cl.saveToday') : tr('cl.saveDay', { date: formatDate(day) })} ({picked.size})
             </button>
           </div>
           {hits.length === 0 && <EmptyState title={tr('cl.noneTitle')} body={tr('cl.noneBody')} />}
@@ -239,7 +239,7 @@ export default function CauseListPage() {
     <>
       <PageHeader
         title={tr('cl.title')}
-        subtitle={tr('cl.subtitle', { day: tr(`today.day.${new Date(`${day}T00:00:00Z`).getUTCDay()}`, undefined, weekday(day)), date: formatPk(day), n: rows.length })}
+        subtitle={tr('cl.subtitle', { day: tr(`today.day.${new Date(`${day}T00:00:00Z`).getUTCDay()}`, undefined, weekday(day)), date: formatDate(day), n: rows.length })}
       />
       <Notice>
         {tr('cause.autoCourts')} {tr('cause.autoOther')}{' '}
@@ -283,7 +283,7 @@ export default function CauseListPage() {
                       <div className="text-sm">
                         <p className="font-medium">{entry?.bench || tr('cl.noBench')}</p>
                         <p className="text-xs text-ink-soft">
-                          {entry?.courtRoom ? tr('cl.room', { n: entry.courtRoom }) : '—'} · {c.nextHearing ? formatTime(c.nextHearing) : ''}
+                          {entry?.courtRoom ? tr('cl.room', { n: entry.courtRoom }) : '—'} · {c.nextHearing ? formatClock(c.nextHearing) : ''}
                         </p>
                       </div>
                       <p className="text-sm">

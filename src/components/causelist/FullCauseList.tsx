@@ -4,7 +4,7 @@ import { ChevronDown, ListOrdered, Loader2, Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type { DayFile, IndexFile } from '../../lib/autoCauseList';
 import { parseCaseNo, sameCaseNo, type ListEntry } from '../../lib/causeList';
-import { formatPk, weekday } from '../../lib/dates';
+import { formatDate, weekday } from '../../lib/dates';
 import type { Case, Court } from '../../types';
 import { Badge, Card, CardTitle, EmptyState, inputCls } from '../ui';
 
@@ -136,7 +136,7 @@ export function FullCauseList({ day, cases, courts }: { day: string; cases: Case
               <select className={`${inputCls} w-auto`} value={date} onChange={(e) => setDate(e.target.value)} aria-label="List date">
                 {dates.map((d) => (
                   <option key={d} value={d}>
-                    {weekday(d)}, {formatPk(d)}
+                    {weekday(d)}, {formatDate(d)}
                   </option>
                 ))}
               </select>
@@ -161,7 +161,7 @@ export function FullCauseList({ day, cases, courts }: { day: string; cases: Case
             ) : (
               <>
                 <p className="mb-3 text-sm text-ink-soft">
-                  {courtName(court)} · {weekday(date)}, {formatPk(date)} · {needle ? `${shown.length} of ${entries.length}` : entries.length} cases in {groups.length} bench{groups.length === 1 ? "" : "es"}
+                  {courtName(court)} · {weekday(date)}, {formatDate(date)} · {needle ? `${shown.length} of ${entries.length}` : entries.length} cases in {groups.length} bench{groups.length === 1 ? "" : "es"}
                   {mineCount > 0 && (
                     <>
                       {' '}

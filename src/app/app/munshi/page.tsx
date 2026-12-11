@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { useRole } from '../../../components/shell/RoleProvider';
 import { Loading } from '../../../components/ui/Loading';
-import { addDays, formatPk, formatTime, pktIso, todayKey } from '../../../lib/dates';
+import { addDays, formatDate, formatClock, pktIso, todayKey } from '../../../lib/dates';
 import { DICT, type DictKey } from '../../../lib/i18n-dict';
 import { addDiary, addPayment, addTask, recordOutcome } from '../../../lib/mutations';
 import { can } from '../../../lib/permissions';
@@ -129,7 +129,7 @@ function NextDatePicker({ baseKey, value, onChange }: { baseKey: string; value: 
                 {ur('munshi.plusDays', n)}
               </span>
               <span dir="ltr" className="font-sans text-xs opacity-80">
-                {formatPk(k)}
+                {formatDate(k)}
               </span>
             </button>
           );
@@ -295,7 +295,7 @@ export default function MunshiPage() {
             {ur('munshi.title')}
           </h1>
           <p dir="ltr" className="text-start text-sm text-ink-soft">
-            {en('munshi.subtitle')} · {formatPk(today)}
+            {en('munshi.subtitle')} · {formatDate(today)}
           </p>
         </div>
       </header>
@@ -334,7 +334,7 @@ export default function MunshiPage() {
                         </p>
                       </div>
                       {row.case.nextHearing && (
-                        <span className="shrink-0 rounded-xl bg-night px-3 py-2 font-sans text-base font-bold text-ivory">{formatTime(row.case.nextHearing)}</span>
+                        <span className="shrink-0 rounded-xl bg-night px-3 py-2 font-sans text-base font-bold text-ivory">{formatClock(row.case.nextHearing)}</span>
                       )}
                     </div>
                   </button>

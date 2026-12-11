@@ -9,7 +9,7 @@ import { btn, Card, CardTitle, EmptyState, inputCls } from '../../../components/
 import { Loading } from '../../../components/ui/Loading';
 import { LockBadge, ShareSwitch, useSharing } from '../../../components/ui/Privacy';
 import { useToast } from '../../../components/ui/Toast';
-import { addDays, formatPk, todayKey } from '../../../lib/dates';
+import { addDays, formatDate, todayKey } from '../../../lib/dates';
 import { attempt, Field, FormModal } from '../../../components/ui/Modal';
 import { useLang } from '../../../lib/i18n';
 import { addTask, deleteTask, setTaskDone, updateTask } from '../../../lib/mutations';
@@ -83,7 +83,7 @@ function TaskItem({ t, today, cases, members, showAssignee, onMsg, onEdit }: { t
           {t.due && (
             <span className={`inline-flex items-center gap-1 ${overdue ? 'font-semibold text-danger' : dueToday ? 'font-semibold text-bronze' : ''}`}>
               {overdue ? <AlertTriangle className="h-3 w-3" aria-hidden /> : <CalendarDays className="h-3 w-3" aria-hidden />}
-              {overdue ? tr('tasks.overdueOn', { date: formatPk(t.due) }) : dueToday ? tr('tasks.dueToday') : formatPk(t.due)}
+              {overdue ? tr('tasks.overdueOn', { date: formatDate(t.due) }) : dueToday ? tr('tasks.dueToday') : formatDate(t.due)}
             </span>
           )}
           {showAssignee && who && (

@@ -8,7 +8,7 @@ import { Loading } from '../../../components/ui/Loading';
 import { useToast } from '../../../components/ui/Toast';
 import { libraryCourt, loadOfficialJudgments, officialHref, type OfficialJudgment } from '../../../lib/caselaw';
 import { normaliseCitation } from '../../../lib/citations';
-import { formatPk } from '../../../lib/dates';
+import { formatDate } from '../../../lib/dates';
 import { useLang } from '../../../lib/i18n';
 import { addPrecedent } from '../../../lib/mutations';
 import { courtOfCitation, journalsOf, loadCitedPrecedents, searchCited, type CitedIndex, type CitedPrecedent, type TreatmentCounts } from '../../../lib/precedents';
@@ -45,7 +45,7 @@ function CitingList({ p, judgments }: { p: CitedPrecedent; judgments: Map<string
                 {j && (
                   <span className="ml-1 text-xs text-ink-soft">
                     · {libraryCourt(j.courtId)?.short ?? j.courtId.toUpperCase()}
-                    {j.date ? ` · ${j.dateKnown ? formatPk(j.date) : j.date.slice(0, 4)}` : ''}
+                    {j.date ? ` · ${j.dateKnown ? formatDate(j.date) : j.date.slice(0, 4)}` : ''}
                   </span>
                 )}
               </li>

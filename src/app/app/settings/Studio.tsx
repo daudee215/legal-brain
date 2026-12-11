@@ -12,7 +12,7 @@ import { getSyncStatus } from '../../../lib/cloud/sync';
 import { useRole } from '../../../components/shell/RoleProvider';
 import { formatBytes, PLAN_BYTES, storageUsed } from '../../../lib/cloud/storage';
 import { ACCENTS, letterheadOf, logoFromFile, resetAccess, saveProfile, saveSettings, setEmailReminders, setLogo, setMemberAccess, setRoleAccess, settingsOf } from '../../../lib/chamberSettings';
-import { formatPk } from '../../../lib/dates';
+import { formatDate } from '../../../lib/dates';
 import { BOOK_FOLDER, removeDocument } from '../../../lib/docText';
 import { ACTION_LABEL, ALL_ACTIONS, accessFor, accessOf, ROLE_LABEL, SENIOR_ONLY, type Action } from '../../../lib/permissions';
 import { listMembers, snapshot, type Snapshot } from '../../../lib/repo';
@@ -610,7 +610,7 @@ function Files({ db }: { db: Snapshot }) {
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{d.name}</span>
                   <span className="text-xs text-ink-soft">
-                    {d.folder} · {formatBytes(d.size ?? d.sizeKb * 1024)} · {formatPk(d.uploadedOn)}
+                    {d.folder} · {formatBytes(d.size ?? d.sizeKb * 1024)} · {formatDate(d.uploadedOn)}
                   </span>
                 </span>
                 <button className="rounded-lg p-1.5 text-ink-soft hover:bg-line/50 hover:text-ink" aria-label={t('studio.files.open', { name: d.name }, `Open ${d.name}`)} onClick={() => void open(d)}>

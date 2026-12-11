@@ -4,7 +4,7 @@ import { Check, FileText, Library, X } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { contributions, REWARD, type Contribution } from '../../lib/cloud/contributions';
 import { formatBytes } from '../../lib/cloud/storage';
-import { formatPk } from '../../lib/dates';
+import { formatDate } from '../../lib/dates';
 import { Badge, btn, Card, CardTitle, inputCls } from '../ui';
 import { openContribution } from './Contribute';
 
@@ -109,7 +109,7 @@ function ReviewRow({ c, onDone, onError }: { c: Contribution; onDone: (m: string
           <p className="font-medium">{c.title}</p>
           <p className="text-xs text-ink-soft">
             {c.kind} · {c.issuer || '—'}
-            {c.year ? ` · ${c.year}` : ''} · {formatBytes(c.fileBytes)} · {c.email ?? ''} · {c.createdAt ? formatPk(c.createdAt.slice(0, 10)) : ''}
+            {c.year ? ` · ${c.year}` : ''} · {formatBytes(c.fileBytes)} · {c.email ?? ''} · {c.createdAt ? formatDate(c.createdAt.slice(0, 10)) : ''}
           </p>
           <div className="mt-1 flex flex-wrap gap-2">
             <Badge tone="neutral">{BASIS[c.basis]}</Badge>

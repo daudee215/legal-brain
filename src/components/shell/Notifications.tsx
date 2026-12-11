@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Bell, CalendarClock, CheckCheck, Gavel, Info, Newspaper } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { formatPk } from '../../lib/dates';
+import { formatDate } from '../../lib/dates';
 import { listNotifications } from '../../lib/repo';
 import { useData } from '../../lib/useData';
 import type { AppNotification } from '../../types';
@@ -90,7 +90,7 @@ export function NotificationsMenu() {
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className={`block text-sm leading-snug ${read ? 'text-ink-soft' : 'font-medium text-ink'}`}>{n.title}</span>
-                      <span className="mt-0.5 block text-xs text-ink-soft">{formatPk(n.date)}</span>
+                      <span className="mt-0.5 block text-xs text-ink-soft">{formatDate(n.date)}</span>
                     </span>
                     {!read && <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-bronze" aria-label="Unread" />}
                   </>

@@ -7,7 +7,7 @@ import { Badge, btn, Card, EmptyState, inputCls } from '../../../../components/u
 import { Loading } from '../../../../components/ui/Loading';
 import { citationLine, libraryCourt, loadJudgmentText, loadOfficialJudgments, type JudgmentText, type OfficialJudgment } from '../../../../lib/caselaw';
 import { JudgmentLockedError } from '../../../../lib/caselawLock';
-import { formatPk } from '../../../../lib/dates';
+import { formatDate } from '../../../../lib/dates';
 import { listStatutes } from '../../../../lib/repo';
 import { BookmarkButton } from '../../../../components/caselaw/BookmarkButton';
 import { CitationLinks } from '../../../../components/caselaw/CitationLinks';
@@ -164,7 +164,7 @@ export default function ReadJudgmentPage() {
         </div>
         <h1 className="text-2xl font-bold sm:text-3xl">{j.title}</h1>
         <p className="mt-1 text-ink-soft">
-          {j.date ? (j.dateKnown ? `Decided ${formatPk(j.date)}` : `Year ${j.date.slice(0, 4)}`) : ''}
+          {j.date ? (j.dateKnown ? `Decided ${formatDate(j.date)}` : `Year ${j.date.slice(0, 4)}`) : ''}
           {j.outcome ? `${j.date ? ' · ' : ''}${j.outcome}` : ''}
         </p>
         {j.courtSummary && (

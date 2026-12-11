@@ -9,7 +9,7 @@ import { useToast } from '../../../components/ui/Toast';
 import { createInvite, inviteLink, leaveChamber, listInvites, removeMember, revokeInvite, setMemberRole, type Invite } from '../../../lib/cloud/chamber';
 import { friendlyError } from '../../../lib/cloud/client';
 import { refreshSync } from '../../../lib/cloud/sync';
-import { formatPk } from '../../../lib/dates';
+import { formatDate } from '../../../lib/dates';
 import { useLang } from '../../../lib/i18n';
 import { ROLE_LABEL } from '../../../lib/permissions';
 import type { Snapshot } from '../../../lib/repo';
@@ -298,7 +298,7 @@ export function CloudChamber({ db, matrix }: { db: Snapshot; matrix: React.React
                       <li key={i.code} className="flex items-center gap-2 py-2">
                         <Badge tone={tone(i.role)}>{roleName(i.role)}</Badge>
                         <span className="min-w-0 flex-1 truncate text-ink-soft">
-                          {i.note || t('chamber.noNote', undefined, 'No note')} · {t('chamber.until', { date: formatPk(i.expires_at) }, 'until {date}')}
+                          {i.note || t('chamber.noNote', undefined, 'No note')} · {t('chamber.until', { date: formatDate(i.expires_at) }, 'until {date}')}
                         </span>
                         <button
                           type="button"

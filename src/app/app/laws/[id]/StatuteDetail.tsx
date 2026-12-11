@@ -7,7 +7,7 @@ import { SummaryNotice } from '../../../../components/laws/SummaryNotice';
 import { Badge, Card, EmptyState } from '../../../../components/ui';
 import { Loading } from '../../../../components/ui/Loading';
 import { loadOfficialJudgments, officialHref } from '../../../../lib/caselaw';
-import { formatPk } from '../../../../lib/dates';
+import { formatDate } from '../../../../lib/dates';
 import { useLang } from '../../../../lib/i18n';
 import { getStatute } from '../../../../lib/repo';
 import { findOfficialEntry, loadStatuteIndex } from '../../../../lib/statuteIndex';
@@ -102,7 +102,7 @@ export function StatuteDetail({ id }: { id: string }) {
                     <Link href={officialHref(j.id)} className="hover:text-bronze">
                       {j.title}
                     </Link>
-                    {j.date && <span className="text-ink-soft"> · {j.dateKnown ? formatPk(j.date) : j.date.slice(0, 4)}</span>}
+                    {j.date && <span className="text-ink-soft"> · {j.dateKnown ? formatDate(j.date) : j.date.slice(0, 4)}</span>}
                   </li>
                 ))}
               </ul>

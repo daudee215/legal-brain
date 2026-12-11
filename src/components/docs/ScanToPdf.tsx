@@ -3,7 +3,7 @@
 import { ArrowDown, ArrowUp, CalendarClock, Camera, Check, ImagePlus, Loader2, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { tooBigMessage } from '../../lib/cloud/storage';
-import { formatPk, todayKey } from '../../lib/dates';
+import { formatDate, formatPk, todayKey } from '../../lib/dates';
 import { uploadDocument } from '../../lib/docText';
 import { useLang } from '../../lib/i18n';
 import { setNextHearing } from '../../lib/nextHearing';
@@ -281,7 +281,7 @@ export function ScanToPdf({
       setOcrError(t('scan.ocr.setFailed', undefined, 'Could not find that case. Nothing was changed.'));
       return;
     }
-    const msg = t('scan.ocr.done', { title: c.title, date: formatPk(pickDate) }, `Next hearing of ${c.title} set to ${formatPk(pickDate)}`);
+    const msg = t('scan.ocr.done', { title: c.title, date: formatDate(pickDate) }, `Next hearing of ${c.title} set to ${formatDate(pickDate)}`);
     setHearingMsg(msg);
     onSaved?.(msg);
   }
@@ -523,7 +523,7 @@ export function ScanToPdf({
                         <button
                           type="button"
                           aria-pressed={pickDate === f.date}
-                          aria-label={t('scan.ocr.use', { date: formatPk(f.date) }, `Use ${formatPk(f.date)}`)}
+                          aria-label={t('scan.ocr.use', { date: formatDate(f.date) }, `Use ${formatDate(f.date)}`)}
                           onClick={() => {
                             setPickDate(f.date);
                             setHearingMsg(null);
@@ -532,7 +532,7 @@ export function ScanToPdf({
                             pickDate === f.date ? 'border-bronze bg-bronze/10' : 'border-line bg-paper hover:bg-line/40'
                           }`}
                         >
-                          <span className="text-sm font-semibold">{formatPk(f.date)}</span>
+                          <span className="text-sm font-semibold">{formatDate(f.date)}</span>
                           <span className="line-clamp-2 w-full text-xs text-ink-soft" dir="ltr">
                             {f.strength === 'keyword' ? f.line : `${t('scan.ocr.plain', undefined, 'A date written on the page')} · ${f.line}`}
                           </span>
@@ -562,7 +562,7 @@ export function ScanToPdf({
                 (chosenCase ? (
                   <button type="button" className={`${btn.bronze} min-h-11 w-full`} disabled={!pickDate || !!busy} onClick={applyHearing}>
                     <CalendarClock className="h-4 w-4" aria-hidden />{' '}
-                    {pickDate ? t('scan.ocr.set', { date: formatPk(pickDate) }, `Set next hearing to ${formatPk(pickDate)}`) : t('scan.ocr.setEmpty', undefined, 'Set next hearing')}
+                    {pickDate ? t('scan.ocr.set', { date: formatDate(pickDate) }, `Set next hearing to ${formatDate(pickDate)}`) : t('scan.ocr.setEmpty', undefined, 'Set next hearing')}
                   </button>
                 ) : (
                   <p className="text-xs text-ink-soft">{t('scan.ocr.needCase', undefined, 'Choose a case above to set its next hearing.')}</p>

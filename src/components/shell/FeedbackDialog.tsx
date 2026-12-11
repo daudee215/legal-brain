@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { friendlyError } from '../../lib/cloud/client';
 import { FEEDBACK_KINDS, myFeedback, pageOf, submitFeedback, type FeedbackKind, type MyFeedback } from '../../lib/cloud/feedback';
-import { formatPk } from '../../lib/dates';
+import { formatDate } from '../../lib/dates';
 import { useLang } from '../../lib/i18n';
 import { inputCls } from '../ui';
 import { Field, FormModal } from '../ui/Modal';
@@ -72,7 +72,7 @@ export function FeedbackDialog({ open, onClose, onSent }: { open: boolean; onClo
             {earlier.map((f) => (
               <li key={f.id} className="rounded-lg border border-line p-2">
                 <p className="text-xs text-ink-soft">
-                  {formatPk(f.at)} · {t(`fb.${f.kind}`)} · {t(`fb.status.${f.status}`)}
+                  {formatDate(f.at)} · {t(`fb.${f.kind}`)} · {t(`fb.status.${f.status}`)}
                 </p>
                 <p className="whitespace-pre-wrap">{f.message}</p>
                 {f.reply && (

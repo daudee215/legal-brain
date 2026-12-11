@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { formatPk, formatTime, greeting, todayKey, weekday } from '../../lib/dates';
+import { formatDate, formatClock, greeting, todayKey, weekday } from '../../lib/dates';
 import type { FeeRow, HearingRow } from '../../lib/repo';
 import type { ActivityItem, Case, CaseCategory, CaseStats, Court } from '../../types';
 import { useLang } from '../../lib/i18n';
@@ -83,7 +83,7 @@ export function WelcomeHero({
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_auto] lg:items-end">
         <div>
           <p className="text-xs uppercase tracking-[0.2em] text-bronze-soft">
-            {weekday(t)} · {formatPk(t)}
+            {weekday(t)} · {formatDate(t)}
           </p>
           <motion.h1
             initial={{ opacity: 0, y: 12 }}
@@ -131,7 +131,7 @@ export function WelcomeHero({
               {next.case.title}
             </Link>
             <p className="mt-1 text-xs text-ivory/65">
-              {formatPk(next.case.nextHearing!)} · {formatTime(next.case.nextHearing!)} · {next.court?.shortName}
+              {formatDate(next.case.nextHearing!)} · {formatClock(next.case.nextHearing!)} · {next.court?.shortName}
             </p>
             <p className="mt-2 text-xs text-ivory/80">{next.case.stage}</p>
             <Countdown iso={next.case.nextHearing!} />
@@ -207,7 +207,7 @@ export function TodayHearings({ rows }: { rows: HearingRow[] }) {
               className="group relative grid grid-cols-[4rem_1fr] gap-5 rounded-xl py-2.5 pe-2 transition hover:bg-cream/70"
             >
               <div className="pt-0.5 text-end">
-                <p className="text-sm font-semibold tabular-nums">{c.nextHearing ? formatTime(c.nextHearing) : '—'}</p>
+                <p className="text-sm font-semibold tabular-nums">{c.nextHearing ? formatClock(c.nextHearing) : '—'}</p>
                 <p className="text-[11px] text-ink-soft">{court.shortName}</p>
               </div>
               <span className="absolute start-[4.6rem] top-4 h-2.5 w-2.5 -translate-x-1/2 rtl:translate-x-1/2 rounded-full border-2 border-paper bg-bronze ring-2 ring-bronze/30" aria-hidden />
@@ -247,7 +247,7 @@ export function UpcomingList({ cases, courts }: { cases: Case[]; courts: Court[]
       ) : (
         <ul className="space-y-2">
           {cases.map((c) => {
-            const [day, mon] = formatPk(c.nextHearing!).split(' ');
+            const [day, mon] = formatDate(c.nextHearing!).split(' ');
             return (
               <li key={c.id}>
                 <Link href={`/app/case/?id=${c.id}`} className="group flex items-start gap-3 rounded-xl p-1.5 transition hover:bg-cream/70">
@@ -425,7 +425,7 @@ export function ActivityFeed({ items }: { items: ActivityItem[] }) {
                   <span className="block truncate text-sm font-medium">{a.title}</span>
                   <span className="line-clamp-1 text-xs text-ink-soft">{a.detail}</span>
                 </span>
-                <span className="shrink-0 text-[11px] text-ink-soft">{formatPk(a.date).split(' ').slice(0, 2).join(' ')}</span>
+                <span className="shrink-0 text-[11px] text-ink-soft">{formatDate(a.date).split(' ').slice(0, 2).join(' ')}</span>
               </>
             );
             return (
