@@ -71,3 +71,8 @@ android/local.properties
 *.keystore
 *.jks
 android-release/
+
+# Private notes, kept out of the public repo
+docs/private/
+# Supabase CLI scratch
+supabase/.temp/
