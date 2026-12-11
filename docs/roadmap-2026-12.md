@@ -31,7 +31,8 @@ saves them time every day.
       11 Dec, measured first: live chambers are 17 KB at most; a case is about 600 bytes now and perhaps 1.5 KB
       with years of hearings, so a 3,000-case firm would upload about 5 MB on every save. Step 1 built: saves send
       only what changed (supabase/patch-saves.sql, src/lib/cloud/patch.ts), the record stays as it is so backups,
-      reminders and status links are untouched; older servers get whole saves. Still to do: downloads (another
+      reminders and status links are untouched; older servers get whole saves. Live 11 Dec; 250 of 250 random edits
+      rebuilt identically on the live database (scripts/patch-parity.mjs). Still to do: downloads (another
       member's save re-reads the whole half) and real tables.
 - [ ] Supabase Pro (daily database backups, no pausing).
 

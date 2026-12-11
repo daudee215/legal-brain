@@ -32,7 +32,7 @@ against the database and by reading the Edge Functions. Roadmap Month 10, done e
 
 - Any member could delete or replace a chamber file at storage level. Fixed in supabase/storage.sql
   (can_change_file): adding, replacing or deleting a chamber file now needs the "Upload documents" right, checked
-  with the same role_allows rule as saves; opening one still needs only membership. Live once storage.sql is re-run.
+  with the same role_allows rule as saves; opening one still needs only membership. Live since 11 Dec.
 - A senior can change the chamber's plan freely (subject to seats). When payments are required, decide whether
   a plan change while paid should need a new payment.
 - Supabase Auth settings (leaked-password protection, email confirmation) are in the dashboard; check them when

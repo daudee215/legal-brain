@@ -80,6 +80,10 @@ end $$;
 revoke all on function public.save_chamber_patch(uuid, text, jsonb, bigint) from public, anon;
 grant execute on function public.save_chamber_patch(uuid, text, jsonb, bigint) to authenticated;
 revoke all on function public.apply_half_patch(jsonb, jsonb) from public, anon;
+-- It reads no table, so the read-only checker account may call it (scripts/patch-parity.mjs compares it with the app).
+do $$ begin
+  grant execute on function public.apply_half_patch(jsonb, jsonb) to supabase_read_only_user;
+exception when undefined_object then null; end $$;
 
 -- Quick self-check (each line should return true):
 --   select public.apply_half_patch('{"a":[{"id":"x","v":1},{"id":"y","v":2}]}', '{"a":{"put":[{"id":"y","v":3},{"id":"z","v":4}],"del":["x"]}}') = '{"a":[{"id":"y","v":3},{"id":"z","v":4}]}';
