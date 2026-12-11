@@ -44,7 +44,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^6.3.0",
-    "eslint": "^9",
+    "eslint": "^10",
     "eslint-config-next": "15.5.29",
     "hyparquet": "^1.8.0",
     "hyparquet-compressors": "^1.1.1",
