@@ -35,7 +35,8 @@ The service key never leaves Supabase. The scheduler authenticates with its own 
 5. Schedule: `node scripts/push/schedule.mjs C:/Users/Daud/.wakeel-push-keys.json <ref>`
 6. Check: switch reminders on in Account on a phone and press **Send a test**.
 
-Until steps 2–5 are done the Account card says reminders "will be available soon".
+Steps 1–5 were done on the live project on 11 Dec 2026 (job `push-reminders`, `7,37 * * * *`). Until they are done
+anywhere else, the Account card says reminders "will be available soon".
 
 ## Turning it off
 
