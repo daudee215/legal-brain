@@ -73,6 +73,7 @@ function updatePrecedent(id: string, p: Omit<Precedent, 'id'>) {
 
 function PrecedentForm({ initial, cases, onSave, onCancel }: { initial: Draft; cases: Case[]; onSave: (d: Draft) => void; onCancel: () => void }) {
   const [d, setD] = useState(initial);
+  const { t: tr } = useLang();
   const set = (k: keyof Draft) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setD({ ...d, [k]: e.target.value });
   return (
     <form
@@ -83,31 +84,31 @@ function PrecedentForm({ initial, cases, onSave, onCancel }: { initial: Draft; c
       className="grid grid-cols-1 gap-3 sm:grid-cols-2"
     >
       <label className="text-xs text-ink-soft sm:col-span-2">
-        Citation
+        {tr('prec.f.citation')}
         <input className={`${inputCls} mt-1`} value={d.citation} onChange={set('citation')} placeholder="e.g. 2024 SCMR 123" required />
       </label>
       <label className="text-xs text-ink-soft sm:col-span-2">
-        Title / principle (in your words)
+        {tr('prec.f.title')}
         <input className={`${inputCls} mt-1`} value={d.title} onChange={set('title')} placeholder="e.g. Bail is the rule in non-prohibitory offences" />
       </label>
       <label className="text-xs text-ink-soft">
-        Court
+        {tr('prec.f.court')}
         <input className={`${inputCls} mt-1`} value={d.court} onChange={set('court')} placeholder="Supreme Court" />
       </label>
       <label className="text-xs text-ink-soft">
-        Year
+        {tr('prec.f.year')}
         <input type="number" inputMode="numeric" className={`${inputCls} mt-1`} value={d.year} onChange={set('year')} placeholder="2024" />
       </label>
       <label className="text-xs text-ink-soft sm:col-span-2">
-        Tags (comma separated)
+        {tr('prec.f.tags')}
         <input className={`${inputCls} mt-1`} value={d.tags} onChange={set('tags')} placeholder="bail, 497 CrPC" />
       </label>
       <label className="text-xs text-ink-soft sm:col-span-2">
-        Your note
-        <textarea className={`${inputCls} mt-1 min-h-20`} value={d.note} onChange={set('note')} placeholder="When to use it, how to distinguish it…" />
+        {tr('prec.f.note')}
+        <textarea className={`${inputCls} mt-1 min-h-20`} value={d.note} onChange={set('note')} placeholder={tr('prec.f.notePh')} />
       </label>
       <fieldset className="sm:col-span-2">
-        <legend className="text-xs text-ink-soft">Linked cases</legend>
+        <legend className="text-xs text-ink-soft">{tr('prec.f.linked')}</legend>
         <div className="mt-1 flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">
           {cases.map((c) => {
             const on = d.caseIds.includes(c.id);
@@ -128,10 +129,10 @@ function PrecedentForm({ initial, cases, onSave, onCancel }: { initial: Draft; c
       </fieldset>
       <div className="flex gap-2 sm:col-span-2">
         <button type="submit" className={btn.primary}>
-          Save
+          {tr('prec.f.save')}
         </button>
         <button type="button" className={btn.ghost} onClick={onCancel}>
-          Cancel
+          {tr('prec.f.cancel')}
         </button>
       </div>
     </form>
@@ -146,12 +147,13 @@ function BankView({ tabs }: { tabs: React.ReactNode }) {
   const [editing, setEditing] = useState<string | 'new' | null>(null);
   const [err, setErr] = useState('');
   const [copied, setCopied] = useState<string | null>(null);
+  const { t: tr } = useLang();
   const data = useData(async () => {
     const db = getDb();
     return { precedents: db.precedents, cases: db.cases };
   });
 
-  if (!data) return <Loading label="Loading precedents" />;
+  if (!data) return <Loading label={tr('prec.bankLoading')} />;
   const tags = [...new Set(data.precedents.flatMap((p) => p.tags))].sort();
   const byTag = tag ? data.precedents.filter((p) => p.tags.includes(tag)) : data.precedents;
   const rows = searchItems(byTag, q, (p) => [p.citation, p.title, p.court ?? '', String(p.year ?? ''), p.note, ...p.tags]);
@@ -163,7 +165,7 @@ function BankView({ tabs }: { tabs: React.ReactNode }) {
       else updatePrecedent(id, p);
       setEditing(null);
       setErr('');
-      toast.show(id === 'new' ? 'Precedent saved' : 'Precedent updated');
+      toast.show(id === 'new' ? tr('prec.added') : tr('prec.updated'));
     } catch (x) {
       setErr((x as Error).message);
     }
@@ -175,7 +177,7 @@ function BankView({ tabs }: { tabs: React.ReactNode }) {
       setCopied(p.id);
       setTimeout(() => setCopied((c) => (c === p.id ? null : c)), 1500);
     } catch {
-      toast.show('Could not copy — select the citation and copy it manually');
+      toast.show(tr('prec.copyFail'));
     }
   };
 
@@ -184,20 +186,20 @@ function BankView({ tabs }: { tabs: React.ReactNode }) {
   return (
     <>
       <PageHeader
-        title="Precedents"
-        subtitle="Citations you rely on, tagged by issue."
+        title={tr('prec.title')}
+        subtitle={tr('prec.subtitleBank')}
         actions={
           <button className={btn.primary} onClick={() => setEditing(editing === 'new' ? null : 'new')}>
-            {editing === 'new' ? <X className="h-4 w-4" aria-hidden /> : <Plus className="h-4 w-4" aria-hidden />} {editing === 'new' ? 'Close' : 'Add precedent'}
+            {editing === 'new' ? <X className="h-4 w-4" aria-hidden /> : <Plus className="h-4 w-4" aria-hidden />} {editing === 'new' ? tr('prec.close') : tr('prec.add')}
           </button>
         }
       />
       {tabs}
-      <Notice>Store your own notes on each authority — don&apos;t paste reporter headnotes or copyrighted text.</Notice>
+      <Notice>{tr('prec.notice')}</Notice>
 
       {editing === 'new' && (
         <Card className="mb-6">
-          <CardTitle>New precedent</CardTitle>
+          <CardTitle>{tr('prec.new')}</CardTitle>
           <PrecedentForm initial={EMPTY} cases={data.cases} onSave={(d) => save('new', d)} onCancel={() => setEditing(null)} />
           {err && <p className="mt-2 text-sm text-danger">{err}</p>}
         </Card>
@@ -206,16 +208,16 @@ function BankView({ tabs }: { tabs: React.ReactNode }) {
       <div className="mb-4 flex flex-col gap-3">
         <div className="relative sm:max-w-md">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-soft" aria-hidden />
-          <input className={`${inputCls} pl-9`} placeholder="Search citation, principle, note…" aria-label="Search precedents" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input className={`${inputCls} pl-9`} placeholder={tr('prec.bankSearch')} aria-label={tr('prec.bankSearchAria')} value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
         {tags.length > 0 && (
-          <div className="flex flex-wrap gap-1.5" aria-label="Filter by tag">
+          <div className="flex flex-wrap gap-1.5" aria-label={tr('prec.tagFilter')}>
             <button
               aria-pressed={tag === null}
               onClick={() => setTag(null)}
               className={`rounded-full border px-3 py-1 text-xs font-medium transition ${tag === null ? 'border-night bg-night text-ivory' : 'border-line bg-paper hover:border-bronze/40'}`}
             >
-              All
+              {tr('prec.all')}
             </button>
             {tags.map((t) => (
               <button
@@ -232,7 +234,7 @@ function BankView({ tabs }: { tabs: React.ReactNode }) {
       </div>
 
       {rows.length === 0 ? (
-        <EmptyState title={data.precedents.length ? 'No matching precedents' : 'Your precedent bank is empty'} body="Add the authorities you cite again and again, tagged by issue." />
+        <EmptyState title={data.precedents.length ? tr('prec.noMatch') : tr('prec.bankEmpty')} body={tr('prec.bankEmptyBody')} />
       ) : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <AnimatePresence initial={false}>
@@ -253,9 +255,9 @@ function BankView({ tabs }: { tabs: React.ReactNode }) {
                           {p.title && <h3 className="mt-0.5 font-serif text-lg font-semibold leading-snug">{p.title}</h3>}
                           <p className="text-xs text-ink-soft">{[p.court, p.year].filter(Boolean).join(' · ')}</p>
                         </div>
-                        <button className={`${btn.ghost} px-2.5 py-1.5`} onClick={() => copy(p)} aria-label={`Copy citation ${p.citation}`}>
+                        <button className={`${btn.ghost} px-2.5 py-1.5`} onClick={() => copy(p)} aria-label={tr('prec.copyAria', { cite: p.citation })}>
                           {copied === p.id ? <Check className="h-4 w-4 text-ok" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}
-                          <span className="text-xs">{copied === p.id ? 'Copied' : 'Copy'}</span>
+                          <span className="text-xs">{copied === p.id ? tr('prec.copied') : tr('prec.copy')}</span>
                         </button>
                       </div>
                       {p.note && <p className="mt-3 text-sm text-ink">{p.note}</p>}
@@ -290,18 +292,18 @@ function BankView({ tabs }: { tabs: React.ReactNode }) {
                             setEditing(p.id);
                           }}
                         >
-                          <Pencil className="h-3.5 w-3.5" aria-hidden /> Edit
+                          <Pencil className="h-3.5 w-3.5" aria-hidden /> {tr('prec.edit')}
                         </button>
                         <button
                           className="inline-flex items-center gap-1 text-xs text-ink-soft hover:text-danger"
                           onClick={() => {
-                            if (window.confirm(`Delete ${p.citation}?`)) {
+                            if (window.confirm(tr('prec.deleteQ', { cite: p.citation }))) {
                               deletePrecedent(p.id);
-                              toast.show('Precedent deleted');
+                              toast.show(tr('prec.deleted'));
                             }
                           }}
                         >
-                          <Trash2 className="h-3.5 w-3.5" aria-hidden /> Delete
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden /> {tr('prec.delete')}
                         </button>
                       </div>
                     </>
@@ -319,9 +321,10 @@ function BankView({ tabs }: { tabs: React.ReactNode }) {
 
 function CitedTab({ tabs }: { tabs: React.ReactNode }) {
   const bank = useData(async () => getDb().precedents);
+  const { t } = useLang();
   return (
     <>
-      <PageHeader title="Precedents" subtitle="Citations you rely on, and the ones Pakistani courts cite most." />
+      <PageHeader title={t('prec.title')} subtitle={t('prec.subtitleCited')} />
       {tabs}
       <CitedView bank={bank ?? []} />
     </>
