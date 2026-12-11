@@ -105,6 +105,6 @@ passphrase an artifact is noise. The workflow log prints only row counts and siz
 - Not backed up: the `library-uploads` bucket (statutes and judgments sent in for the library; the review
   record is backed up), phone push subscriptions (phones subscribe again), AI answer cache, usage and error logs.
 - The business tables (`payments`, `billing_settings`, `app_admins`, `ai_credits`, `shared_templates`,
-  `library_submissions`, `feedback`) are copied only after `supabase/backup-grants.sql` has been re-run and
-  `backup-read` redeployed. Until then the nightly log says they were skipped.
+  `library_submissions`, `feedback`) are copied since 11 Dec 2026 (`backup-grants.sql` re-run, `backup-read` v6).
+  On a new project, re-run `backup-grants.sql` and redeploy `backup-read`, or the log says they were skipped.
 - GitHub keeps artifacts for at most 90 days. If you want older copies, download one each month to your own drive.
