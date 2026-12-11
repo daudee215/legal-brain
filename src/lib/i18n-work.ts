@@ -51,5 +51,6 @@ export const WORK = {
   'inv.taxName': { en: 'Name of the tax', ur: 'ٹیکس کا نام' },
   'inv.payTo': { en: 'Payment details (bank account, JazzCash...)', ur: 'ادائیگی کی تفصیل (بینک اکاؤنٹ، جاز کیش...)' },
   'inv.payToPh': { en: 'Meezan Bank, Account title, IBAN', ur: 'میزان بینک، اکاؤنٹ ٹائٹل، آئی بی اے این' },
+  'studio.rem.limit': { en: 'A test email can be sent 3 times a day. Try again tomorrow.', ur: 'آزمائشی ای میل دن میں 3 بار بھیجی جا سکتی ہے۔ کل دوبارہ کوشش کریں۔' },
   'ins.hours': { en: 'Hours logged, last 30 days', ur: 'درج شدہ گھنٹے، پچھلے 30 دن' },
 };

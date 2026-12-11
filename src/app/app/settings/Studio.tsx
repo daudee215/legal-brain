@@ -411,7 +411,9 @@ function Reminders({ db }: { db: Snapshot }) {
           ? t('studio.rem.sent', undefined, 'Test email sent to you. Check your inbox (and spam).')
           : r === 'nothing'
             ? t('studio.rem.nothing', undefined, 'No hearings today or tomorrow, so there was nothing to email.')
-            : t('studio.rem.nokey', undefined, 'Email is not switched on at the server yet.'),
+            : r === 'limit'
+              ? t('studio.rem.limit')
+              : t('studio.rem.nokey', undefined, 'Email is not switched on at the server yet.'),
       );
     } catch (e) {
       toast.show(e instanceof Error ? e.message : t('studio.rem.fail', undefined, 'Could not send the test email'));
