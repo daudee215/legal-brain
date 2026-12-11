@@ -1,7 +1,7 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import { AlertTriangle, CalendarClock, CheckCircle2, ClipboardCheck, ExternalLink, MessageCircle, Siren, UserPlus } from 'lucide-react';
+import { AlertTriangle, CalendarClock, CheckCircle2, ClipboardCheck, ExternalLink, MessageCircle, Printer, Siren, UserPlus } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { AutoCauseListAlert } from '../../../components/causelist/AutoCauseListPanel';
@@ -178,6 +178,12 @@ export default function TodayPage() {
               <MessageCircle className="h-4 w-4" /> {tr('today.shareBriefing')}
             </a>
             <ExportHearingsButton className="inline-flex items-center justify-center gap-2 rounded-lg bg-ivory px-4 py-2 text-sm font-medium text-night transition hover:-translate-y-px" />
+            <Link
+              href="/app/print/day/"
+              className="inline-flex items-center justify-center gap-2 rounded-lg bg-ivory px-4 py-2 text-sm font-medium text-night transition hover:-translate-y-px"
+            >
+              <Printer className="h-4 w-4" aria-hidden /> {tr('today.daySheet')}
+            </Link>
           </div>
         </div>
       </section>

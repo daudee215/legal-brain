@@ -22,6 +22,7 @@ export const TODAY = {
   'today.overdue1': { en: ' 1 date passed with no outcome.', ur: ' 1 تاریخ گزر گئی، کارروائی درج نہیں۔' },
   'today.overdueN': { en: ' {n} dates passed with no outcome.', ur: ' {n} تاریخیں گزر گئیں، کارروائی درج نہیں۔' },
   'today.shareBriefing': { en: 'Share briefing on WhatsApp', ur: 'خلاصہ واٹس ایپ پر بھیجیں' },
+  'today.daySheet': { en: 'Print day sheet', ur: 'پیشی شیٹ پرنٹ کریں' },
   'today.ct': { en: 'Ct {room} · Sr. {sr}', ur: 'کمرہ {room} · نمبر {sr}' },
   'today.courtSite': { en: 'Court website', ur: 'عدالتی ویب سائٹ' },
   'today.outcomeRecorded': { en: 'Outcome recorded', ur: 'کارروائی درج ہو گئی' },
