@@ -15,9 +15,11 @@ export interface Referrals {
   code: string;
   /** Chambers that signed up with the link. */
   joined: number;
-  /** Of those, how many have paid (each gave one free month). */
+  /** Of those, how many have paid. */
   paid: number;
   months: number;
+  /** Free days earned in all (a month is 30). */
+  days?: number;
 }
 
 export function cleanCode(x: string | null | undefined): string | null {

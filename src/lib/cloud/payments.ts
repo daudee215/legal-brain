@@ -33,8 +33,12 @@ export type AdminPayment = Payment & {
   paidUntil: string | null;
   payer: string;
   email: string;
-  /** The chamber that referred this one, when approving would give it a free month (supabase/referrals.sql). */
+  /** The chamber that referred this one, when approving may give it free days (supabase/referrals.sql). */
   referrer?: string | null;
+  /** That chamber's seniors' emails, so one person on both sides stands out. */
+  referrerEmails?: string | null;
+  /** Free days approving this payment would give the referrer (0 when it has not paid or its yearly limit is used). */
+  referralDays?: number | null;
 };
 
 /** Same sum as public.plan_price: monthly price × months, less the term discount, rounded. */

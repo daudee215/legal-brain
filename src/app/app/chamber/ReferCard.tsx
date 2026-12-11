@@ -72,7 +72,7 @@ export function ReferCard({ chamberId, senior }: { chamberId: string; senior: bo
         </a>
       </div>
       <p className="mt-3 text-xs text-ink-soft">
-        {t('ref.stats', { joined: r.joined, paid: r.paid, months: r.months }, `${r.joined} joined with your link · ${r.paid} paid · ${r.months} free months earned`)}
+        {t('ref.stats', { joined: r.joined, paid: r.paid, days: r.days ?? r.months * 30 }, `${r.joined} joined with your link · ${r.paid} paid · ${r.days ?? r.months * 30} free days earned`)}
       </p>
     </Card>
   );

@@ -78,3 +78,66 @@ end $$;
 --   select public.data_change_problem('clerk', '{}', '{"diary":[{"id":"d"}]}', null) is null;
 --   select public.data_change_problem('senior', '{}', '{"settings":{"0":{}}}', null) is null;
 --   select not public.role_allows('clerk', 'cases.edit', '{"settings":{"0":{"access":{"clerk":["cases.edit"]}}}}', null);
+
+-- 3. Two-step sign-in, checked by the server too. Someone who has switched it on must have entered their code in
+--    this session (aal2) before any chamber data is readable or writable; people who never switched it on are
+--    unaffected. The app already asks for the code before opening a chamber (src/components/shell/CloudProvider.tsx).
+create or replace function public.mfa_ok()
+returns boolean language sql stable security definer set search_path = public, auth as $$
+  select coalesce(auth.jwt() ->> 'aal', 'aal1') = 'aal2'
+      or not exists (select 1 from auth.mfa_factors f where f.user_id = auth.uid() and f.status = 'verified')
+$$;
+revoke all on function public.mfa_ok() from public, anon;
+grant execute on function public.mfa_ok() to authenticated;
+
+-- Every server action on a chamber asks one of these two first.
+create or replace function public.member_role(p_chamber uuid)
+returns text language sql stable security definer set search_path = public as $$
+  select role from public.members where chamber_id = p_chamber and user_id = auth.uid() and public.mfa_ok()
+$$;
+create or replace function public.is_member(p_chamber uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.members where chamber_id = p_chamber and user_id = auth.uid()) and public.mfa_ok()
+$$;
+
+-- And a restrictive rule on every table with row security, so no direct read or write skips the code either.
+do $$ declare t record; begin
+  for t in select tablename from pg_tables where schemaname = 'public' and rowsecurity loop
+    execute format('drop policy if exists two_step_sign_in on public.%I', t.tablename);
+    execute format('create policy two_step_sign_in on public.%I as restrictive for all to authenticated '
+                   'using ((select public.mfa_ok())) with check ((select public.mfa_ok()))', t.tablename);
+  end loop;
+end $$;
+
+-- Self-check (signed-in session without two-step sign-in switched on): select public.mfa_ok();  -- true
+
+-- 4. Limits against abuse. Today the largest chamber record is about 17 KB, so these are far above real use.
+--    One half of a chamber's data (cases, clients...) may be at most 40 MB as text; one account may create at most
+--    5 chambers in a day and 20 in all. The app shows the server's message if a limit is reached.
+create or replace function public.check_doc_size()
+returns trigger language plpgsql as $$
+begin
+  if octet_length(new.data::text) > 40 * 1024 * 1024 then
+    raise exception 'This chamber''s data has reached the 40 MB limit. Please contact support.' using errcode = '54000';
+  end if;
+  return new;
+end $$;
+drop trigger if exists chamber_data_size on public.chamber_data;
+create trigger chamber_data_size before insert or update of data on public.chamber_data
+  for each row execute function public.check_doc_size();
+drop trigger if exists chamber_billing_size on public.chamber_billing;
+create trigger chamber_billing_size before insert or update of data on public.chamber_billing
+  for each row execute function public.check_doc_size();
+
+create or replace function public.check_chamber_count()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if (select count(*) from public.chambers where created_by = new.created_by and created_at > now() - interval '1 day') >= 5
+     or (select count(*) from public.chambers where created_by = new.created_by) >= 20 then
+    raise exception 'Too many chambers created from this account. Please contact support.' using errcode = '54000';
+  end if;
+  return new;
+end $$;
+drop trigger if exists chambers_count on public.chambers;
+create trigger chambers_count before insert on public.chambers
+  for each row execute function public.check_chamber_count();

@@ -136,8 +136,12 @@ begin
       'payer', coalesce(m.name, ''), 'email', coalesce(m.email, ''),
       'plan', p.plan, 'months', p.months, 'amount', p.amount_pkr, 'method', p.method, 'reference', p.reference,
       'status', p.status, 'note', p.note, 'createdAt', p.created_at, 'decidedAt', p.decided_at,
-      -- approving this one gives that chamber a free month (referrals.sql)
-      'referrer', (select r.name from public.chambers r where r.id = c.referred_by and c.referral_credited_at is null)) order by p.created_at desc)
+      -- approving this one gives that chamber free days (referrals.sql); both seniors' emails so the operator can
+      -- spot one person on both sides
+      'referrer', (select r.name from public.chambers r where r.id = c.referred_by and c.referral_credited_at is null),
+      'referrerEmails', (select string_agg(m2.email, ', ') from public.members m2
+                          where m2.chamber_id = c.referred_by and m2.role = 'senior' and c.referral_credited_at is null),
+      'referralDays', case when p.status = 'pending' then public.referral_days(c.id, p.id) end) order by p.created_at desc)
     from (select * from public.payments where p_status = 'all' or status = p_status order by created_at desc limit 200) p
     join public.chambers c on c.id = p.chamber_id
     left join public.members m on m.chamber_id = p.chamber_id and m.user_id = p.user_id

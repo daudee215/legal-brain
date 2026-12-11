@@ -5,7 +5,7 @@ const billing = vi.hoisted(() => ({ prices: { chamber: 4000 } as Record<string, 
 vi.mock('../../src/lib/cloud/payments', () => ({ billingInfo: async () => ({ prices: billing.prices, payTo: '', terms: {} }) }));
 vi.mock('../../src/lib/cloud/referrals', async (orig) => ({
   ...(await orig<typeof import('../../src/lib/cloud/referrals')>()),
-  myReferrals: async () => ({ code: 'AB12CD34', joined: 3, paid: 1, months: 1 }),
+  myReferrals: async () => ({ code: 'AB12CD34', joined: 3, paid: 1, months: 0, days: 12 }),
 }));
 
 import { ReferCard } from '../../src/app/app/chamber/ReferCard';
@@ -22,7 +22,7 @@ describe('ReferCard', () => {
     const wa = screen.getByRole('link', { name: /Share on WhatsApp/ });
     const text = decodeURIComponent(wa.getAttribute('href')!.split('text=')[1]);
     expect(text.match(/ref=AB12CD34/g)).toHaveLength(2); // English and Urdu lines both carry the link
-    expect(screen.getByText('3 joined with your link · 1 paid · 1 free months earned')).toBeTruthy();
+    expect(screen.getByText('3 joined with your link · 1 paid · 12 free days earned')).toBeTruthy();
   });
 
   it('is hidden for juniors and clerks', async () => {
