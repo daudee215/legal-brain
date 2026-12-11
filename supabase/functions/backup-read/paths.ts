@@ -2,7 +2,11 @@
  * Which upstream paths the backup token may read. Kept apart from index.ts so the unit tests can check it.
  * Keep TABLES in step with TABLES and BUCKET in scripts/backup/offsite-backup.mjs.
  */
-const TABLES = 'chambers|members|invites|chamber_data|chamber_billing|chamber_activity|status_links|user_private|user_private_data';
+const TABLES = [
+  'chambers', 'members', 'invites', 'chamber_data', 'chamber_billing', 'chamber_activity', 'status_links', 'user_private',
+  'user_private_data', 'payments', 'billing_settings', 'app_admins', 'ai_credits', 'shared_templates', 'library_submissions',
+  'feedback',
+].join('|');
 const ALLOWED: Array<[string, RegExp]> = [
   ['GET', new RegExp(`^/rest/v1/(?:${TABLES})\\?select=\\*&order=[a-z_,]+$`)],
   ['POST', /^\/storage\/v1\/object\/list\/chamber-files$/],

@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { checkPassphrase, open, seal } from '../../scripts/backup/crypto.mjs';
-import { isMissingTable, splitListing, TABLES, transport } from '../../scripts/backup/offsite-backup.mjs';
+import { isMissingTable, isNotReachable, splitListing, TABLES, transport } from '../../scripts/backup/offsite-backup.mjs';
 import { safeRelative } from '../../scripts/backup/open-backup.mjs';
 
 const PASS = 'correct horse battery staple 42';
@@ -48,13 +48,25 @@ describe('off-site backup helpers', () => {
     const names = TABLES.map(([n]) => n);
     expect(names).toContain('user_private_data');
     const fn = readFileSync('supabase/functions/backup-read/paths.ts', 'utf8');
-    const inFn = /const TABLES = '([^']+)'/.exec(fn)![1].split('|');
+    const inFn = [...(/const TABLES = \[([^\]]+)\]/.exec(fn)![1].matchAll(/'(\w+)'/g))].map((m) => m[1]);
     const sql = readFileSync('supabase/backup-grants.sql', 'utf8');
     const inSql = [...(/array\[([^\]]+)\]/.exec(sql)![1].matchAll(/'(\w+)'/g))].map((m) => m[1]);
     expect([...inFn].sort()).toEqual([...names].sort());
     expect([...inSql].sort()).toEqual([...names].sort());
     // Tables are read in pages ordered by their key; user_private_data's key has two columns.
     expect(fn).toContain('&order=[a-z_,]+$');
+  });
+
+  it('backs up the business records, and only they may be skipped when not yet readable', () => {
+    const names = TABLES.map(([n]) => n);
+    expect(names).toEqual(expect.arrayContaining(['payments', 'billing_settings', 'app_admins', 'ai_credits']));
+    const optional = TABLES.filter((t) => (t[2] as { optional?: boolean } | undefined)?.optional).map(([n]) => n);
+    expect(optional).not.toContain('chamber_data');
+    expect(optional).not.toContain('members');
+    expect(isNotReachable(403, '{"error":"path not allowed"}')).toBe(true);
+    expect(isNotReachable(401, '')).toBe(true);
+    expect(isNotReachable(400, 'permission denied for table payments')).toBe(true);
+    expect(isNotReachable(500, 'boom')).toBe(false);
   });
 
   it('tells folders from files in a storage listing', () => {

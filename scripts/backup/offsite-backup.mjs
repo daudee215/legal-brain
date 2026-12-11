@@ -14,6 +14,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { checkPassphrase, seal } from './crypto.mjs';
 
+const OPTIONAL = { optional: true };
+
 /** Tables copied, with the column to page them in a stable order. Restore points are left out on purpose:
  *  they are older copies of chamber_data / chamber_billing and would multiply the size for nothing. */
 export const TABLES = [
@@ -27,9 +29,24 @@ export const TABLES = [
   ['user_private', 'user_id'],
   // Cases and notes a person keeps private from the chamber (supabase/personal.sql).
   ['user_private_data', 'user_id,chamber_id'],
+  // Business records: who paid, the operator's prices and pay-to accounts, admins, bought AI credits,
+  // shared templates, library submissions and feedback. Optional until supabase/backup-grants.sql has been
+  // re-run and backup-read redeployed with them; until then they are skipped with a log line.
+  ['payments', 'id', OPTIONAL],
+  ['billing_settings', 'id', OPTIONAL],
+  ['app_admins', 'user_id', OPTIONAL],
+  ['ai_credits', 'user_id', OPTIONAL],
+  ['shared_templates', 'id', OPTIONAL],
+  ['library_submissions', 'id', OPTIONAL],
+  ['feedback', 'id', OPTIONAL],
 ];
 export const BUCKET = 'chamber-files';
 const PAGE = 500;
+
+/** An optional table the backup may not read yet (grant or allow-list not updated) is skipped, not fatal. */
+export function isNotReachable(status, body) {
+  return status === 401 || status === 403 || /permission denied/i.test(body ?? '');
+}
 
 /** A missing table (a SQL file not yet run) is skipped, not fatal: back up whatever exists. */
 export function isMissingTable(status, body) {
@@ -96,7 +113,7 @@ async function main(out) {
 
   mkdirSync(join(out, 'files'), { recursive: true });
   const tables = {};
-  for (const [name, order] of TABLES) {
+  for (const [name, order, opts] of TABLES) {
     const rows = [];
     for (let from = 0; ; from += PAGE) {
       const r = await call(`/rest/v1/${name}?select=*&order=${order}`, { headers: { Range: `${from}-${from + PAGE - 1}`, 'Range-Unit': 'items' } });
@@ -104,6 +121,10 @@ async function main(out) {
       if (!r.ok) {
         if (isMissingTable(r.status, text)) {
           console.log(`${name}: not in this database yet, skipped`);
+          break;
+        }
+        if (opts?.optional && isNotReachable(r.status, text)) {
+          console.log(`${name}: not readable by the backup yet (see docs/backups.md), skipped`);
           break;
         }
         throw new Error(`${name}: HTTP ${r.status}`);

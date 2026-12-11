@@ -15,7 +15,7 @@ project itself: deleted, paused, corrupted or hacked.
 Done on 10 Dec 2026. Kept here for a new project or a key rotation.
 
 1. **Passphrase.** A 40-character random passphrase is a GitHub secret, `BACKUP_PASSPHRASE`. The operator's copy is
-   `DocumentsWakeel Pro backup passphrase.txt` on the dev PC; keep a second copy in a password manager.
+   `Documents\Wakeel Pro backup passphrase.txt` (the passphrase is the last line, under a short note) on the dev PC; keep a second copy in a password manager.
    **If it is lost, the backups can never be opened.**
 2. **No service role key on GitHub.** The backup reads through the Edge Function `supabase/functions/backup-read`,
    which already holds the service role key inside Supabase and answers only reads of the backed-up tables and
@@ -58,16 +58,53 @@ passphrase an artifact is noise. The workflow log prints only row counts and siz
   where chamber_id = '<chamber id>';
   ```
   Open devices pick up the change on their own.
-- **A whole new Supabase project.** Run the SQL files in this order: `schema.sql`, `plans.sql`, `storage.sql`,
-  `role-guard.sql`, `status-links.sql`, `safety.sql`, `reminders.sql`, `admin.sql`, `personal.sql`. Then insert the rows from
-  `backup.json`, starting with `chambers`, then `members`, then the rest. Then upload the files from
-  `out/files/` to the `chamber-files` bucket at the same paths.
-  - Sign-in accounts (passwords) live in Supabase Auth and can't be exported. Each person signs up again
-    with the same email.
-  - Then fix `members.user_id` to point at their new user id (`select id, email from auth.users`).
+- **A whole new Supabase project** (the old one is gone):
+  1. In the new project's SQL editor, run the setup files in this order (the same list as `FILES` in
+     `scripts/backup/drill/restore-drill.sh`): `schema`, `storage`, `role-guard`, `reminders`, `safety`,
+     `status-links`, `plans`, `admin`, `personal`, `templates`, `ai`, `contributions`, `caselaw-lock`,
+     `backup-grants`, `payments`, `feedback`, `push`, `push-cron`, `security-2026-12`, `patch-saves`,
+     `hardening-2026-12`, `hardening-2026-12b`. (`referrals.sql` only once it is live.)
+  2. Ask everyone to sign up again with the **same email**. Sign-in accounts (passwords) live in Supabase Auth and
+     can't be exported.
+  3. Make the restore file and run it against the new project (connection string from Project Settings → Database):
+     ```powershell
+     node scripts/backup/restore-sql.mjs C:\restore\out\backup.json C:\restore\restore.sql
+     psql "<connection string>" -v ON_ERROR_STOP=1 -f C:\restore\restore.sql
+     ```
+     It matches each person to their new account by email and swaps their id everywhere, inside cases and
+     tasks too. It loads with the live-use checks off but every link between tables checked, keeps the original ids
+     and moves id counters on, all in one transaction. It prints how many rows came back, and how many it left out
+     because that person hasn't signed up again. Run it again after they do: rows already there stop it, so first
+     restore into a fresh project, or remove what it loaded.
+  4. Upload the files from `out/files/` to the `chamber-files` bucket at the same paths, redeploy the Edge
+     Functions, set the secrets again, and point the site's `NEXT_PUBLIC_SUPABASE_URL` at the new project.
+
+## Checks
+
+- **Every night**, right after the export, `scripts/backup/check-backup.mjs` opens the new backup with the
+  passphrase and checks it is whole: every chamber has its data and billing rows, every member's chamber is there,
+  every file opens. If not, the run fails and GitHub emails the owner.
+- **Every three months, a restore drill.** It rebuilds the whole database from the repo's SQL files in a
+  throwaway Postgres on your own PC, puts a backup back the way a move to a new project would (everyone on new
+  accounts), and checks that a senior sees only their own chamber and can save. Nothing live is touched.
+  ```powershell
+  bash scripts/backup/drill/restore-drill.sh C:\restore\out C:\restore\drill
+  ```
+  Needs PostgreSQL installed (default `C:\Program Files\PostgreSQL\18\bin`; pass another folder as the third
+  argument). Delete `C:\restore` afterwards.
+
+  **Last drill, 11 Dec 2026:** backup #16 opened. All 22 setup files rebuilt a schema identical to live (162 of 162
+  columns), and every chamber's data, billing, members and private settings matched live exactly. All 32 rows came
+  back with all 5 people on new accounts, and a restored senior could read and save. There were no documents stored
+  yet, so file restore is still untested: repeat the drill once lawyers upload documents.
 
 ## Limits
 
 - Files over the cap (`BACKUP_MAX_FILE_MB`, default 3000 MB in total) are listed in the backup but not copied.
   The log shows how many were skipped.
+- Not backed up: the `library-uploads` bucket (statutes and judgments sent in for the library; the review
+  record is backed up), phone push subscriptions (phones subscribe again), AI answer cache, usage and error logs.
+- The business tables (`payments`, `billing_settings`, `app_admins`, `ai_credits`, `shared_templates`,
+  `library_submissions`, `feedback`) are copied only after `supabase/backup-grants.sql` has been re-run and
+  `backup-read` redeployed. Until then the nightly log says they were skipped.
 - GitHub keeps artifacts for at most 90 days. If you want older copies, download one each month to your own drive.

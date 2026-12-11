@@ -7,7 +7,8 @@ declare t text;
 begin
   foreach t in array array['chambers','members','invites','chamber_data','chamber_billing',
                            'chamber_activity','status_links','user_private',
-                           'user_private_data'] loop
+                           'user_private_data','payments','billing_settings','app_admins',
+                           'ai_credits','shared_templates','library_submissions','feedback'] loop
     if to_regclass('public.' || t) is not null then
       execute format('grant select on table public.%I to service_role', t);
     end if;
