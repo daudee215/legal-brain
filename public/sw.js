@@ -100,3 +100,36 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(networkFirst(request));
   }
 });
+
+// Hearing reminders (Web Push, see src/lib/push.ts). The message says how many hearings and where, never who.
+self.addEventListener('push', (event) => {
+  let note = {};
+  try {
+    note = event.data ? event.data.json() : {};
+  } catch {
+    note = { body: event.data ? event.data.text() : '' };
+  }
+  const title = typeof note.title === 'string' && note.title ? note.title : 'Wakeel Pro';
+  const url = typeof note.url === 'string' && note.url.startsWith('/') ? note.url : '/app/today/';
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: typeof note.body === 'string' ? note.body : '',
+      tag: typeof note.tag === 'string' ? note.tag : undefined,
+      icon: '/icons/icon-192.png',
+      badge: '/icons/icon-192.png',
+      data: { url },
+    }),
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = new URL((event.notification.data && event.notification.data.url) || '/app/today/', self.location.origin).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      const open = list.find((c) => new URL(c.url).origin === self.location.origin);
+      if (open) return open.focus().then((c) => (c && 'navigate' in c ? c.navigate(url) : undefined));
+      return self.clients.openWindow(url);
+    }),
+  );
+});

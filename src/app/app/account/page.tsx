@@ -8,6 +8,7 @@ import { useCloud } from '../../../components/shell/CloudProvider';
 import { useRole } from '../../../components/shell/RoleProvider';
 import { btn, Card, CardTitle, inputCls, PageHeader } from '../../../components/ui';
 import { useToast } from '../../../components/ui/Toast';
+import { PhoneReminders } from '../../../components/reminders/PhoneReminders';
 import { canDelete, deleteMyAccount, deletionPlan, type DeletionStep } from '../../../lib/cloud/account';
 import { friendlyError } from '../../../lib/cloud/client';
 import { useLang } from '../../../lib/i18n';
@@ -140,6 +141,8 @@ export default function AccountPage() {
           </div>
         </Card>
       )}
+
+      <PhoneReminders />
 
       <Card>
         <CardTitle>{t('acct.export.title')}</CardTitle>

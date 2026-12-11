@@ -1,0 +1,21 @@
+/** Court short names for reminder messages, by court id. Kept in step with src/data/courts.ts by tests/unit/pushPlan.test.ts. */
+export const COURT_NAMES: Record<string, string> = {
+  'sc': 'SC',
+  'fcc': 'FCC',
+  'lhc': 'LHC',
+  'ihc': 'IHC',
+  'shc': 'SHC',
+  'cjl': 'Civil Lhr',
+  'phc': 'PHC',
+  'phc-abbottabad': 'PHC Abbottabad',
+  'phc-dikhan': 'PHC D.I. Khan',
+  'phc-mingora': 'PHC Mingora',
+  'phc-bannu': 'PHC Bannu',
+  'ict-east': 'ICT East',
+  'ict-west': 'ICT West',
+  'karachi-south-district': 'Karachi South',
+  'karachi-east-district': 'Karachi East',
+  'karachi-west-district': 'Karachi West',
+  'karachi-central-district': 'Karachi Central',
+  'karachi-malir-district': 'Karachi Malir',
+};

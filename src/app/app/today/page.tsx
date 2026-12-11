@@ -10,6 +10,7 @@ import { OutcomeDialog } from '../../../components/outcome/OutcomeDialog';
 import { PromisesDueCard } from '../../../components/fees/PromisesDueCard';
 import { ClientReminders } from '../../../components/reminders/ClientReminders';
 import { ExportHearingsButton } from '../../../components/reminders/CalendarButtons';
+import { RemindersNudge } from '../../../components/reminders/PhoneReminders';
 import { useRole } from '../../../components/shell/RoleProvider';
 import { Badge, btn, Card, CardTitle, EmptyState, StatusBadge } from '../../../components/ui';
 import { Loading } from '../../../components/ui/Loading';
@@ -180,6 +181,8 @@ export default function TodayPage() {
           </div>
         </div>
       </section>
+
+      <RemindersNudge />
 
       <ScheduleToggle />
 

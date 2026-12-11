@@ -31,7 +31,8 @@ saves them time every day.
 - [ ] Supabase Pro (daily database backups, no pausing).
 
 ## Month 5 (Apr): reminders where lawyers actually look
-- [ ] Hearing reminders on WhatsApp (WhatsApp Business API) and SMS fallback, the night before and morning of.
+- [~] Hearing reminders as free phone notifications (Web Push), the evening before and that morning, even with the app closed: built 11 Dec (docs/push-reminders.md), live once the database table, secrets, function and schedule are set up. Android and computers directly; iPhone after Add to Home Screen. Messages name no client or case.
+- [ ] Also on WhatsApp (WhatsApp Business API) and SMS fallback, the night before and morning of.
 - [ ] Client-facing hearing updates the lawyer can switch on per client.
 
 ## Month 6 (May): more courts

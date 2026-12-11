@@ -30,6 +30,7 @@ import { SAFETY } from './i18n-safety';
 import { SCAN } from './i18n-scan';
 import { CASELAW } from './i18n-caselaw';
 import { DATA } from './i18n-data';
+import { PUSH } from './i18n-push';
 import { TODAY } from './i18n-today';
 import { CASE } from './i18n-case';
 import { STUDIO } from './i18n-studio';
@@ -53,6 +54,7 @@ export const DICT = {
   ...TODAY,
   ...DATA,
   ...CASELAW,
+  ...PUSH,
   ...CASE,
   ...BRIEFS,
   ...CAUSE,
