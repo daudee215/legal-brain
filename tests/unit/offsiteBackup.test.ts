@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { checkPassphrase, open, seal } from '../../scripts/backup/crypto.mjs';
 import { isMissingTable, splitListing, TABLES, transport } from '../../scripts/backup/offsite-backup.mjs';
@@ -41,6 +42,19 @@ describe('off-site backup helpers', () => {
     const names = TABLES.map(([n]) => n);
     expect(names).toEqual(expect.arrayContaining(['chambers', 'members', 'chamber_data', 'chamber_billing']));
     expect(names).not.toContain('chamber_backups');
+  });
+
+  it('copies private cases too, and the read window and grants list the same tables', () => {
+    const names = TABLES.map(([n]) => n);
+    expect(names).toContain('user_private_data');
+    const fn = readFileSync('supabase/functions/backup-read/index.ts', 'utf8');
+    const inFn = /const TABLES = '([^']+)'/.exec(fn)![1].split('|');
+    const sql = readFileSync('supabase/backup-grants.sql', 'utf8');
+    const inSql = [...(/array\[([^\]]+)\]/.exec(sql)![1].matchAll(/'(\w+)'/g))].map((m) => m[1]);
+    expect([...inFn].sort()).toEqual([...names].sort());
+    expect([...inSql].sort()).toEqual([...names].sort());
+    // Tables are read in pages ordered by their key; user_private_data's key has two columns.
+    expect(fn).toContain('&order=[a-z_,]+$');
   });
 
   it('tells folders from files in a storage listing', () => {

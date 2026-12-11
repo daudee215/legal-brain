@@ -22,7 +22,7 @@ const SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
 const TOKEN = Deno.env.get('BACKUP_TOKEN') ?? '';
 
 // Keep in step with TABLES and BUCKET in scripts/backup/offsite-backup.mjs.
-const TABLES = 'chambers|members|invites|chamber_data|chamber_billing|chamber_activity|status_links|user_private';
+const TABLES = 'chambers|members|invites|chamber_data|chamber_billing|chamber_activity|status_links|user_private|user_private_data';
 const ALLOWED: Array<[string, RegExp]> = [
   ['GET', new RegExp(`^/rest/v1/(?:${TABLES})\\?select=\\*&order=[a-z_,]+$`)],
   ['POST', /^\/storage\/v1\/object\/list\/chamber-files$/],

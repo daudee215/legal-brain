@@ -25,6 +25,8 @@ export const TABLES = [
   ['chamber_activity', 'id'],
   ['status_links', 'token'],
   ['user_private', 'user_id'],
+  // Cases and notes a person keeps private from the chamber (supabase/personal.sql).
+  ['user_private_data', 'user_id,chamber_id'],
 ];
 export const BUCKET = 'chamber-files';
 const PAGE = 500;
