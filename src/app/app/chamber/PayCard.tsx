@@ -10,13 +10,14 @@ import {
 } from '../../../lib/cloud/payments';
 import { useLang } from '../../../lib/i18n';
 import { PLAN_IDS, PLANS, planTooSmall, type Plan } from '../../../lib/plans';
+import { useInPlayApp } from '../../../lib/playStore';
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-PK', { day: 'numeric', month: 'short', year: 'numeric' });
 
 /**
  * Pay for the plan by Easypaisa, JazzCash or bank transfer: the lawyer sends the money to the account the
  * operator set, types the transaction ID, and the operator approves it (supabase/payments.sql).
- * Hidden until the operator has set at least one price.
+ * Hidden until the operator has set at least one price, and always inside the Play Store app (lib/playStore.ts).
  */
 export function PayCard({ chamberId, plan, members, senior }: { chamberId: string; plan: Plan; members: number; senior: boolean }) {
   const { t } = useLang();
@@ -30,6 +31,7 @@ export function PayCard({ chamberId, plan, members, senior }: { chamberId: strin
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [sent, setSent] = useState(false);
+  const play = useInPlayApp();
 
   const load = async () => {
     const [b, mine] = await Promise.all([billingInfo(), myPayments(chamberId)]);
@@ -44,7 +46,7 @@ export function PayCard({ chamberId, plan, members, senior }: { chamberId: strin
   }, [chamberId]);
 
   const forSale = PLAN_IDS.filter((p) => info?.prices[p]);
-  if (!info || !forSale.length) return null;
+  if (play || !info || !forSale.length) return null;
 
   const terms = TERMS.filter((m) => info.terms[String(m)] !== undefined);
   const amount = priceFor(info, pick, months);

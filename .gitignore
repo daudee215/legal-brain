@@ -62,3 +62,12 @@ playwright-report/
 # Smart search model and ONNX runtime: downloaded / copied before each build (scripts/fetch-search-model.mjs)
 /public/search/model/
 /public/search/runtime/
+
+# Android app: build output and signing keys never go in the repo
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.keystore
+*.jks
+android-release/

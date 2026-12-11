@@ -6,7 +6,7 @@
 
 export const OPERATOR = 'Wakeel Pro';
 export const SUPPORT_EMAIL = 'support@wakeelpropk.com';
-export const LEGAL_UPDATED = '2026-11-29';
+export const LEGAL_UPDATED = '2026-12-11';
 export const DATA_REGION = { en: 'Singapore', ur: 'سنگاپور' };
 
 export type LegalSection = { h: string; p: string[] };
@@ -61,6 +61,7 @@ const privacyEn: LegalDoc = {
         'Anthropic (the maker of Claude): writes the AI assistant’s answers. When you ask the assistant a question, the question and a few short passages from our library of judgments and statute summaries are sent to Anthropic to write the answer. Nothing else from your practice is sent, unless you type it into the question, so leave out client names and personal details. Under Anthropic’s commercial API terms, what we send is not used to train their models. Your questions and answers are kept on your own device, not on our servers; we keep only how many questions each person asked and the credits used, which nobody else in your chamber or firm can see. Short general questions may be answered from a saved earlier answer to the same question.',
         'Fonts, pictures and the photo-reading tool are served from our own website, so browsing Wakeel Pro does not send your internet address to any other company.',
         'Reading dates from photos happens on your own device. WhatsApp reminders are sent from your own WhatsApp; we never see those messages.',
+        'Phone reminders, if you switch them on: your browser’s own push service (Google, Mozilla, Apple or Microsoft) delivers them. We keep the delivery address it gives your phone and the hours you chose. A reminder says only how many hearings you have and in which courts, never a client’s name or a case title. Switching reminders off, or deleting your account, deletes that address.',
       ],
     },
     {
@@ -219,6 +220,7 @@ const privacyUr: LegalDoc = {
         'Anthropic (Claude بنانے والی کمپنی): اے آئی معاون کے جواب لکھتی ہے۔ جب آپ معاون سے سوال پوچھتے ہیں تو آپ کا سوال اور ہماری لائبریری کے فیصلوں اور قوانین کے خلاصوں سے چند مختصر اقتباسات جواب لکھنے کے لیے Anthropic کو بھیجے جاتے ہیں۔ آپ کی پریکٹس کی کوئی اور چیز نہیں بھیجی جاتی، سوائے اس کے جو آپ خود سوال میں لکھیں، اس لیے موکل کے نام اور ذاتی تفصیل نہ لکھیں۔ Anthropic کی تجارتی API شرائط کے تحت جو ہم بھیجتے ہیں وہ ان کے ماڈلز کی تربیت میں استعمال نہیں ہوتا۔ آپ کے سوال اور جواب آپ کے اپنے آلے پر رہتے ہیں، ہمارے سرورز پر نہیں؛ ہم صرف یہ رکھتے ہیں کہ ہر شخص نے کتنے سوال پوچھے اور کتنے کریڈٹ استعمال ہوئے، جو آپ کے چیمبر یا فرم میں کوئی اور نہیں دیکھ سکتا۔ مختصر عمومی سوال کا جواب اسی سوال کے پہلے سے محفوظ جواب سے دیا جا سکتا ہے۔',
         'حروف، تصویریں اور تصویر سے متن پڑھنے کا آلہ ہماری اپنی ویب سائٹ سے آتے ہیں، اس لیے Wakeel Pro دیکھتے ہوئے آپ کا انٹرنیٹ پتا کسی دوسری کمپنی کو نہیں جاتا۔',
         'تصاویر سے تاریخ پڑھنا آپ کے اپنے آلے پر ہوتا ہے۔ واٹس ایپ یاد دہانیاں آپ کے اپنے واٹس ایپ سے جاتی ہیں؛ ہم وہ پیغامات کبھی نہیں دیکھتے۔',
+        'فون پر یاد دہانیاں، اگر آپ انہیں چالو کریں: یہ آپ کے براؤزر کی اپنی پُش سروس (گوگل، موزیلا، ایپل یا مائیکروسافٹ) پہنچاتی ہے۔ ہم وہ پتا رکھتے ہیں جو یہ سروس آپ کے فون کو دیتی ہے، اور وہ وقت جو آپ نے چنا۔ یاد دہانی میں صرف یہ ہوتا ہے کہ آپ کی کتنی پیشیاں ہیں اور کن عدالتوں میں، کبھی کسی مؤکل کا نام یا مقدمے کا عنوان نہیں۔ یاد دہانیاں بند کرنے یا اکاؤنٹ ختم کرنے پر وہ پتا مٹ جاتا ہے۔',
       ],
     },
     {

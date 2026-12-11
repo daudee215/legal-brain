@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.wakeelpropk.app",
+      "sha256_cert_fingerprints": [
+        "D4:01:69:67:5B:EC:D7:59:73:B1:31:24:D1:85:62:BD:8C:CA:90:C3:01:10:E7:87:DA:22:6F:EE:F6:22:2F:0B"
+      ]
+    }
+  }
+]
