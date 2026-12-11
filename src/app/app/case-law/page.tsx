@@ -35,9 +35,10 @@ type Row = Judgment & Partial<Pick<OfficialJudgment, 'dateKnown' | 'citation' | 
 
 /** "bail ×51 · 497 ×10": how often each searched word comes up in the judgment's text. */
 function InText({ counts }: { counts: Record<string, number> }) {
+  const { t } = useLang();
   return (
     <span className="rounded bg-bronze/10 px-1.5 py-0.5 text-[11px] text-ink">
-      In the text:{' '}
+      {t('jl.inText')}{' '}
       {Object.entries(counts)
         .map(([w, n]) => `${w} ×${n}`)
         .join(' · ')}
@@ -47,6 +48,7 @@ function InText({ counts }: { counts: Record<string, number> }) {
 
 function JudgmentCard({ j, court, href, meaning = false, counts }: { j: Row; court?: string; href: string; meaning?: boolean; counts?: Record<string, number> }) {
   const dateKnown = j.dateKnown ?? true;
+  const { t: tr } = useLang();
   return (
     <Card>
       <div className="flex flex-wrap items-center gap-2 text-xs text-ink-soft">
@@ -77,7 +79,7 @@ function JudgmentCard({ j, court, href, meaning = false, counts }: { j: Row; cou
       </div>
       {j.judges.length > 0 && <p className="mt-0.5 text-xs text-ink-soft">{j.judges.join(', ')}</p>}
       <p className="mt-2 font-reading text-sm text-ink-soft">{j.summary}</p>
-      {j.outcome && <p className="mt-2 text-xs text-ink-soft">Result: <span className="font-medium text-ink">{j.outcome}</span></p>}
+      {j.outcome && <p className="mt-2 text-xs text-ink-soft">{tr('jl.result')} <span className="font-medium text-ink">{j.outcome}</span></p>}
       {j.tags.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-1.5">
           {j.tags.map((t) => (
@@ -201,16 +203,13 @@ function CaseLawPageBody({ db }: { db: Snapshot }) {
   return (
     <>
       <PageHeader
-        title="Case Law"
-        subtitle={
-          official
-            ? `${fmt(official.length)} judgments from Pakistan’s Supreme Court and High Courts.`
-            : 'Judgments from Pakistan’s Supreme Court and High Courts.'
-        }
+        title={t('jl.title')}
+        subtitle={official ? t('jl.subtitleN', { n: fmt(official.length) }) : t('jl.subtitle')}
       />
-      <div role="tablist" aria-label="Judgments" className="-mx-4 mb-4 flex gap-1.5 overflow-x-auto border-b border-line px-4 pb-3 sm:mx-0 sm:flex-wrap sm:gap-2 sm:px-0">
+      <div role="tablist" aria-label={t('jl.tabs')} className="-mx-4 mb-4 flex gap-1.5 overflow-x-auto border-b border-line px-4 pb-3 sm:mx-0 sm:flex-wrap sm:gap-2 sm:px-0">
         <button role="tab" aria-selected={source === 'all'} className={tabCls(source === 'all')} onClick={() => setSource('all')}>
-          All courts{official ? ` (${fmt(official.length)})` : ''}
+          {t('jl.all')}
+          {official ? ` (${fmt(official.length)})` : ''}
         </button>
         {LIBRARY_COURTS.map((c) => (
           <button key={c.id} role="tab" aria-selected={source === c.id} className={tabCls(source === c.id)} onClick={() => setSource(c.id)}>
@@ -219,27 +218,27 @@ function CaseLawPageBody({ db }: { db: Snapshot }) {
           </button>
         ))}
         <button role="tab" aria-selected={source === 'saved'} className={tabCls(source === 'saved')} onClick={() => setSource('saved')}>
-          Bookmarked ({bookmarks.length})
+          {t('jl.saved', { n: bookmarks.length })}
         </button>
       </div>
       <div className="mb-2 grid gap-3 sm:grid-cols-[1fr_190px_120px]">
         <input
           className={inputCls}
-          placeholder="Search parties, case no., judge, subject — e.g. “bail 497”"
-          aria-label="Search judgments"
+          placeholder={t('jl.search')}
+          aria-label={t('jl.searchAria')}
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
-        <select className={inputCls} aria-label="Subject" value={subject} onChange={(e) => setSubject(e.target.value)}>
-          <option value="">All subjects</option>
+        <select className={inputCls} aria-label={t('jl.subject')} value={subject} onChange={(e) => setSubject(e.target.value)}>
+          <option value="">{t('jl.allSubjects')}</option>
           {subjects.map(([t, c]) => (
             <option key={t} value={t}>
               {t} ({c})
             </option>
           ))}
         </select>
-        <select className={inputCls} aria-label="Year" value={year} onChange={(e) => setYear(e.target.value)}>
-          <option value="">Any year</option>
+        <select className={inputCls} aria-label={t('jl.year')} value={year} onChange={(e) => setYear(e.target.value)}>
+          <option value="">{t('jl.anyYear')}</option>
           {years.map((y) => (
             <option key={y}>{y}</option>
           ))}
@@ -248,36 +247,36 @@ function CaseLawPageBody({ db }: { db: Snapshot }) {
       <SmartSearchToggle on={smartOn} onChange={setSmartOn} searching={searching} />
       {lawName && (
         <p className="mb-3 flex flex-wrap items-center gap-2 text-sm">
-          Citing <Badge tone="bronze">{lawName}</Badge>
+          {t('jl.citing')} <Badge tone="bronze">{lawName}</Badge>
           <button className="text-ink-soft underline hover:text-ink" onClick={() => setLaw('')}>
-            Clear
+            {t('jl.clear')}
           </button>
         </p>
       )}
       {!official && !failed ? (
         <Loading />
       ) : failed ? (
-        <EmptyState title="Couldn’t load the judgments" body="Check your internet connection and open this page again." />
+        <EmptyState title={t('jl.failTitle')} body={t('jl.failBody')} />
       ) : rows.length === 0 && extra.length === 0 && source === 'saved' && !q && !year && !subject && !law ? (
-        <EmptyState title="No bookmarks yet" body="Tap the bookmark button on any judgment to keep it here. Only you can see your bookmarks." />
+        <EmptyState title={t('jl.noSavedTitle')} body={t('jl.noSavedBody')} />
       ) : rows.length === 0 && extra.length === 0 && ftBusy ? (
         <Loading />
       ) : rows.length === 0 && extra.length === 0 ? (
         <EmptyState
-          title="No judgments match"
+          title={t('jl.noneTitle')}
           body={
             text?.missing.length
-              ? `No judgment in the library contains “${text.missing.join('”, “')}”. Check the spelling, or try another word.`
-              : 'Try different words, or clear the subject and year filters.'
+              ? t('jl.missing', { words: text.missing.join('”, “') })
+              : t('jl.noneBody')
           }
         />
       ) : (
         <>
           <p className="mb-3 text-xs text-ink-soft" aria-live="polite">
-            {rows.length.toLocaleString('en-US')} {rows.length === 1 ? 'judgment' : 'judgments'}
-            {textOnly.length > 0 && ` · ${textOnly.length.toLocaleString('en-US')} found only inside the judgment text`}
-            {ftBusy && ' · searching inside the judgments…'}
-            {text && text.common.length > 0 && ` · “${text.common.join('”, “')}” left out (almost every judgment has it)`}
+            {rows.length === 1 ? t('jl.count1') : t('jl.countN', { n: rows.length.toLocaleString('en-US') })}
+            {textOnly.length > 0 && t('jl.textOnly', { n: textOnly.length.toLocaleString('en-US') })}
+            {ftBusy && t('jl.searching')}
+            {text && text.common.length > 0 && t('jl.common', { words: text.common.join('”, “') })}
           </p>
           <div className="space-y-4">
             {rows.slice(0, shown).map((j) => (
@@ -294,7 +293,7 @@ function CaseLawPageBody({ db }: { db: Snapshot }) {
           {rows.length > shown && (
             <div className="mt-6 text-center">
               <button className={btn.ghost} onClick={() => setShown((n) => n + PAGE)}>
-                Show more ({(rows.length - shown).toLocaleString('en-US')} left)
+                {t('jl.more', { n: (rows.length - shown).toLocaleString('en-US') })}
               </button>
             </div>
           )}
@@ -314,7 +313,7 @@ function CaseLawPageBody({ db }: { db: Snapshot }) {
         </>
       )}
       <p className="mt-8 text-xs text-ink-soft">
-        Sources include{' '}
+        {t('jl.sources')}{' '}
         {LIBRARY_COURTS.map((c) => (
           <span key={c.id}>
             <a href={c.site} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 underline">
@@ -323,11 +322,11 @@ function CaseLawPageBody({ db }: { db: Snapshot }) {
             {', '}
           </span>
         ))}
-        and{' '}
+        {t('jl.and')}{' '}
         <a href="https://pakistancaselaw.com/search" target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 underline">
           Pakistan Case Law <ExternalLink className="h-3 w-3" aria-hidden />
         </a>
-        . Check the source before citing. Search covers parties, case numbers, citations, bench, subjects, summaries and the full text of every judgment.
+        {t('jl.sourcesNote')}
       </p>
     </>
   );
