@@ -62,7 +62,10 @@ saves them time every day.
       docs/play-store/. Waiting on a Google Play developer account (owner).
 
 ## Month 10 (Sep): grow
-- [ ] Referral credits (a lawyer who brings a lawyer gets a free month).
+- [~] Referral credits (a lawyer who brings a lawyer gets a free month). 11 Dec: built (supabase/referrals.sql,
+      Chamber page card for seniors, link wakeelpropk.com/signup/?ref=CODE). The month is given when the referred
+      chamber's first payment is approved, so fake sign-ups earn nothing; the admin payment list says when approving
+      will give a free month. Live once referrals.sql and then payments.sql are run.
 - [ ] Bar association demos; landing page with real pilot testimonials (with permission).
 - [~] Security review and a restore drill from the off-site backup. 11 Dec: review done (docs/security-review-2026-12.md); four fixes, all live on 11 Dec. The restore drill was done 10 Dec.
 

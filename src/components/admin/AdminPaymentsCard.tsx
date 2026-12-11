@@ -154,6 +154,9 @@ export function AdminPaymentsCard() {
                   <p className="text-xs text-ink-soft">
                     {p.chamber} ({p.payer} {p.email}) · {PLANS[p.plan].name}, {p.months} mo · now {PLANS[p.currentPlan]?.name ?? p.currentPlan}, paid until {day(p.paidUntil)} · {day(p.createdAt)}
                   </p>
+                  {p.status === 'pending' && p.referrer ? (
+                    <p className="mt-1 text-xs font-medium text-ok">Referred by {p.referrer}: approving gives them a free month.</p>
+                  ) : null}
                   {p.status === 'pending' ? (
                     <div className="mt-2 flex flex-wrap items-center gap-2">
                       <input

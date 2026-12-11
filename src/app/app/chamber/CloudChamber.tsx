@@ -16,6 +16,7 @@ import type { Snapshot } from '../../../lib/repo';
 import { PLANS, planOf } from '../../../lib/plans';
 import type { Member, Role } from '../../../types';
 import { PayCard } from './PayCard';
+import { ReferCard } from './ReferCard';
 import { PlanCard } from './PlanCard';
 
 const ROLES: Role[] = ['senior', 'junior', 'clerk'];
@@ -134,6 +135,7 @@ export function CloudChamber({ db, matrix }: { db: Snapshot; matrix: React.React
         <div className="max-w-xl">
           <PlanCard chamberId={chamberId} plan={plan} members={members.length} senior={senior} />
           <PayCard chamberId={chamberId} plan={plan} members={members.length} senior={senior} />
+          <ReferCard chamberId={chamberId} senior={senior} />
         </div>
       </>
     );
@@ -226,6 +228,7 @@ export function CloudChamber({ db, matrix }: { db: Snapshot; matrix: React.React
         <div className="space-y-6 self-start">
           <PlanCard chamberId={chamberId} plan={plan} members={members.length} senior={senior} />
           <PayCard chamberId={chamberId} plan={plan} members={members.length} senior={senior} />
+          <ReferCard chamberId={chamberId} senior={senior} />
           {senior && full ? (
             <Card>
               <p className="text-sm text-ink-soft">

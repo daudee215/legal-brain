@@ -26,7 +26,16 @@ export type Payment = {
   createdAt: string;
   decidedAt: string | null;
 };
-export type AdminPayment = Payment & { chamberId: string; chamber: string; currentPlan: Plan; paidUntil: string | null; payer: string; email: string };
+export type AdminPayment = Payment & {
+  chamberId: string;
+  chamber: string;
+  currentPlan: Plan;
+  paidUntil: string | null;
+  payer: string;
+  email: string;
+  /** The chamber that referred this one, when approving would give it a free month (supabase/referrals.sql). */
+  referrer?: string | null;
+};
 
 /** Same sum as public.plan_price: monthly price × months, less the term discount, rounded. */
 export function priceFor(info: BillingInfo | null, plan: Plan, months: number): number | null {

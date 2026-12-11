@@ -2,7 +2,7 @@
 -- Works before any merchant account: the lawyer pays to the account shown, types the transaction ID,
 -- and the operator approves it on /app/admin/, which sets the plan and extends paid_until.
 -- Prices and the accounts to pay into are set by the operator on the admin page, not in code.
--- Needs admin.sql (require_admin, is_app_admin) and plans.sql. Safe to re-run.
+-- Needs admin.sql (require_admin, is_app_admin), plans.sql and referrals.sql (credit_referral). Safe to re-run.
 
 alter table public.chambers add column if not exists paid_until timestamptz;
 
@@ -135,7 +135,9 @@ begin
       'id', p.id, 'chamberId', p.chamber_id, 'chamber', c.name, 'currentPlan', c.plan, 'paidUntil', c.paid_until,
       'payer', coalesce(m.name, ''), 'email', coalesce(m.email, ''),
       'plan', p.plan, 'months', p.months, 'amount', p.amount_pkr, 'method', p.method, 'reference', p.reference,
-      'status', p.status, 'note', p.note, 'createdAt', p.created_at, 'decidedAt', p.decided_at) order by p.created_at desc)
+      'status', p.status, 'note', p.note, 'createdAt', p.created_at, 'decidedAt', p.decided_at,
+      -- approving this one gives that chamber a free month (referrals.sql)
+      'referrer', (select r.name from public.chambers r where r.id = c.referred_by and c.referral_credited_at is null)) order by p.created_at desc)
     from (select * from public.payments where p_status = 'all' or status = p_status order by created_at desc limit 200) p
     join public.chambers c on c.id = p.chamber_id
     left join public.members m on m.chamber_id = p.chamber_id and m.user_id = p.user_id
@@ -145,10 +147,11 @@ revoke all on function public.admin_payments(text) from public, anon;
 grant execute on function public.admin_payments(text) to authenticated;
 
 /** Approve: the chamber gets the plan, and paid_until moves forward by the months paid
- *  (from today, or from the current end date if it is still in the future). Reject keeps a note for the lawyer. */
+ *  (from today, or from the current end date if it is still in the future). Reject keeps a note for the lawyer.
+ *  A referred chamber's first approved payment also gives its referrer a free month (referrals.sql). */
 create or replace function public.admin_decide_payment(p_id bigint, p_approve boolean, p_note text default '')
 returns jsonb language plpgsql security definer set search_path = public as $$
-declare p public.payments; v_until timestamptz;
+declare p public.payments; v_until timestamptz; v_referrer uuid;
 begin
   perform public.require_admin();
   select * into p from public.payments where id = p_id for update;
@@ -164,8 +167,9 @@ begin
            paid_until = greatest(coalesce(paid_until, now()), now()) + make_interval(months => p.months)
      where id = p.chamber_id
      returning paid_until into v_until;
+    v_referrer := public.credit_referral(p.chamber_id, p_id);
   end if;
-  return jsonb_build_object('id', p_id, 'paidUntil', v_until);
+  return jsonb_build_object('id', p_id, 'paidUntil', v_until, 'referrerCredited', v_referrer);
 end $$;
 revoke all on function public.admin_decide_payment(bigint, boolean, text) from public, anon;
 grant execute on function public.admin_decide_payment(bigint, boolean, text) to authenticated;

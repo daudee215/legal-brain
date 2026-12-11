@@ -97,3 +97,24 @@ export const REMIND = {
   'rem.markDone': { en: 'Mark done', ur: 'ہو گیا' },
   'rem.notYet': { en: 'Not yet', ur: 'ابھی نہیں' },
 } satisfies Record<string, Entry>;
+
+/** The referral card on the Chamber page (app/app/chamber/ReferCard.tsx). */
+export const REFER = {
+  'ref.title': { en: 'Bring a lawyer, get a month free', ur: 'کسی وکیل کو لائیں، ایک مہینہ مفت پائیں' },
+  'ref.help': {
+    en: 'Share your link. When a chamber that signs up with it makes its first payment, your chamber gets one month free.',
+    ur: 'اپنا لنک بھیجیں۔ جو چیمبر اس لنک سے شامل ہو کر پہلی ادائیگی کرے، آپ کے چیمبر کو ایک مہینہ مفت ملے گا۔',
+  },
+  'ref.linkAria': { en: 'Your referral link', ur: 'آپ کا ریفرل لنک' },
+  'ref.copy': { en: 'Copy', ur: 'کاپی' },
+  'ref.copied': { en: 'Copied', ur: 'کاپی ہو گیا' },
+  'ref.whatsapp': { en: 'Share on WhatsApp', ur: 'واٹس ایپ پر بھیجیں' },
+  'ref.stats': {
+    en: '{joined} joined with your link · {paid} paid · {months} free months earned',
+    ur: 'آپ کے لنک سے {joined} شامل ہوئے · {paid} نے ادائیگی کی · {months} مفت مہینے ملے',
+  },
+  'ref.message': {
+    en: 'I keep my cases, hearings and cause lists in Wakeel Pro. Try it here: {link}\n\nمیرے مقدمات، پیشیاں اور کاز لسٹیں Wakeel Pro میں ہیں۔ آپ بھی آزمائیں: {link}',
+    ur: 'میرے مقدمات، پیشیاں اور کاز لسٹیں Wakeel Pro میں ہیں۔ آپ بھی آزمائیں: {link}\n\nI keep my cases, hearings and cause lists in Wakeel Pro. Try it here: {link}',
+  },
+} satisfies Record<string, Entry>;

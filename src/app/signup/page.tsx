@@ -9,6 +9,7 @@ import { btn, inputCls } from '../../components/ui';
 import { chooseChamber, createChamber, currentUser, signOut, signUp } from '../../lib/cloud/chamber';
 import { cloudEnabled, friendlyError } from '../../lib/cloud/client';
 import { bringSummary } from '../../lib/cloud/storage';
+import { rememberReferral } from '../../lib/cloud/referrals';
 import { uploadLocal } from '../../lib/cloud/sync';
 import { isPlan, PLAN_IDS, PLANS, type Plan } from '../../lib/plans';
 import { POSITIONS, type Position } from '../../lib/positions';
@@ -54,6 +55,7 @@ export default function SignupPage() {
   useEffect(() => {
     // The pricing cards link here with ?plan=solo|chamber|firm
     const p = new URLSearchParams(window.location.search).get('plan');
+    rememberReferral();
     if (isPlan(p)) setPlan(p);
     if (getMode() === 'mine') {
       setMine({ cases: getDb().cases.length, files: getDb().docs.filter((d) => d.blobKey).length });

@@ -7,6 +7,7 @@ import { forgetCaselawKeys } from './caselawKeys';
 import type { Plan } from '../plans';
 import type { Position } from '../positions';
 import { supabase } from './client';
+import { claimPendingReferral } from './referrals';
 import { flushSync, hasUnsyncedChanges, stopSync } from './sync';
 import { flushPrivate, hasUnsyncedPrivate } from '../privateData';
 
@@ -96,10 +97,10 @@ export async function createChamber(name: string, myName: string, plan: Plan = '
   const args = { p_name: name.trim(), p_my_name: myName.trim() };
   const r = await supabase().rpc('create_chamber', { ...args, p_plan: plan });
   // Until supabase/plans.sql is run the server only knows the two-argument version: fall back to it.
-  if ((r.error as { code?: string } | null)?.code === 'PGRST202') {
-    return String(check(await supabase().rpc('create_chamber', args)));
-  }
-  return String(check(r));
+  const id = (r.error as { code?: string } | null)?.code === 'PGRST202' ? String(check(await supabase().rpc('create_chamber', args))) : String(check(r));
+  // Opened from someone's referral link (lib/cloud/referrals.ts)? Record it; never fails the sign-up.
+  await claimPendingReferral(id);
+  return id;
 }
 
 /** Move a chamber to another plan (senior only; the server refuses one too small for the team). */
