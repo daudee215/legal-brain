@@ -52,3 +52,24 @@ export const OUTCOME = {
   },
   'out.err.save': { en: 'Could not save', ur: 'محفوظ نہیں ہو سکا' },
 } satisfies Record<string, Entry>;
+
+/** English and Urdu strings for News & Notifications. Keys are prefixed `news.`. */
+export const NEWS = {
+  'news.title': { en: 'News & Notifications', ur: 'خبریں اور اطلاعات' },
+  'news.subtitle': { en: 'Your notifications, and legal news once it arrives.', ur: 'آپ کی اطلاعات، اور قانونی خبریں جب دستیاب ہوں۔' },
+  'news.tab.news': { en: 'News', ur: 'خبریں' },
+  'news.tab.notifications': { en: 'Notifications', ur: 'اطلاعات' },
+  'news.soon': { en: 'Legal news is coming soon.', ur: 'قانونی خبریں جلد آ رہی ہیں۔' },
+  'news.soonBody': { en: 'We will only show news from named, trustworthy sources.', ur: 'ہم صرف نامزد، قابلِ اعتماد ذرائع کی خبریں دکھائیں گے۔' },
+  'news.unread': { en: '{n} unread', ur: '{n} نہ پڑھی گئیں' },
+  'news.allRead': { en: 'All read', ur: 'سب پڑھ لی گئیں' },
+  'news.markAll': { en: 'Mark all read', ur: 'سب کو پڑھا ہوا کریں' },
+  'news.none': { en: 'No notifications', ur: 'کوئی اطلاع نہیں' },
+  'news.new': { en: 'New', ur: 'نئی' },
+  'news.kind.hearing': { en: 'hearing', ur: 'پیشی' },
+  'news.kind.judgment': { en: 'judgment', ur: 'فیصلہ' },
+  'news.kind.news': { en: 'news', ur: 'خبر' },
+  'news.kind.system': { en: 'system', ur: 'نظام' },
+  'news.phone': { en: 'Want hearing reminders on your phone, even with the app closed?', ur: 'پیشیوں کی یاد دہانی فون پر چاہیے، چاہے ایپ بند ہو؟' },
+  'news.phoneGo': { en: 'Set them up in Account', ur: 'اکاؤنٹ میں چالو کریں' },
+} satisfies Record<string, Entry>;

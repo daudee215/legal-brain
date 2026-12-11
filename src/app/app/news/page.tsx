@@ -7,6 +7,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { Badge, btn, Card, EmptyState, PageHeader } from '../../../components/ui';
 import { Loading } from '../../../components/ui/Loading';
 import { formatDate, formatClock } from '../../../lib/dates';
+import { useLang } from '../../../lib/i18n';
 import type { AppNotification } from '../../../types';
 import { snapshot, type Snapshot } from '../../../lib/repo';
 import { useData } from '../../../lib/useData';
@@ -15,6 +16,7 @@ const ICON = { hearing: Gavel, judgment: Landmark, news: Newspaper, system: Sett
 
 function NewsInnerBody({ db }: { db: Snapshot }) {
   const params = useSearchParams();
+  const { t: tr, lang } = useLang();
   const [tab, setTab] = useState<'news' | 'notifications'>('news');
   const [notes, setNotes] = useState<AppNotification[]>(() => [...db.notifications].sort((a, b) => (a.date < b.date ? 1 : -1)));
   const [mounted, setMounted] = useState(false);
@@ -28,29 +30,29 @@ function NewsInnerBody({ db }: { db: Snapshot }) {
 
   return (
     <>
-      <PageHeader title="News & Notifications" subtitle="Your notifications, and legal news once it arrives." />
+      <PageHeader title={tr('news.title')} subtitle={tr('news.subtitle')} />
       <div className="mb-6 flex gap-1 rounded-xl border border-line bg-paper p-1 text-sm sm:w-fit">
         {(['news', 'notifications'] as const).map((t) => (
           <button key={t} onClick={() => setTab(t)} aria-pressed={tab === t} className={`flex-1 rounded-lg px-4 py-1.5 ${tab === t ? 'bg-night text-ivory' : 'hover:bg-line/50'}`}>
-            {t === 'news' ? 'News' : `Notifications${unread ? ` (${unread})` : ''}`}
+            {t === 'news' ? tr('news.tab.news') : `${tr('news.tab.notifications')}${unread ? ` (${unread})` : ''}`}
           </button>
         ))}
       </div>
 
       {tab === 'news' ? (
         <Card>
-          <EmptyState title="Legal news is coming soon." body="We will only show news from named, trustworthy sources." />
+          <EmptyState title={tr('news.soon')} body={tr('news.soonBody')} />
         </Card>
       ) : (
         <Card>
           <div className="mb-3 flex items-center justify-between">
-            <p className="text-sm text-ink-soft">{unread ? `${unread} unread` : 'All read'}</p>
+            <p className="text-sm text-ink-soft">{unread ? tr('news.unread', { n: unread }) : tr('news.allRead')}</p>
             <button className={btn.ghost} disabled={!unread} onClick={() => setNotes(notes.map((n) => ({ ...n, read: true })))}>
-              Mark all read
+              {tr('news.markAll')}
             </button>
           </div>
           {notes.length === 0 ? (
-            <EmptyState title="No notifications" />
+            <EmptyState title={tr('news.none')} />
           ) : (
             <ul className="divide-y divide-line">
               {notes.map((n) => {
@@ -63,10 +65,12 @@ function NewsInnerBody({ db }: { db: Snapshot }) {
                     <div className="min-w-0 flex-1">
                       <p className={`text-sm ${n.read ? '' : 'font-semibold'}`}>{n.title}</p>
                       <p className="text-xs text-ink-soft">
-                        {formatDate(n.date)}, {formatClock(n.date)} · {n.kind}
+                        {formatDate(n.date)}
+                        {lang === 'ur' ? '، ' : ', '}
+                        {formatClock(n.date)} · {tr(`news.kind.${n.kind}`, undefined, n.kind)}
                       </p>
                     </div>
-                    {!n.read && <Badge tone="danger">New</Badge>}
+                    {!n.read && <Badge tone="danger">{tr('news.new')}</Badge>}
                   </div>
                 );
                 return (
@@ -83,7 +87,12 @@ function NewsInnerBody({ db }: { db: Snapshot }) {
               })}
             </ul>
           )}
-          <p className="mt-4 text-xs text-ink-soft">Phase 4 adds email and WhatsApp reminders the evening before each hearing.</p>
+          <p className="mt-4 text-xs text-ink-soft">
+            {tr('news.phone')}{' '}
+            <Link href="/app/account/#reminders" className="font-medium text-bronze hover:underline">
+              {tr('news.phoneGo')}
+            </Link>
+          </p>
         </Card>
       )}
     </>
