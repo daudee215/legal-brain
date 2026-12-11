@@ -8,7 +8,7 @@ import { todayKey } from '../../lib/dates';
 import { downloadBlob } from '../../lib/files';
 import { useLang } from '../../lib/i18n';
 import { buildPrepInput, hearingPrepPdf } from '../../lib/pdfBriefs';
-import { caseStatusPdf, feeReceiptPdf, type PdfLang } from '../../lib/pdfDocs';
+import { caseStatusPdf, feeReceiptPdf, feeStatementPdf, type PdfLang } from '../../lib/pdfDocs';
 import { getDb } from '../../lib/store';
 import { getCase, getChamber, getClient, getCourt, getFeeLedger } from '../../lib/repo';
 import { btn } from '../ui';
@@ -109,6 +109,40 @@ function PdfButton({
 
 /** " (Urdu)" / " (English-Urdu)" added to the file name of the non-English versions. */
 const langSuffix = (lang: PdfLang) => (lang === 'ur' ? ' (Urdu)' : lang === 'both' ? ' (English-Urdu)' : '');
+
+/** Downloads one client's fee statement across all their cases (English, Urdu or both). Seniors only: it reads fees. */
+export function FeeStatementButton({ clientId, label = 'Fee statement', className }: { clientId: string; label?: string; className?: string }) {
+  return (
+    <PdfButton
+      label={label}
+      className={className}
+      langs
+      icon={<Receipt className="h-4 w-4" />}
+      run={async (lang) => {
+        const db = getDb();
+        const [client, chamber] = await Promise.all([getClient(clientId), getChamber()]);
+        if (!client) throw new Error('Client not found');
+        const cases = db.cases.filter((c) => c.clientId === clientId);
+        const ledgers = cases.map((c) => ({ c, f: (db.fees ?? []).find((x) => x.caseId === c.id) })).filter((x) => x.f && x.f.agreed > 0);
+        const rows = ledgers.map(({ c, f }) => {
+          const received = (f!.payments ?? []).reduce((n, p) => n + Math.max(0, p.amount || 0), 0);
+          return { title: c.title, caseNo: c.caseNo, agreed: f!.agreed, received, outstanding: Math.max(0, f!.agreed - received) };
+        });
+        const payments = ledgers.flatMap(({ c, f }) => (f!.payments ?? []).map((p) => ({ date: p.date, caseTitle: c.title, mode: p.mode, amount: p.amount, note: p.note })));
+        const bytes = await feeStatementPdf({
+          chamberName: chamber.name,
+          ...letterheadOf(db),
+          clientName: client.name,
+          date: todayKey(),
+          cases: rows,
+          payments,
+          lang,
+        });
+        downloadBlob(bytes, `Fee statement ${client.name}${langSuffix(lang)}.pdf`);
+      }}
+    />
+  );
+}
 
 /** Downloads a fee receipt (English, Urdu or both) for one payment in the case's fee ledger. */
 export function FeeReceiptButton({ caseId, paymentIndex, label = 'Receipt', className }: { caseId: string; paymentIndex: number; label?: string; className?: string }) {

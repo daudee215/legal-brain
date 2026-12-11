@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { ClientFormModal } from '../../../components/clients/ClientForm';
 import { ConflictCheck } from '../../../components/clients/ConflictCheck';
+import { FeeStatementButton } from '../../../components/pdf/PdfButtons';
 import { useRole } from '../../../components/shell/RoleProvider';
 import { Card, EmptyState, inputCls, PageHeader, StatusBadge } from '../../../components/ui';
 import { Loading } from '../../../components/ui/Loading';
@@ -25,6 +26,7 @@ export default function ClientsPage() {
   const [editing, setEditing] = useState<Client | null>(null);
   const data = useData(async () => ({ clients: await listClients(), cases: await listCases() }));
   const canEdit = can(role, 'cases.edit');
+  const seeFees = can(role, 'billing');
 
   const rows = data ? searchItems(data.clients, q, (c) => [c.name, c.city, c.phone]) : [];
 
@@ -79,6 +81,11 @@ export default function ClientsPage() {
                     </li>
                   ))}
                 </ul>
+                {seeFees && cs.length > 0 && (
+                  <div className="mt-3 border-t border-line pt-3">
+                    <FeeStatementButton clientId={cl.id} label={t('clients.feeStatement')} />
+                  </div>
+                )}
               </Card>
             );
           })}

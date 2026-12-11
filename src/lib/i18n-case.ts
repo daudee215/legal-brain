@@ -101,6 +101,7 @@ export const CASE = {
   'cases.saveCase': { en: 'Save case', ur: 'مقدمہ محفوظ کریں' },
   'clients.subtitle': { en: 'Everyone your chamber represents.', ur: 'وہ سب جن کی آپ کا چیمبر نمائندگی کرتا ہے۔' },
   'clients.search': { en: 'Search clients…', ur: 'موکل تلاش کریں…' },
+  'clients.feeStatement': { en: 'Fee statement', ur: 'فیس کا گوشوارہ' },
   'clients.searchAria': { en: 'Search clients', ur: 'موکل تلاش کریں' },
   'clients.none': { en: 'No matching clients', ur: 'کوئی موکل نہیں ملا' },
   'cc.title': { en: 'Conflict check', ur: 'مفادات کے تصادم کی جانچ' },

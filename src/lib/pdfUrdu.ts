@@ -308,6 +308,13 @@ export const UR = {
   noHearings: 'ابھی کوئی پیشی درج نہیں۔',
   nextDate: 'اگلی تاریخ:',
   statusFooter: 'یہ رپورٹ موکل کی معلومات کے لیے تیار کی گئی ہے۔ عدالت کے حکم سے تاریخیں تبدیل ہو سکتی ہیں۔',
+  // Fee statement (all of one client's cases)
+  feeStatement: 'فیس کا گوشوارہ',
+  statementDate: 'تاریخِ گوشوارہ',
+  payments: 'ادائیگیاں',
+  noPayments: 'ابھی کوئی ادائیگی درج نہیں۔',
+  total: 'میزان',
+  statementFooter: 'یہ گوشوارہ وکیل پرو (Wakeel Pro) سے کمپیوٹر پر تیار کیا گیا ہے۔ کسی فرق کی صورت میں براہِ کرم چیمبر سے رابطہ کریں۔',
   /** {n} {total} */
   page: 'صفحہ {n} از {total}',
 } as const;
