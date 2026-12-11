@@ -17,6 +17,7 @@ import { hearingsOn, listCases, listCourts, type HearingRow } from '../../../lib
 import { useLang } from '../../../lib/i18n';
 import { useData } from '../../../lib/useData';
 import type { Case, Court } from '../../../types';
+import { courtGroup, PUNJAB_DISTRICT_CMS } from '../../../data/courts';
 
 function CauseListUpload({ day, cases, courts }: { day: string; cases: Case[]; courts: Court[] }) {
   const toast = useToast();
@@ -29,6 +30,11 @@ function CauseListUpload({ day, cases, courts }: { day: string; cases: Case[]; c
   const [hits, setHits] = useState<CauseListHit[] | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
+  // Punjab district lists can't be fetched (the public form has a check question): show how to bring one in.
+  const punjab = cases.filter((c) => {
+    const court = courts.find((x) => x.id === c.courtId);
+    return court && courtGroup(court) === 'punjab';
+  }).length;
 
   function run(text: string | string[], from: string) {
     const found = matchCauseList(text, cases);
@@ -126,6 +132,25 @@ function CauseListUpload({ day, cases, courts }: { day: string; cases: Case[]; c
   return (
     <Card className="mb-6">
       <CardTitle action={<Badge tone="bronze">Beta</Badge>}>{tr('cl.findTitle')}</CardTitle>
+      {punjab > 0 && (
+        <div className="mb-4 rounded-xl border border-line bg-cream/50 px-4 py-3 text-sm">
+          <p className="font-medium">{tr('cl.pb.title', { n: punjab })}</p>
+          <ol className="mt-1 list-decimal space-y-0.5 ps-5 text-ink-soft">
+            <li>{tr('cl.pb.s1')}</li>
+            <li>{tr('cl.pb.s2')}</li>
+            <li>{tr('cl.pb.s3')}</li>
+            <li>{tr('cl.pb.s4')}</li>
+          </ol>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <a className={btn.ghost} href={PUNJAB_DISTRICT_CMS} target="_blank" rel="noopener noreferrer">
+              {tr('cl.pb.open')} <ExternalLink className="h-4 w-4" />
+            </a>
+            <button type="button" className={btn.ghost} onClick={() => setShowPaste(true)}>
+              {tr('cl.pb.paste')}
+            </button>
+          </div>
+        </div>
+      )}
       <div
         onDragOver={(e) => {
           e.preventDefault();

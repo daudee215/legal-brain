@@ -88,4 +88,14 @@ export const CAUSE = {
   'cl.official': { en: 'Open official cause list', ur: 'سرکاری کاز لسٹ کھولیں' },
   'cl.noBench': { en: 'Bench not listed', ur: 'بنچ درج نہیں' },
   'cl.room': { en: 'Court room {n}', ur: 'کمرہ عدالت {n}' },
+  'cl.pb.title': {
+    en: 'Punjab district courts ({n} of your cases): their lists sit behind a check question, so bring the day\'s list in yourself.',
+    ur: 'پنجاب کی ضلعی عدالتیں (آپ کے {n} مقدمات): ان کی فہرست ایک سوال کے پیچھے ہے، اس لیے دن کی فہرست خود لائیں۔',
+  },
+  'cl.pb.s1': { en: 'Open District Judiciary Punjab, choose your district, then the court and the date.', ur: 'ڈسٹرکٹ جوڈیشری پنجاب کھولیں، اپنا ضلع چنیں، پھر عدالت اور تاریخ۔' },
+  'cl.pb.s2': { en: 'Answer its question and press View.', ur: 'اس کے سوال کا جواب دیں اور View دبائیں۔' },
+  'cl.pb.s3': { en: 'Select the whole list (Ctrl+A, or long-press and Select all on a phone) and copy it.', ur: 'پوری فہرست منتخب کریں (Ctrl+A، یا فون پر دبا کر رکھیں اور Select all) اور کاپی کریں۔' },
+  'cl.pb.s4': { en: 'Come back and paste it below. Repeat for each court you appear in that day.', ur: 'واپس آ کر نیچے پیسٹ کریں۔ اس دن جن عدالتوں میں پیش ہونا ہے، ہر ایک کے لیے یہی کریں۔' },
+  'cl.pb.open': { en: 'Open District Judiciary Punjab', ur: 'ڈسٹرکٹ جوڈیشری پنجاب کھولیں' },
+  'cl.pb.paste': { en: 'Paste the list', ur: 'فہرست پیسٹ کریں' },
 } satisfies Record<string, Entry>;

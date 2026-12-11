@@ -139,8 +139,16 @@ export function matchCourt(text: string, courts: Court[]): Court | undefined {
   return (
     courts.find((c) => norm(c.name) === t || norm(c.shortName) === t) ??
     courts.find((c) => norm(c.name).includes(t) || t.includes(norm(c.name)) || (norm(c.shortName).length > 2 && t.includes(norm(c.shortName)))) ??
+    districtByCity(t, courts) ??
     fallback
   );
+}
+
+/** "Sessions Court Rawalpindi", "Civil Judge Multan": the district court of the city named, sessions or civil as said. */
+function districtByCity(t: string, courts: Court[]): Court | undefined {
+  const here = courts.filter((c) => c.level === 'District' && norm(c.city).length > 2 && t.includes(norm(c.city)));
+  const kind = (c: Court, w: string) => t.includes(w) && norm(c.name).includes(w);
+  return here.find((c) => kind(c, 'session')) ?? here.find((c) => kind(c, 'civil')) ?? here[0];
 }
 
 export function matchCategory(text: string): CaseCategory {

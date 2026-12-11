@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { pktDateKey, pktHhmm, pktIso } from '../../lib/dates';
 import { useLang } from '../../lib/i18n';
+import { CourtOptions } from './CourtOptions';
 import { addCase, addClient, updateCase } from '../../lib/mutations';
 import { CASE_CATEGORIES, type Case, type CaseCategory, type Client, type Court, type Member } from '../../types';
 import { ConflictHint } from '../clients/ConflictHint';
@@ -114,11 +115,7 @@ export function CaseFormModal({
         </Field>
         <Field label={t('edit.case.court', undefined, 'Court')} className="sm:col-span-2">
           <select className={inputCls} value={courtId} onChange={(e) => setCourtId(e.target.value)} required>
-            {courts.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
+            <CourtOptions courts={courts} />
           </select>
         </Field>
         {editing && (

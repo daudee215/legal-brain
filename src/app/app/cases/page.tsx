@@ -14,6 +14,7 @@ import { LockBadge } from '../../../components/ui/Privacy';
 import { useToast } from '../../../components/ui/Toast';
 import { formatDate } from '../../../lib/dates';
 import { useLang } from '../../../lib/i18n';
+import { CourtOptions } from '../../../components/cases/CourtOptions';
 import { updateCase } from '../../../lib/mutations';
 import { can } from '../../../lib/permissions';
 import { listCases, listClients, listCourts, listMembers, type CaseFilter } from '../../../lib/repo';
@@ -122,11 +123,7 @@ function CasesInner() {
         </select>
         <select className={inputCls} aria-label={t('cases.court')} value={f.courtId ?? ''} onChange={(e) => setF({ ...f, courtId: e.target.value || undefined })}>
           <option value="">{t('cases.allCourts')}</option>
-          {data?.courts.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
+          <CourtOptions courts={data?.courts ?? []} />
         </select>
       </div>
       {!data ? (
