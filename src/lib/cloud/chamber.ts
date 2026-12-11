@@ -9,6 +9,8 @@ import type { Position } from '../positions';
 import { supabase } from './client';
 import { claimPendingReferral } from './referrals';
 import { flushSync, hasUnsyncedChanges, stopSync } from './sync';
+import { forgetOnSignOut } from './forgetOnSignOut';
+import { pendingOps } from './storage';
 import { flushPrivate, hasUnsyncedPrivate } from '../privateData';
 
 const CHOSEN = 'lb.chamber';
@@ -71,10 +73,12 @@ export async function signOut(): Promise<void> {
   if (hasUnsyncedChanges() || hasUnsyncedPrivate()) {
     await Promise.race([Promise.all([flushSync(), flushPrivate()]), new Promise((r) => setTimeout(r, 4000))]);
   }
+  const unsent = { unsentShared: hasUnsyncedChanges(), unsentPrivate: hasUnsyncedPrivate(), pendingUploads: pendingOps().length };
   stopSync();
   chooseChamber(null);
   forgetCaselawKeys();
   await supabase().auth.signOut();
+  await forgetOnSignOut(unsent);
 }
 
 export async function myChambers(): Promise<{ id: string; name: string; role: Role }[]> {

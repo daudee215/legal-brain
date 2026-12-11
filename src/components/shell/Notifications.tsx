@@ -3,6 +3,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { Bell, CalendarClock, CheckCheck, Gavel, Info, Newspaper } from 'lucide-react';
 import Link from 'next/link';
+import { internalHref } from '../../lib/safeLink';
 import { useEffect, useRef, useState } from 'react';
 import { formatDate } from '../../lib/dates';
 import { listNotifications } from '../../lib/repo';
@@ -97,9 +98,9 @@ export function NotificationsMenu() {
                 );
                 return (
                   <motion.li key={n.id} initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.03 * i }}>
-                    {n.href ? (
+                    {internalHref(n.href) ? (
                       <Link
-                        href={n.href}
+                        href={internalHref(n.href)!}
                         onClick={() => {
                           setReadIds((s) => new Set(s).add(n.id));
                           setOpen(false);

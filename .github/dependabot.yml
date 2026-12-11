@@ -1,0 +1,19 @@
+# Monthly update proposals as pull requests. Nothing merges by itself, and no pull request runs on the
+# Pakistan PC runner (its workflow starts only on the schedule or by hand, on main).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]

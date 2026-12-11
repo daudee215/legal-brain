@@ -124,7 +124,14 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const url = new URL((event.notification.data && event.notification.data.url) || '/app/today/', self.location.origin).href;
+  // Only pages of this site: a link like //other-site or https://other-site falls back to Today.
+  let url = new URL('/app/today/', self.location.origin).href;
+  try {
+    const u = new URL((event.notification.data && event.notification.data.url) || '/app/today/', self.location.origin);
+    if (u.origin === self.location.origin) url = u.href;
+  } catch (e) {
+    /* keep Today */
+  }
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
       const open = list.find((c) => new URL(c.url).origin === self.location.origin);

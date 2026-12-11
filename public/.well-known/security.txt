@@ -1,0 +1,6 @@
+# Found a security problem in Wakeel Pro? Please tell us privately before telling anyone else.
+Contact: mailto:support@wakeelpropk.com
+Contact: https://wakeelpropk.com/terms/
+Expires: 2027-12-31T23:59:59.000Z
+Preferred-Languages: en, ur
+Canonical: https://wakeelpropk.com/.well-known/security.txt

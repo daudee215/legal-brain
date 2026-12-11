@@ -2,6 +2,10 @@ import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import './globals.css';
 import { ErrorReporter } from '../components/shell/ErrorReporter';
+import { contentSecurityPolicy, FRAME_BUSTER } from '../lib/csp';
+
+// Only in the built site: the dev server needs eval for hot reload.
+const CSP = process.env.NODE_ENV === 'production' ? contentSecurityPolicy(process.env.NEXT_PUBLIC_SUPABASE_URL ?? '') : '';
 
 const inter = localFont({
   src: './fonts/inter.woff2',
@@ -63,6 +67,10 @@ export const viewport: Viewport = { width: 'device-width', initialScale: 1, them
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" className={`${inter.variable} ${display.variable} ${reading.variable}`}>
+      <head>
+        {CSP && <meta httpEquiv="Content-Security-Policy" content={CSP} />}
+        <script dangerouslySetInnerHTML={{ __html: FRAME_BUSTER }} />
+      </head>
       <body>
         {children}
         <ErrorReporter />
