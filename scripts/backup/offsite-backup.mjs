@@ -113,7 +113,7 @@ async function main(out) {
 
   mkdirSync(join(out, 'files'), { recursive: true });
   const tables = {};
-  for (const [name, order, opts] of TABLES) {
+  tableLoop: for (const [name, order, opts] of TABLES) {
     const rows = [];
     for (let from = 0; ; from += PAGE) {
       const r = await call(`/rest/v1/${name}?select=*&order=${order}`, { headers: { Range: `${from}-${from + PAGE - 1}`, 'Range-Unit': 'items' } });
@@ -121,11 +121,11 @@ async function main(out) {
       if (!r.ok) {
         if (isMissingTable(r.status, text)) {
           console.log(`${name}: not in this database yet, skipped`);
-          break;
+          continue tableLoop; // left out of the backup, so a restore never takes it for an empty table
         }
         if (opts?.optional && isNotReachable(r.status, text)) {
           console.log(`${name}: not readable by the backup yet (see docs/backups.md), skipped`);
-          break;
+          continue tableLoop;
         }
         throw new Error(`${name}: HTTP ${r.status}`);
       }
