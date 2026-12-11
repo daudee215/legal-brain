@@ -18,6 +18,7 @@ import { attachPrivate, detachPrivate, moveOutOfShared } from '../privateData';
 import { friendlyError, supabase } from './client';
 import { undoForbidden } from '../roleGuard';
 import { mergeDocs } from './merge';
+import { patchFor, type HalfPatch } from './patch';
 import { BILLING_KEYS, composeDb, DATA_KEYS, splitDb, type Half } from './split';
 import { uploadLocalFiles, type BringResult } from './storage';
 import type { DocFile } from '../../types';
@@ -44,6 +45,8 @@ export interface Backend {
   loadDoc(chamberId: string, kind: Kind): Promise<DocRow | null>;
   /** New version, or -1 when someone else saved since `expected`. */
   saveDoc(chamberId: string, kind: Kind, data: Half, expected: number): Promise<number>;
+  /** Same as saveDoc but sends only what changed since `expected` (lib/cloud/patch.ts). Optional: older servers lack it. */
+  savePatch?(chamberId: string, kind: Kind, patch: HalfPatch, expected: number): Promise<number>;
   /** Call `fn` when a half of this chamber changes on the server. Returns an unsubscribe. */
   listen(chamberId: string, fn: (kind: Kind, version: number) => void): () => void;
 }
@@ -74,6 +77,10 @@ export function supabaseBackend(sb: SupabaseClient): Backend {
     },
     async saveDoc(id, kind, data, expected) {
       const v = check(await sb.rpc('save_chamber_doc', { p_chamber: id, p_kind: kind, p_data: data, p_expected: expected }));
+      return Number(v);
+    },
+    async savePatch(id, kind, patch, expected) {
+      const v = check(await sb.rpc('save_chamber_patch', { p_chamber: id, p_kind: kind, p_patch: patch, p_expected: expected }));
       return Number(v);
     },
     listen(id, fn) {
@@ -137,6 +144,32 @@ export function setBackend(b: Backend | null) {
 }
 function backend(): Backend {
   return injected ?? supabaseBackend(supabase());
+}
+
+/** False once the server has said it has no save_chamber_patch (supabase/patch-saves.sql not run yet). */
+let patchesWork = true;
+/** Tests: forget that the server lacked patch saves. */
+export function resetPatchSupport() {
+  patchesWork = true;
+}
+/** PostgREST: "Could not find the function … in the schema cache". */
+const isMissingFunction = (e: unknown) => {
+  const x = e as { code?: string; message?: string } | null;
+  return x?.code === 'PGRST202' || /could not find the function/i.test(String(x?.message ?? ''));
+};
+
+/** Save one half: only what changed when the server supports it, else the whole half. Same answers as saveDoc. */
+async function saveHalf(cur: Session, kind: Kind, sent: Half): Promise<number> {
+  const patch = patchesWork && cur.be.savePatch ? patchFor(cur.base[kind], sent) : null;
+  if (patch && cur.be.savePatch) {
+    try {
+      return await cur.be.savePatch(cur.chamberId, kind, patch, cur.versions[kind]);
+    } catch (e) {
+      if (!isMissingFunction(e)) throw e;
+      patchesWork = false;
+    }
+  }
+  return cur.be.saveDoc(cur.chamberId, kind, sent, cur.versions[kind]);
 }
 
 /** Canonical comparison: Postgres jsonb re-orders object keys, so compare with sorted keys. */
@@ -358,7 +391,7 @@ async function push(): Promise<void> {
       let conflict = false;
       for (const kind of kinds) {
         const sent = local[kind] as Half;
-        const v = await cur.be.saveDoc(cur.chamberId, kind, sent, cur.versions[kind]);
+        const v = await saveHalf(cur, kind, sent);
         if (s !== cur || cur.stopped) return;
         if (v !== -1) {
           cur.base[kind] = sent;

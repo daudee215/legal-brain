@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { samplePractice as seed, loadSamplePractice } from '../fixtures/samplePractice';
 import type { Backend, Kind } from '../../src/lib/cloud/sync';
-import { getSyncStatus, startSync, stopSync, uploadLocal } from '../../src/lib/cloud/sync';
+import { getSyncStatus, resetPatchSupport, startSync, stopSync, uploadLocal } from '../../src/lib/cloud/sync';
+import { applyPatch, type HalfPatch } from '../../src/lib/cloud/patch';
 import type { Half } from '../../src/lib/cloud/split';
 import { getDb, getMode, readCloudCache, startFresh, updateDb } from '../../src/lib/store';
 import type { Case, Role } from '../../src/types';
@@ -184,5 +185,65 @@ describe('role rules in sync', () => {
     expect(getDb().cases.map((c) => c.id)).toEqual(['A']);
     expect(getSyncStatus().undone).toEqual(['cases']);
     expect(getSyncStatus().status).toBe('saved');
+  });
+});
+
+/** The fake server, plus save_chamber_patch (or, with `missing`, a server that has not got it yet). */
+function patchServer(missing = false) {
+  const srv = fakeServer('senior');
+  const patches: { kind: Kind; patch: HalfPatch; result: number }[] = [];
+  srv.be.savePatch = async (_c, kind, patch, expected) => {
+    if (missing) throw Object.assign(new Error('Could not find the function public.save_chamber_patch'), { code: 'PGRST202' });
+    if (srv.rows[kind].version !== expected) {
+      patches.push({ kind, patch, result: -1 });
+      return -1;
+    }
+    srv.rows[kind] = { data: applyPatch(srv.rows[kind].data, structuredClone(patch)), version: expected + 1 };
+    patches.push({ kind, patch, result: expected + 1 });
+    return expected + 1;
+  };
+  return { ...srv, patches };
+}
+
+describe('cloud sync: patch saves', () => {
+  beforeEach(() => resetPatchSupport());
+
+  it('sends only the changed case of a big chamber', async () => {
+    const srv = patchServer();
+    srv.rows.data.data = { cases: Array.from({ length: 60 }, (_, i) => kase(`K${i}`)) };
+    await startSync('c1', { backend: srv.be });
+    updateDb((db) => void (db.cases[30].title = 'Renamed'));
+    await vi.advanceTimersByTimeAsync(800);
+    expect(srv.calls).toHaveLength(0);
+    expect(srv.patches).toHaveLength(1);
+    expect(srv.patches[0].patch).toEqual({ cases: { put: [expect.objectContaining({ id: 'K30', title: 'Renamed' })], del: [] } });
+    expect((srv.rows.data.data.cases as Case[])[30].title).toBe('Renamed');
+    expect(getSyncStatus().status).toBe('saved');
+  });
+
+  it('falls back to whole saves on a server without patch saves, and stops trying them', async () => {
+    const srv = patchServer(true);
+    srv.rows.data.data = { cases: Array.from({ length: 20 }, (_, i) => kase(`K${i}`)) };
+    await startSync('c1', { backend: srv.be });
+    updateDb((db) => void (db.cases[3].title = 'One'));
+    await vi.advanceTimersByTimeAsync(800);
+    updateDb((db) => void (db.cases[4].title = 'Two'));
+    await vi.advanceTimersByTimeAsync(800);
+    expect(srv.calls.map((c) => c.result)).toEqual([4, 5]);
+    expect((srv.rows.data.data.cases as Case[]).map((c) => c.title).slice(3, 5)).toEqual(['One', 'Two']);
+    expect(getSyncStatus().status).toBe('saved');
+  });
+
+  it('a patch that clashes with someone else\'s save is merged and sent again', async () => {
+    const srv = patchServer();
+    srv.rows.data.data = { cases: Array.from({ length: 20 }, (_, i) => kase(`K${i}`)) };
+    await startSync('c1', { backend: srv.be });
+    updateDb((db) => void (db.cases[1].title = 'Mine'));
+    srv.otherSaves('data', (d) => void ((d.cases as Case[])[2].title = 'Theirs'));
+    await vi.advanceTimersByTimeAsync(800);
+    expect(srv.patches.map((p) => p.result)).toEqual([-1, 5]);
+    const titles = (srv.rows.data.data.cases as Case[]).map((c) => c.title);
+    expect(titles.slice(1, 3)).toEqual(['Mine', 'Theirs']);
+    expect(getDb().cases.map((c) => c.title).slice(1, 3)).toEqual(['Mine', 'Theirs']);
   });
 });

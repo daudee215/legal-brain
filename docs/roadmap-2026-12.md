@@ -26,8 +26,13 @@ saves them time every day.
 - [ ] Invoices with NTN; "buy more AI credits".
 
 ## Month 4 (Mar): storage that scales
-- [ ] Split the one-record-per-chamber store into tables (cases, hearings, clients, fees…) before selling the
+- [~] Split the one-record-per-chamber store into tables (cases, hearings, clients, fees…) before selling the
       Firm plan widely. Migration with the backup as the safety net; old format kept readable for one release.
+      11 Dec, measured first: live chambers are 17 KB at most; a case is about 600 bytes now and perhaps 1.5 KB
+      with years of hearings, so a 3,000-case firm would upload about 5 MB on every save. Step 1 built: saves send
+      only what changed (supabase/patch-saves.sql, src/lib/cloud/patch.ts), the record stays as it is so backups,
+      reminders and status links are untouched; older servers get whole saves. Still to do: downloads (another
+      member's save re-reads the whole half) and real tables.
 - [ ] Supabase Pro (daily database backups, no pausing).
 
 ## Month 5 (Apr): reminders where lawyers actually look
