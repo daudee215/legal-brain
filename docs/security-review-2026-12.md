@@ -38,7 +38,12 @@ against the database and by reading the Edge Functions. Roadmap Month 10, done e
 - Supabase Auth settings (leaked-password protection, email confirmation) are in the dashboard; check them when
   moving to Supabase Pro.
 
-## To apply on the live project
+## Applied on the live project (11 Dec 2026)
+
+All three steps below were done and checked: seniors can now update only chambers (name, plan), members (role,
+name) and invites (note, expires_at); `push_register` refuses non-push addresses; the sender was redeployed.
+
+## Steps (for another project)
 
 1. Run `supabase/security-2026-12.sql`.
 2. Re-run `supabase/push.sql` (replaces `push_register` with the checked version; the table and its rows stay).
