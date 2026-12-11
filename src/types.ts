@@ -68,10 +68,20 @@ export interface Hearing {
   proceedings: string;
   nextDate?: string;
 }
+/** Time spent on a case: who, which day, how long, what was done. */
+export interface WorkEntry {
+  id: string;
+  date: string;
+  minutes: number;
+  note: string;
+  by: string;
+}
 export interface Case {
   id: string;
   chamberId: string;
   caseNo: string;
+  /** The chamber's own file number, e.g. 2027/014: one series per year of filing. */
+  fileNo?: string;
   title: string;
   category: CaseCategory;
   courtId: string;
@@ -86,6 +96,8 @@ export interface Case {
   result?: string;
   /** Day key of the hearing the client was last reminded about (WhatsApp). */
   remindedFor?: string;
+  /** Time and work log, newest last. */
+  work?: WorkEntry[];
   /** Only the person who added the case can see it, with its hearings, fees, deadlines, notes, tasks and files: kept in their private store, never in the chamber's shared data. */
   private?: boolean;
 }

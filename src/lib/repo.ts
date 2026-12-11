@@ -25,7 +25,7 @@ export async function listCases(f: CaseFilter = {}, db: Db = getDb()): Promise<C
   if (f.q) {
     rows = searchItems(rows, f.q, (c) => {
       const client = db.clients.find((x) => x.id === c.clientId);
-      return [c.title, c.caseNo, c.category, c.judge, c.stage, client?.name ?? ''];
+      return [c.title, c.caseNo, c.fileNo ?? '', c.category, c.judge, c.stage, client?.name ?? ''];
     });
   }
   return rows;

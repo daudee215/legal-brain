@@ -13,6 +13,7 @@ import { courtInsights, feesByClient, hearingsByMonth, isOpen, needsNextDate, ol
 import { can } from '../../../lib/permissions';
 import { getDb } from '../../../lib/store';
 import { useData } from '../../../lib/useData';
+import { minutesByPerson } from '../../../lib/workLog';
 
 const rs = (n: number) => n.toLocaleString('en-PK');
 const SHOW = 8;
@@ -42,6 +43,7 @@ export default function InsightsPage() {
       oldest: oldestOpen(db.cases, today, SHOW),
       fees: feesByClient(db.fees ?? [], db.cases, db.clients),
       months: hearingsByMonth(db.cases, today, 12),
+      hours: minutesByPerson(db.cases, db.chamber.members, addDays(today, -29), today),
     };
   });
 
@@ -148,6 +150,13 @@ export default function InsightsPage() {
           <CardTitle>{t('ins.perMonth')}</CardTitle>
           <BarList rows={data.months.map((m) => ({ label: monthLabel(m.month), value: m.count }))} />
         </Card>
+
+        {data.hours.length > 0 && (
+          <Card>
+            <CardTitle>{t('ins.hours')}</CardTitle>
+            <BarList rows={data.hours.map((r) => ({ label: r.name, value: Math.round(r.minutes / 6) / 10 }))} />
+          </Card>
+        )}
 
         {seeFees && data.fees.length > 0 && (
           <Card>

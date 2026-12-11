@@ -8,10 +8,11 @@
  * `private: true` on a case, client, note or task keeps it out of the chamber's shared data (lib/privateSplit.ts):
  * the store sends it only to the person's private store. It means nothing outside a cloud chamber.
  */
-import { CASE_CATEGORIES, type Db, type Book, type Case, type CaseCategory, type CaseStatus, type Client, type DiaryEntry, type DocFile, type DraftTemplate, type Expense, type FeePayment, type Hearing, type MsgLang, type Precedent, type Task, type TemplateField } from '../types';
+import { CASE_CATEGORIES, type Db, type Book, type Case, type CaseCategory, type CaseStatus, type Client, type DiaryEntry, type DocFile, type DraftTemplate, type Expense, type FeePayment, type Hearing, type MsgLang, type Precedent, type Task, type TemplateField, type WorkEntry } from '../types';
 import { autoKeep } from './promises';
 import { isPrivateItem } from './privateSplit';
 import { getDb, uid, updateDb } from './store';
+import { nextFileNo, numbersForOldCases } from './workLog';
 
 const nowIso = () => new Date().toISOString();
 /** Starts with a day key (a bare 'YYYY-MM-DD' or a full ISO instant). */
@@ -88,6 +89,7 @@ export function addCase(p: {
   };
   if (p.private) c.private = true;
   updateDb((db) => {
+    c.fileNo = nextFileNo(db.cases, Number(c.filedOn.slice(0, 4)) || new Date().getFullYear());
     db.cases.push(c);
     const cl = db.clients.find((x) => x.id === c.clientId);
     if (cl && !cl.caseIds.includes(c.id)) cl.caseIds.push(c.id);
@@ -133,6 +135,46 @@ export function updateCase(id: string, patch: Partial<Omit<Case, 'id' | 'hearing
       const cl = db.clients.find((x) => x.id === c.clientId);
       if (cl && !cl.caseIds.includes(id)) cl.caseIds.push(id);
     }
+  });
+}
+
+/** Give every case without a chamber file number one, oldest filing first. Returns how many were numbered. */
+export function numberOldCases(): number {
+  let n = 0;
+  updateDb((db) => {
+    const nos = numbersForOldCases(db.cases);
+    for (const c of db.cases) {
+      const no = nos.get(c.id);
+      if (no) {
+        c.fileNo = no;
+        n++;
+      }
+    }
+  });
+  return n;
+}
+
+/** Log time spent on a case. `minutes` between 1 and 24 hours; the note says what was done. */
+export function addWork(caseId: string, p: { date: string; minutes: number; note: string }): WorkEntry {
+  if (!DAY.test(p.date)) throw new Error('Pick the date');
+  if (!Number.isInteger(p.minutes) || p.minutes < 1 || p.minutes > 24 * 60) throw new Error('Time spent should be between 1 minute and 24 hours');
+  const note = p.note.trim();
+  if (!note) throw new Error('Say what was done');
+  const w: WorkEntry = { id: uid('work'), date: p.date.slice(0, 10), minutes: p.minutes, note, by: getDb().me.id };
+  updateDb((db) => {
+    const c = db.cases.find((x) => x.id === caseId);
+    if (!c) throw new Error('Case not found');
+    c.work = [...(c.work ?? []), w];
+  });
+  return w;
+}
+
+export function deleteWork(caseId: string, workId: string) {
+  updateDb((db) => {
+    const c = db.cases.find((x) => x.id === caseId);
+    if (!c) throw new Error('Case not found');
+    c.work = (c.work ?? []).filter((w) => w.id !== workId);
+    if (c.work.length === 0) delete c.work;
   });
 }
 

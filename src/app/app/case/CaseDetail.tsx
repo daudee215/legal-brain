@@ -1,10 +1,11 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import { ArrowLeft, CalendarClock, ClipboardCheck, Download, ExternalLink, FileText, Gavel, Link2, Loader2, NotebookPen, Pencil, Plus, UploadCloud, Users, Wallet } from 'lucide-react';
+import { ArrowLeft, CalendarClock, Clock, ClipboardCheck, Download, ExternalLink, FileText, Gavel, Link2, Loader2, NotebookPen, Pencil, Plus, UploadCloud, Users, Wallet } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { CaseFormModal } from '../../../components/cases/CaseForm';
+import { WorkLog } from '../../../components/cases/WorkLog';
 import { HearingEditModal } from '../../../components/cases/HearingForm';
 import { ClientFormModal } from '../../../components/clients/ClientForm';
 import { pkr } from '../../../components/dashboard/widgets';
@@ -37,7 +38,7 @@ import { getMode } from '../../../lib/store';
 import { getCase, getClient, getCourt, getFeeLedger, snapshot, type Snapshot } from '../../../lib/repo';
 import { useData } from '../../../lib/useData';
 
-type Tab = 'overview' | 'hearings' | 'documents' | 'notes' | 'fees';
+type Tab = 'overview' | 'hearings' | 'documents' | 'notes' | 'work' | 'fees';
 
 function daysBetween(a: string, b: string) {
   return Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
@@ -76,7 +77,7 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
   };
   useEffect(() => {
     const t = new URLSearchParams(window.location.search).get('tab') as Tab | null;
-    if (t && ['overview', 'hearings', 'documents', 'notes', 'fees'].includes(t)) setTab(t);
+    if (t && ['overview', 'hearings', 'documents', 'notes', 'work', 'fees'].includes(t)) setTab(t);
   }, []);
 
   const data = useData(async () => {
@@ -130,6 +131,7 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
     { key: 'hearings', label: tr('case.tab.hearings'), count: hearings.length, icon: CalendarClock },
     { key: 'documents', label: tr('case.tab.documents'), count: docs.length, icon: FileText },
     { key: 'notes', label: tr('case.tab.notes'), count: notes.length, icon: NotebookPen },
+    { key: 'work', label: tr('work.tab'), count: c.work?.length || undefined, icon: Clock },
     ...(seeFees ? [{ key: 'fees' as Tab, label: tr('case.tab.fees'), icon: Wallet }] : []),
   ];
   const active = tabs.some((t) => t.key === tab) ? tab : 'overview';
@@ -150,6 +152,7 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
             <LockBadge item={c} />
           </span>
           <span className="font-mono text-sm text-ivory/60">{c.caseNo}</span>
+          {c.fileNo && <span className="rounded-full border border-white/15 px-2 py-0.5 font-mono text-xs text-ivory/70">{tr('file.no', { no: c.fileNo })}</span>}
         </div>
         <h1 className="mt-3 text-2xl font-bold text-ivory sm:text-3xl">{c.title}</h1>
         <dl className="mt-5 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
@@ -498,6 +501,8 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
             )}
           </Card>
         )}
+
+        {active === 'work' && <WorkLog c={c} members={db.chamber.members} canEdit={canEditCase} />}
 
         {active === 'fees' && seeFees && (
           <Card>

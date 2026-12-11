@@ -15,9 +15,12 @@ import { useToast } from '../../../components/ui/Toast';
 import { formatDate } from '../../../lib/dates';
 import { useLang } from '../../../lib/i18n';
 import { CourtOptions } from '../../../components/cases/CourtOptions';
-import { updateCase } from '../../../lib/mutations';
+import { numberOldCases, updateCase } from '../../../lib/mutations';
 import { can } from '../../../lib/permissions';
 import { listCases, listClients, listCourts, listMembers, type CaseFilter } from '../../../lib/repo';
+import { getDb } from '../../../lib/store';
+
+const listCasesNow = (id: string) => getDb().cases.find((c) => c.id === id)?.fileNo;
 import { useData } from '../../../lib/useData';
 import { CASE_CATEGORIES, CASE_STATUSES, type Case, type CaseCategory, type CaseStatus } from '../../../types';
 
@@ -126,6 +129,20 @@ function CasesInner() {
           <CourtOptions courts={data?.courts ?? []} />
         </select>
       </div>
+      {data && role === 'senior' && !f.q && !f.status && !f.category && !f.courtId && data.rows.some((c) => !c.fileNo) && (
+        <button
+          type="button"
+          className="mb-4 text-sm text-bronze hover:underline"
+          onClick={() => {
+            const n = numberOldCases();
+            const first = data.rows.find((c) => !c.fileNo);
+            const no = first ? (listCasesNow(first.id) ?? '') : '';
+            toast.show(n === 1 ? t('file.numberedOne', { no }) : t('file.numbered', { n, no }));
+          }}
+        >
+          {((n) => (n === 1 ? t('file.numberOldOne') : t('file.numberOld', { n })))(data.rows.filter((c) => !c.fileNo).length)}
+        </button>
+      )}
       {!data ? (
         <Loading />
       ) : view === 'board' ? (
@@ -145,7 +162,15 @@ function CasesInner() {
           rowKey={(c) => c.id}
           empty={<EmptyState title={t('cases.none')} body={t('cases.noneBody')} />}
           columns={[
-            { header: t('cases.caseNo'), cell: (c) => <span className="whitespace-nowrap text-ink-soft">{c.caseNo}</span> },
+            {
+              header: t('cases.caseNo'),
+              cell: (c) => (
+                <div className="whitespace-nowrap text-ink-soft">
+                  {c.caseNo}
+                  {c.fileNo && <p className="font-mono text-[11px] text-ink-soft/80">{t('file.no', { no: c.fileNo })}</p>}
+                </div>
+              ),
+            },
             {
               header: t('cases.titleCol'),
               cell: (c) => (

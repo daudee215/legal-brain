@@ -43,12 +43,14 @@ import { ASSISTANT } from './i18n-assistant';
 import { SMART } from './i18n-search';
 import { INSIGHTS } from './i18n-insights';
 import { FIRST_STEPS } from './i18n-firststeps';
+import { WORK } from './i18n-work';
 
 export const DICT = {
   ...ASSISTANT,
   ...SMART,
   ...INSIGHTS,
   ...FIRST_STEPS,
+  ...WORK,
   ...DRAFTING,
   ...LAWS,
   ...PRECEDENTS,
