@@ -1,4 +1,4 @@
-import type { Db, DraftTemplate, TemplateField } from '../types';
+import type { CaseCategory, Db, DraftTemplate, TemplateField } from '../types';
 
 export function fillTemplate(body: string, fields: TemplateField[], values: Record<string, string>): string {
   const labels = new Map(fields.map((f) => [f.key, f.label]));
@@ -49,4 +49,11 @@ export function findTemplate(db: Pick<Db, 'templates' | 'userTemplates' | 'me'>,
 /** Link to fill a template: built-in ones have their own page; the rest open by id. */
 export function templateHref(x: Pick<ListedTemplate, 't' | 'source'>): string {
   return x.source === 'builtin' ? `/app/drafting/${x.t.id}/` : `/app/drafting/use/?id=${encodeURIComponent(x.t.id)}`;
+}
+
+/** A template matches when every word typed appears in its title or court, and it is in the chosen area. */
+export function templateMatches(t: Pick<DraftTemplate, 'title' | 'court' | 'category'>, q: string, cat: CaseCategory | ''): boolean {
+  if (cat && t.category !== cat) return false;
+  const hay = `${t.title} ${t.court}`.toLowerCase();
+  return q.toLowerCase().split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
 }

@@ -184,7 +184,8 @@ function upgrade(saved: Db): Db {
     ...db,
     courts: [...have.map((c) => courts.find((sc) => sc.id === c.id) ?? c), ...courts.filter((sc) => !have.some((c) => c.id === sc.id))],
     statutes: [...statutes, ...(db.statutes ?? []).filter((s) => !statutes.some((x) => x.id === s.id))],
-    templates: db.templates ?? [...templates],
+    // Built-in templates are read-only, so this release's list replaces the saved copy (new ones reach old saves).
+    templates: [...templates, ...(db.templates ?? []).filter((t) => !templates.some((x) => x.id === t.id))],
     fees: db.fees ?? [],
     tasks: db.tasks ?? [],
     deadlines: db.deadlines ?? [],

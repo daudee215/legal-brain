@@ -12,6 +12,12 @@ export const DRAFTING = {
   'draft.src.mine': { en: 'Yours', ur: 'آپ کا' },
   'draft.src.chamber': { en: 'Chamber', ur: 'چیمبر' },
   'draft.src.alsoPublished': { en: 'Published', ur: 'شائع شدہ' },
+  'draft.search': { en: 'Search templates', ur: 'ٹیمپلیٹس تلاش کریں' },
+  'draft.searchHint': { en: 'Search, e.g. bail, khula, 12(2), execution', ur: 'انگریزی میں تلاش کریں، مثلاً bail، khula، 12(2)' },
+  'draft.area': { en: 'Area of law', ur: 'قانون کا شعبہ' },
+  'draft.allAreas': { en: 'All areas', ur: 'تمام شعبے' },
+  'draft.shown': { en: '{n} of {total} templates', ur: '{total} میں سے {n} ٹیمپلیٹس' },
+  'draft.noMatch': { en: 'No template matches. Try fewer words or another area.', ur: 'کوئی ٹیمپلیٹ نہیں ملا۔ کم الفاظ یا کوئی اور شعبہ آزمائیں۔' },
   'draft.section.builtin': { en: 'Templates', ur: 'ٹیمپلیٹس' },
   'draft.section.own': { en: 'Your templates', ur: 'آپ کے ٹیمپلیٹس' },
   'draft.ownEmpty': {

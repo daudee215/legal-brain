@@ -81,6 +81,16 @@ describe('store', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
+  it('a save from before a template was added still gets that template', () => {
+    const old = JSON.parse(savedSamplePractice());
+    old.db.templates = old.db.templates.filter((x: { id: string }) => x.id === 't-bail');
+    window.localStorage.setItem('lb.db.v1', JSON.stringify(old));
+    const ids = getDb().templates.map((x) => x.id);
+    expect(ids).toContain('t-khula');
+    expect(ids).toContain('t-bail');
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
   it('older saves lose the sample judgments and news they carried', () => {
     const old = JSON.parse(savedSamplePractice());
     old.db.judgments = [{ id: 'j1', title: 'Tariq Bashir v. The State (illustrative)' }];

@@ -241,3 +241,21 @@ test('an app admin publishes a template to all users after confirming; other use
   await expect(other.locator('.legal-sheet')).toContainText('Power of attorney for Sana Iqbal');
   await ctx.close();
 });
+
+test('the 40 built-in templates can be searched and narrowed by area of law', async ({ page }) => {
+  await page.goto('/app/drafting/');
+  await expect(page.getByText('40 of 40 templates')).toBeVisible();
+  await page.getByLabel('Search templates').fill('khula');
+  await expect(page.getByText('1 of 40 templates')).toBeVisible();
+  await page.getByRole('link', { name: 'Suit for Dissolution of Marriage (including Khula)' }).click();
+  await expect(page.getByRole('heading', { name: 'Suit for Dissolution of Marriage (including Khula)' })).toBeVisible();
+  await page.getByLabel('Date of Nikah').fill('2020-03-01');
+  await expect(page.locator('.legal-sheet')).toContainText('married on 2020-03-01');
+  await expect(page.locator('.legal-sheet')).toHaveAttribute('dir', 'auto');
+
+  await page.goto('/app/drafting/');
+  await page.getByLabel('Area of law').selectOption('Family');
+  await expect(page.getByText('4 of 40 templates')).toBeVisible();
+  await page.getByLabel('Search templates').fill('bail');
+  await expect(page.getByText('No template matches.', { exact: false })).toBeVisible();
+});

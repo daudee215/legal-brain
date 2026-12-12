@@ -4,6 +4,7 @@
  * (public/statutes/full/); the few section summaries below only help the Laws page search find the right provision.
  */
 import type { Db } from '../types';
+import { moreTemplates } from './templates';
 import { courts as shippedCourts } from './courts';
 
 export const courts: Db['courts'] = shippedCourts;
@@ -251,4 +252,5 @@ Through
 {{advocate}}
 Advocate High Court`,
   },
+  ...moreTemplates,
 ];

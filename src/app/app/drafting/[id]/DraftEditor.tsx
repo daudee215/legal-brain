@@ -40,10 +40,14 @@ function DraftEditorBody({ id, db }: { id: string; db: Snapshot }) {
       petitioner: pet ?? client?.name ?? '',
       plaintiff: pet ?? client?.name ?? '',
       client: client?.name ?? '',
+      appellant: pet ?? client?.name ?? '',
+      applicant: pet ?? client?.name ?? '',
       defendant: resp ?? '',
       respondents: resp ?? '',
+      respondent: resp ?? '',
       case_title: c.title,
       suit_no: c.caseNo,
+      case_no: c.caseNo,
       advocate: `${member.name}`,
     }));
   }
@@ -124,7 +128,7 @@ function DraftEditorBody({ id, db }: { id: string; db: Snapshot }) {
           </div>
         </form>
         <div className="print-area paper-sheet min-w-0 overflow-x-auto rounded-2xl border border-line bg-white p-6 shadow-sm sm:p-12" data-testid="draft-paper">
-          <div className="legal-sheet mx-auto max-w-[680px] text-[15px] text-ink">{text}</div>
+          <div dir="auto" className="legal-sheet mx-auto max-w-[680px] text-[15px] text-ink">{text}</div>
         </div>
       </div>
       {toast.node}

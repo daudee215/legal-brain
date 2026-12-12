@@ -1,6 +1,6 @@
 'use client';
 
-import { CloudOff, CloudUpload, FilePen, Pencil, Trash2, Upload } from 'lucide-react';
+import { CloudOff, CloudUpload, FilePen, Pencil, Search, Trash2, Upload } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { RoleGate } from '../../../components/shell/RoleGate';
@@ -14,7 +14,7 @@ import { publishTemplate, unpublishTemplate, usePublished } from '../../../lib/c
 import { useLang } from '../../../lib/i18n';
 import { deleteTemplate, updateTemplate } from '../../../lib/mutations';
 import { snapshot, type Snapshot } from '../../../lib/repo';
-import { listAllTemplates, templateHref, type ListedTemplate } from '../../../lib/templates';
+import { listAllTemplates, templateHref, templateMatches, type ListedTemplate } from '../../../lib/templates';
 import { useData } from '../../../lib/useData';
 import { Loading } from '../../../components/ui/Loading';
 import { CASE_CATEGORIES, type CaseCategory, type DraftTemplate } from '../../../types';
@@ -146,8 +146,12 @@ function DraftingPageBody({ db }: { db: Snapshot }) {
   const toast = useToast();
   const [editing, setEditing] = useState<DraftTemplate | null>(null);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
+  const [q, setQ] = useState('');
+  const [cat, setCat] = useState<CaseCategory | ''>('');
   const all = listAllTemplates(db, pub.list);
-  const shipped = all.filter((x) => x.source === 'builtin' || x.source === 'published');
+  const shippedAll = all.filter((x) => x.source === 'builtin' || x.source === 'published');
+  const shipped = shippedAll.filter((x) => templateMatches(x.t, q, cat));
+  const cats = CASE_CATEGORIES.filter((c) => shippedAll.some((x) => x.t.category === c));
   const own = all.filter((x) => x.source === 'mine' || x.source === 'chamber');
 
   const card = (x: ListedTemplate) => (
@@ -227,7 +231,28 @@ function DraftingPageBody({ db }: { db: Snapshot }) {
         <h2 id="shipped-templates" className="mb-3 text-lg font-semibold">
           {t('draft.section.builtin')}
         </h2>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">{shipped.map(card)}</div>
+        <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-soft" aria-hidden />
+            <input type="search" className={`${inputCls} ps-9`} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('draft.searchHint')} aria-label={t('draft.search')} />
+          </div>
+          <select className={`${inputCls} sm:w-48`} value={cat} onChange={(e) => setCat(e.target.value as CaseCategory | '')} aria-label={t('draft.area')}>
+            <option value="">{t('draft.allAreas')}</option>
+            {cats.map((c) => (
+              <option key={c} value={c}>
+                {t(`cat.${c}`, undefined, c)}
+              </option>
+            ))}
+          </select>
+        </div>
+        <p className="mb-3 text-sm text-ink-soft" aria-live="polite">
+          {t('draft.shown', { n: shipped.length, total: shippedAll.length })}
+        </p>
+        {shipped.length ? (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">{shipped.map(card)}</div>
+        ) : (
+          <p className="rounded-xl border border-dashed border-line bg-cream/50 px-4 py-4 text-sm text-ink-soft">{t('draft.noMatch')}</p>
+        )}
       </section>
       {editing && (
         <EditTemplate
