@@ -171,7 +171,8 @@ function isDb(x: unknown): x is Db {
 /**
  * Older saves lack collections added later — fill them so reads never crash.
  * Courts are reference data shipped with the app: a court this release knows is taken from the release (so a
- * corrected name or link reaches old saves), courts added in a later release are appended.
+ * corrected name or link reaches old saves), courts added in a later release are appended. The key statutes are
+ * reference data too, never edited on the device: this release's list, so laws added later reach old saves.
  */
 function upgrade(saved: Db): Db {
   // Saves from older releases also carried sample judgments and news, which are no longer part of the app.
@@ -182,7 +183,7 @@ function upgrade(saved: Db): Db {
   return {
     ...db,
     courts: [...have.map((c) => courts.find((sc) => sc.id === c.id) ?? c), ...courts.filter((sc) => !have.some((c) => c.id === sc.id))],
-    statutes: db.statutes ?? [...statutes],
+    statutes: [...statutes, ...(db.statutes ?? []).filter((s) => !statutes.some((x) => x.id === s.id))],
     templates: db.templates ?? [...templates],
     fees: db.fees ?? [],
     tasks: db.tasks ?? [],

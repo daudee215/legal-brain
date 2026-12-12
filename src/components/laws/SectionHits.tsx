@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
-import { loadFullLaws, searchSections, sectionLabel, type FullLaw } from '../../lib/keySections';
+import { FULL_TEXT_IDS, loadFullLaws, searchSections, sectionLabel, type FullLaw } from '../../lib/keySections';
 import { useLang } from '../../lib/i18n';
 import { Card } from '../ui';
 
@@ -14,16 +14,7 @@ export function SectionHits({ query, lawIds, onCount }: { query: string; lawIds:
 
   useEffect(() => {
     if (wanted && !laws)
-      void loadFullLaws([
-        'constitution-1973',
-        'crpc-1898',
-        'ppc-1860',
-        'cpc-1908',
-        'qso-1984',
-        'limitation-1908',
-        'family-courts-1964',
-        'punjab-rent-2009',
-      ]).then(setLaws);
+      void loadFullLaws(FULL_TEXT_IDS).then(setLaws);
   }, [wanted, laws]);
 
   const hits = useMemo(

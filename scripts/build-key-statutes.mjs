@@ -21,6 +21,18 @@ export const KEY_STATUTES = [
   { id: 'limitation-1908', title: 'Limitation Act, 1908', pdf: 'https://pakistancode.gov.pk/pdffiles/administrator3294e35255f255ea96b3356091fb4844.pdf' },
   { id: 'punjab-rent-2009', title: 'Punjab Rented Premises Act, 2009', pdf: 'https://punjabcode.punjab.gov.pk/uploads/articles/THE_PUNJAB_RENTED_PREMISES_ACT_2009.doc.pdf' },
   { id: 'family-courts-1964', title: 'Family Courts Act, 1964', pdf: 'https://pakistancode.gov.pk/pdffiles/administratorf08eaec19066a65a1b82cb4ad49feb4d.pdf' },
+  { id: 'contract-1872', title: 'Contract Act, 1872', pdf: 'https://pakistancode.gov.pk/pdffiles/administrator8332a6df32386960ac7d81a5cf7aade2.pdf' },
+  { id: 'specific-relief-1877', title: 'Specific Relief Act, 1877', pdf: 'https://pakistancode.gov.pk/pdffiles/administratorf257754bbb3c6863d879492bc8cd8f6e.pdf' },
+  { id: 'tpa-1882', title: 'Transfer of Property Act, 1882', pdf: 'https://pakistancode.gov.pk/pdffiles/administrator77923ce792b475e339e1f46ba0442da3.pdf' },
+  { id: 'succession-1925', title: 'Succession Act, 1925', pdf: 'https://pakistancode.gov.pk/pdffiles/administrator4a6efe2b68e892d437aea98367cf6687.pdf' },
+  { id: 'guardians-1890', title: 'Guardians and Wards Act, 1890', pdf: 'https://pakistancode.gov.pk/pdffiles/administratord265c726d2d564a9377ed7a8e04708ae.pdf' },
+  { id: 'mflo-1961', title: 'Muslim Family Laws Ordinance, 1961', pdf: 'https://pakistancode.gov.pk/pdffiles/administratoreecaf3b490e2d43d2e3b50c0c068b5d7.pdf' },
+  { id: 'court-fees-1870', title: 'Court Fees Act, 1870', pdf: 'https://pakistancode.gov.pk/pdffiles/administrator9d60b89fa3dd51147d677e764c8772e3.pdf' },
+  { id: 'nia-1881', title: 'Negotiable Instruments Act, 1881', pdf: 'https://pakistancode.gov.pk/pdffiles/administrator2bbb145adb573172ec68151f4e70dfb5.pdf' },
+  { id: 'illegal-dispossession-2005', title: 'Illegal Dispossession Act, 2005', pdf: 'https://pakistancode.gov.pk/pdffiles/administrator8af69a2733e5a880a7795e33df01e2e8.pdf' },
+  { id: 'firf-2001', title: 'Financial Institutions (Recovery of Finances) Ordinance, 2001', pdf: 'https://pakistancode.gov.pk/pdffiles/administratorcf20efcd7f792c08850503359c31ce76.pdf' },
+  { id: 'ata-1997', title: 'Anti-Terrorism Act, 1997', pdf: 'https://pakistancode.gov.pk/pdffiles/administrator0c000814bbb1b4188b0855eb6e5dd446.pdf' },
+  { id: 'cnsa-1997', title: 'Control of Narcotic Substances Act, 1997', pdf: 'https://pakistancode.gov.pk/pdffiles/administrator739c7aa745c5afab5decf2e100caf1c5.pdf' },
 ];
 
 const HEAD = /^(\d{1,3}[A-Z]{0,3})\.\s+(.*)$/;
@@ -102,14 +114,16 @@ export function splitSections(lines) {
   const sectionsEnd = schedAt > 0 ? schedAt : body.length;
   const sections = found.map(({ entry, at, rest }, k) => {
     const end = k + 1 < found.length ? found[k + 1].at : sectionsEnd;
-    const title = entry.title.replace(/[.\s]+$/, '');
+    const title = entry.title.replace(/[.:\s]+$/, '');
     const t = title.toLowerCase();
     const first = rest.toLowerCase().startsWith(t) ? rest.slice(t.length).replace(/^[\s.:\-—–]+/, '') : rest;
-    return { no: entry.no, title, text: joinLines(dropHeadings([first, ...body.slice(at + 1, end)])) };
+    return { no: entry.no, title, text: joinLines(dropHeadings([first, ...body.slice(at + 1, end)])).replace(LEAD, '') };
   });
   return schedAt > 0 ? [...sections, ...splitSchedules(body.slice(schedAt))] : sections;
 }
 
+/** A footnote mark ("__ 2 ") or a dash left at the start of a section's text by the PDF layout. */
+const LEAD = /^(?:_{2,}\s*\d{0,3}\s*|[⸺—–-]+\s*)+/;
 const ORDINAL = { FIRST: 1, SECOND: 2, THIRD: 3, FOURTH: 4, FIFTH: 5, SIXTH: 6, SEVENTH: 7, EIGHTH: 8, NINTH: 9 };
 const ROMAN = { I: 1, II: 2, III: 3, IV: 4, V: 5, VI: 6, VII: 7, VIII: 8, IX: 9 };
 const SCHEDULE = /^(?:THE\s+)?(?:(FIRST|SECOND|THIRD|FOURTH|FIFTH|SIXTH|SEVENTH|EIGHTH|NINTH)\s+)?SCHEDULE(?:\s*[–\-—]?\s*([IVX]+))?\b\.?$/i;
@@ -175,7 +189,7 @@ async function main() {
     const sections = splitSections(await pdfText(pdf, getDocument));
     const { toc } = contents(await pdfText(pdf, getDocument));
     if (sections.length < 10) throw new Error(`${s.id}: only ${sections.length} sections found`);
-    fs.writeFileSync(path.join(out, `${s.id}.json`), JSON.stringify({ id: s.id, title: s.title, source: s.pdf, fetchedAt: new Date().toISOString().slice(0, 10), sections }));
+    fs.writeFileSync(path.join(out, `${s.id}.json`), JSON.stringify({ id: s.id, title: s.title, source: s.pdf, fetchedAt: fs.statSync(pdf).mtime.toISOString().slice(0, 10), sections }));
     const empty = sections.filter((x) => !x.text).length;
     console.log(`${s.id}: ${sections.length} of ${toc.length} sections (${empty} with no text)`);
   }

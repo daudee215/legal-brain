@@ -71,6 +71,16 @@ describe('store', () => {
     expect(getMode()).toBe('mine');
   });
 
+  it('a save from before a law was added still gets that law', () => {
+    const old = JSON.parse(savedSamplePractice());
+    old.db.statutes = old.db.statutes.filter((x: { id: string }) => x.id === 'crpc-1898');
+    window.localStorage.setItem('lb.db.v1', JSON.stringify(old));
+    const ids = getDb().statutes.map((x) => x.id);
+    expect(ids).toContain('nia-1881');
+    expect(ids).toContain('crpc-1898');
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
   it('older saves lose the sample judgments and news they carried', () => {
     const old = JSON.parse(savedSamplePractice());
     old.db.judgments = [{ id: 'j1', title: 'Tariq Bashir v. The State (illustrative)' }];

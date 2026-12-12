@@ -1,7 +1,7 @@
 /**
  * The reference library that ships with the app (never uploaded, never part of a backup's practice data):
- * courts, our own fill-in drafting templates, and short plain-English summaries of key statutes.
- * Statute section texts are summaries to help find the right provision — not the official text.
+ * courts, our own fill-in drafting templates, and the key statutes. Every key statute also has its full official text
+ * (public/statutes/full/); the few section summaries below only help the Laws page search find the right provision.
  */
 import type { Db } from '../types';
 import { courts as shippedCourts } from './courts';
@@ -76,6 +76,19 @@ export const statutes: Db['statutes'] = [
       S('22', 'Leave to contest', 'A respondent seeking to contest an eviction application shall apply for leave to contest within the prescribed time.'),
     ],
   },
+  // Full official text only (public/statutes/full/, built by scripts/build-key-statutes.mjs): no summaries of our own.
+  { id: 'contract-1872', title: 'Contract Act', year: 1872, jurisdiction: 'Federal', category: 'Civil', sourceUrl: 'https://pakistancode.gov.pk', sections: [] },
+  { id: 'specific-relief-1877', title: 'Specific Relief Act', year: 1877, jurisdiction: 'Federal', category: 'Civil', sourceUrl: 'https://pakistancode.gov.pk', sections: [] },
+  { id: 'tpa-1882', title: 'Transfer of Property Act', year: 1882, jurisdiction: 'Federal', category: 'Property', sourceUrl: 'https://pakistancode.gov.pk', sections: [] },
+  { id: 'succession-1925', title: 'Succession Act', year: 1925, jurisdiction: 'Federal', category: 'Succession', sourceUrl: 'https://pakistancode.gov.pk', sections: [] },
+  { id: 'guardians-1890', title: 'Guardians and Wards Act', year: 1890, jurisdiction: 'Federal', category: 'Family', sourceUrl: 'https://pakistancode.gov.pk', sections: [] },
+  { id: 'mflo-1961', title: 'Muslim Family Laws Ordinance', year: 1961, jurisdiction: 'Federal', category: 'Family', sourceUrl: 'https://pakistancode.gov.pk', sections: [] },
+  { id: 'court-fees-1870', title: 'Court Fees Act', year: 1870, jurisdiction: 'Federal', category: 'Civil', sourceUrl: 'https://pakistancode.gov.pk', sections: [] },
+  { id: 'nia-1881', title: 'Negotiable Instruments Act', year: 1881, jurisdiction: 'Federal', category: 'Commercial', sourceUrl: 'https://pakistancode.gov.pk', sections: [] },
+  { id: 'illegal-dispossession-2005', title: 'Illegal Dispossession Act', year: 2005, jurisdiction: 'Federal', category: 'Property', sourceUrl: 'https://pakistancode.gov.pk', sections: [] },
+  { id: 'firf-2001', title: 'Financial Institutions (Recovery of Finances) Ordinance', year: 2001, jurisdiction: 'Federal', category: 'Banking', sourceUrl: 'https://pakistancode.gov.pk', sections: [] },
+  { id: 'ata-1997', title: 'Anti-Terrorism Act', year: 1997, jurisdiction: 'Federal', category: 'Criminal', sourceUrl: 'https://pakistancode.gov.pk', sections: [] },
+  { id: 'cnsa-1997', title: 'Control of Narcotic Substances Act', year: 1997, jurisdiction: 'Federal', category: 'Criminal', sourceUrl: 'https://pakistancode.gov.pk', sections: [] },
 ];
 
 export const templates: Db['templates'] = [

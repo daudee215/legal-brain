@@ -14,6 +14,18 @@ export const SHORT_NAMES: Record<string, string[]> = {
   'limitation-1908': ['limitation'],
   'family-courts-1964': ['family'],
   'punjab-rent-2009': ['rent', 'rented', 'tenant', 'landlord'],
+  'contract-1872': ['contract'],
+  'specific-relief-1877': ['sra', 'specific'],
+  'tpa-1882': ['tpa'],
+  'succession-1925': ['succession'],
+  'guardians-1890': ['guardians', 'guardian', 'gwa'],
+  'mflo-1961': ['mflo', 'family'],
+  'court-fees-1870': ['fees', 'court-fees'],
+  'nia-1881': ['nia', 'negotiable'],
+  'illegal-dispossession-2005': ['dispossession'],
+  'firf-2001': ['firf', 'banking'],
+  'ata-1997': ['ata', 'terrorism'],
+  'cnsa-1997': ['cnsa', 'narcotic', 'narcotics'],
 };
 const SHORT_LABEL: Record<string, string> = {
   'constitution-1973': 'Constitution',
@@ -24,7 +36,22 @@ const SHORT_LABEL: Record<string, string> = {
   'limitation-1908': 'Limitation Act',
   'family-courts-1964': 'Family Courts Act',
   'punjab-rent-2009': 'Punjab Rent Act',
+  'contract-1872': 'Contract Act',
+  'specific-relief-1877': 'Specific Relief Act',
+  'tpa-1882': 'TPA',
+  'succession-1925': 'Succession Act',
+  'guardians-1890': 'Guardians and Wards Act',
+  'mflo-1961': 'MFLO',
+  'court-fees-1870': 'Court Fees Act',
+  'nia-1881': 'NI Act',
+  'illegal-dispossession-2005': 'Illegal Dispossession Act',
+  'firf-2001': 'FIRF Ordinance',
+  'ata-1997': 'ATA',
+  'cnsa-1997': 'CNSA',
 };
+
+/** Every law with its full official text in public/statutes/full/. */
+export const FULL_TEXT_IDS = Object.keys(SHORT_LABEL);
 
 /** "Art. 199", "S. 497", or "O. XXXIX" / "Sch. 1" as written. */
 export function sectionLabel(lawId: string, no: string): string {
@@ -64,8 +91,8 @@ export function searchSections(laws: FullLaw[], query: string, limit = 20): Sect
   const numbers: string[] = [];
   const words: string[] = [];
   for (const t of tokens) {
-    const law = Object.entries(SHORT_NAMES).find(([, names]) => names.includes(t));
-    if (law && !['art', 'article', 'order', 'o.'].includes(t)) pickLaws.add(law[0]);
+    const named = Object.entries(SHORT_NAMES).filter(([, names]) => names.includes(t));
+    if (named.length && !['art', 'article', 'order', 'o.'].includes(t)) for (const [id] of named) pickLaws.add(id);
     else if (/^\d{1,3}[a-z]{0,3}$/.test(t)) numbers.push(t);
     else if (!['s', 's.', 'sec', 'sec.', 'section', 'art', 'art.', 'article', 'order', 'o.'].includes(t)) words.push(t);
   }
@@ -97,7 +124,7 @@ export function searchSections(laws: FullLaw[], query: string, limit = 20): Sect
 
 let cache: Promise<FullLaw[]> | null = null;
 
-/** Loads the eight full statutes once per page visit (about 2.5 MB). */
+/** Loads the full statutes once per page visit (about 3.7 MB, less over the wire). */
 export function loadFullLaws(ids: string[]): Promise<FullLaw[]> {
   cache ??= Promise.all(
     ids.map((id) =>
