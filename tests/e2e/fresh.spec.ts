@@ -1,10 +1,10 @@
 import { expect, test } from './fixtures';
+import { INVENTED } from '../fixtures/invented';
 import { ROUTES } from './routes';
 
 /** A brand-new device: nothing saved, no sample practice. Everything shown must be real or the person's own. */
 test.use({ samplePractice: false });
 
-const INVENTED = ['Ayesha Khan', 'Muhammad Usman', 'Khan & Associates', 'Zahid Traders', 'illustrative', 'Illustrative', 'Demo News', 'example.pk'];
 
 test('a fresh device opens an empty dashboard of your own, with nothing invented', async ({ page }) => {
   await page.goto('/app/');
@@ -54,15 +54,15 @@ test('Case Law has no examples tab', async ({ page }) => {
   await expect(page.getByRole('tab', { name: /demo|example/i })).toHaveCount(0);
 });
 
-test('statute pages say the sections are summaries and link to the official code', async ({ page }) => {
+test('key statute pages are the full official text and link to the official PDF', async ({ page }) => {
   await page.goto('/app/laws/');
-  await expect(page.getByText(/Section texts here are short summaries to help you find the right provision/)).toBeVisible();
-  await expect(page.getByRole('link', { name: 'the Pakistan Code' })).toHaveAttribute('href', 'https://pakistancode.gov.pk');
+  await expect(page.getByRole('heading', { name: 'Key statutes, full official text' })).toBeVisible();
   await page.goto('/app/laws/crpc-1898/');
-  await expect(page.getByText(/read the official text before relying on it/)).toBeVisible();
-  await expect(page.getByRole('link', { name: 'the Pakistan Code' })).toHaveAttribute('href', 'https://pakistancode.gov.pk');
+  await expect(page.getByText(/taken from the official Pakistan Code PDF on/)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'official PDF', exact: true })).toHaveAttribute('href', /^https:\/\/pakistancode\.gov\.pk\/.*\.pdf$/);
   await page.goto('/app/laws/punjab-rent-2009/');
-  await expect(page.getByRole('link', { name: 'the Punjab Code' })).toHaveAttribute('href', 'https://punjabcode.punjab.gov.pk');
+  await expect(page.getByText(/taken from the official Punjab Code PDF on/)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'official PDF', exact: true })).toHaveAttribute('href', /^https:\/\/punjabcode\.punjab\.gov\.pk\//);
 });
 
 test('the landing page offers sign-up, not a demo', async ({ page }) => {

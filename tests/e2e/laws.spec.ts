@@ -10,9 +10,11 @@ test('Laws page lists laws from the official codes, searchable and filtered by p
 
   // search narrows both the summaries and the official list; links go to the official site
   await page.getByLabel('Search laws').fill('limitation act 1908');
+  // the federal Act and the Punjab Code's copy of it, each linking to its own official site
   const limitation = list(page).getByRole('listitem').filter({ hasText: /^Limitation Act, 1908/ });
-  await expect(limitation).toHaveCount(1);
+  await expect(limitation).toHaveCount(2);
   await expect(limitation.getByRole('link', { name: /^Open Limitation Act, 1908 on pakistancode\.gov\.pk/ })).toHaveAttribute('href', /^https:\/\/pakistancode\.gov\.pk\/english\//);
+  await expect(limitation.getByRole('link', { name: /^Open Limitation Act, 1908 on punjabcode\.punjab\.gov\.pk/ })).toHaveAttribute('href', /^https:\/\/punjabcode\.punjab\.gov\.pk\//);
 
   // a province shows only that province's code
   await page.getByLabel('Search laws').fill('rent');

@@ -3,12 +3,15 @@ import { expect, test } from './fixtures';
 test('Case Law lists judgments from every court and a search narrows them', async ({ page }) => {
   await page.goto('/app/case-law/');
   await expect(page.getByRole('tab', { name: /All courts \([\d,]+\)/ })).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByRole('tab', { name: 'Supreme Court (1,365)' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: /Supreme Court \([\d,]+\)/ })).toBeVisible();
   await expect(page.getByRole('tab', { name: /Sindh High Court \([\d,]+\)/ })).toBeVisible();
   await expect(page.getByText(/^[\d,]+ judgments$/)).toBeVisible();
   await page.getByLabel('Search judgments').fill('Muhammad Shoaib 1290');
-  await expect(page.getByText('1 judgment', { exact: true })).toBeVisible();
-  await page.getByRole('link', { name: 'Muhammad Shoaib v. The State & another' }).click();
+  // the search also reads inside every judgment, so others that mention these words follow; the match comes first
+  await expect(page.getByText(/^\d+ judgments? /).or(page.getByText(/^\d+ judgments?$/)).first()).toBeVisible();
+  const first = page.getByRole('main').getByRole('link', { name: /^Muhammad Shoaib v\. The State/ }).first();
+  await expect(first).toHaveText(/Muhammad Shoaib v\. The State & another/);
+  await first.click();
   await expect(page).toHaveURL(/\/app\/case-law\/read\/\?id=sc-crl-p-l-a-1290-2021/);
   await expect(page.getByRole('heading', { name: 'Muhammad Shoaib v. The State & another' })).toBeVisible();
   await expect(page.getByText('Decided 6 Dec 2021')).toBeVisible();
