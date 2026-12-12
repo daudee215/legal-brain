@@ -2,6 +2,7 @@
 
 import { Calculator, ClipboardList, Hourglass } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { CourtFeeCalculator } from '../../../components/deadlines/CourtFeeCalculator';
 import { LimitationCalculator } from '../../../components/deadlines/LimitationCalculator';
 import { tabFromUrl } from '../../../components/shell/Redirect';
 import { Notice, PageHeader } from '../../../components/ui';
@@ -12,7 +13,7 @@ import { TasksView } from './TasksView';
 const TABS = [
   { id: 'tasks', label: 'Tasks', icon: ClipboardList },
   { id: 'deadlines', label: 'Limitation deadlines', icon: Hourglass },
-  { id: 'calculator', label: 'Limitation calculator', icon: Calculator },
+  { id: 'calculator', label: 'Calculators', icon: Calculator },
 ] as const;
 type Tab = (typeof TABS)[number]['id'];
 const IDS = TABS.map((x) => x.id);
@@ -58,6 +59,7 @@ export default function DeadlinesAndTasksPage() {
         <>
           <Notice>{tr('tasks.calcNotice')}</Notice>
           <LimitationCalculator />
+          <CourtFeeCalculator />
         </>
       )}
     </>

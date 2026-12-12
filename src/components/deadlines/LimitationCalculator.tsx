@@ -4,7 +4,7 @@ import { Calculator } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Card, CardTitle, inputCls } from '../ui';
 import { formatDate, todayKey, weekday } from '../../lib/dates';
-import { limitationDeadline, REMEDIES } from '../../lib/limitation';
+import { limitationDeadline, periodLabel, REMEDIES } from '../../lib/limitation';
 
 /** Work out the last date to file from an order date (lives on the Deadlines & Tasks page). */
 export function LimitationCalculator() {
@@ -30,20 +30,24 @@ export function LimitationCalculator() {
           <select className={inputCls} value={remedy} onChange={(e) => setRemedy(e.target.value)}>
             {REMEDIES.map((x) => (
               <option key={x.id} value={x.id}>
-                {x.label} — {x.days} days
+                {x.label} — {periodLabel(x)}
               </option>
             ))}
           </select>
-          <span className="mt-1 block text-xs text-ink-soft">{r.basis}</span>
+          <span className="mt-1 block text-xs text-ink-soft">
+            {r.basis} · Runs from: {r.from}
+          </span>
         </label>
         <label className="block text-sm">
-          <span className="mb-1 block font-medium">Date of order / decree</span>
+          <span className="mb-1 block font-medium">Date the period starts</span>
           <input type="date" className={inputCls} value={order} onChange={(e) => setOrder(e.target.value)} />
         </label>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">Days spent obtaining copies (s.12)</span>
-          <input type="number" min={0} max={365} className={inputCls} value={copy} onChange={(e) => setCopy(e.target.value)} />
-        </label>
+        {r.copies && (
+          <label className="block text-sm">
+            <span className="mb-1 block font-medium">Days spent obtaining copies (s.12)</span>
+            <input type="number" min={0} max={365} className={inputCls} value={copy} onChange={(e) => setCopy(e.target.value)} />
+          </label>
+        )}
       </div>
       {result && (
         <div className="mt-6 rounded-2xl bg-night p-6 text-ivory">

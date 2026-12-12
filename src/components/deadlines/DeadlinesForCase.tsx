@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { formatDate, todayKey } from '../../lib/dates';
 import { addDeadline, computeDeadline, deleteDeadline, markFiled, sortByUrgency, updateDeadline, type DeadlineInfo, type DeadlineStatus } from '../../lib/deadlines';
-import { REMEDIES } from '../../lib/limitation';
+import { periodLabel, REMEDIES } from '../../lib/limitation';
 import { useLang } from '../../lib/i18n';
 import { can } from '../../lib/permissions';
 import { getDb } from '../../lib/store';
@@ -111,7 +111,7 @@ export function DeadlineCard({
             </div>
           </dl>
           <p className="mt-2 text-[11px] text-ink-soft">
-            {info.remedy.days} days · {info.basis}
+            {periodLabel(info.remedy)} · {info.basis}
             {d.note ? ` · ${d.note}` : ''}
           </p>
         </div>
@@ -260,7 +260,7 @@ function DeadlineEditModal({ d, cases, onClose, onDone }: { d: Deadline; cases: 
           <select className={inputCls} value={form.remedyId} onChange={set('remedyId')}>
             {REMEDIES.map((r) => (
               <option key={r.id} value={r.id}>
-                {r.label} — {r.days} days
+                {r.label} — {periodLabel(r)}
               </option>
             ))}
           </select>
@@ -323,7 +323,7 @@ export function DeadlineForm({ cases, caseId, onDone }: { cases: Case[]; caseId?
         <select className={`${inputCls} mt-1`} value={form.remedyId} onChange={set('remedyId')}>
           {REMEDIES.map((r) => (
             <option key={r.id} value={r.id}>
-              {r.label} — {r.days} days
+              {r.label} — {periodLabel(r)}
             </option>
           ))}
         </select>

@@ -97,7 +97,7 @@ test('the Dashboard has the monthly practice report', async ({ page }) => {
 
 test('old Tools, Deadlines and Studio links land on their new pages', async ({ page }) => {
   await page.goto('/app/tools/');
-  await expect(page.getByRole('tab', { name: 'Limitation calculator' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'Calculators' })).toHaveAttribute('aria-selected', 'true');
   await page.goto('/app/deadlines/');
   await expect(page.getByRole('tab', { name: 'Limitation deadlines' })).toHaveAttribute('aria-selected', 'true');
   await page.goto('/app/studio/');

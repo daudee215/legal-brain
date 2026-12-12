@@ -87,7 +87,7 @@ test('a judgment from Pakistan Case Law retains its citation, court and source',
   const link = page.getByRole('link', { name: 'Nasira Ashfaq v. Director General Safe Cities Authority, Punjab' });
   await expect(link).toBeVisible();
   await link.click();
-  await expect(page).toHaveURL(/id=pcl-235254$/);
+  await expect(page).toHaveURL(/id=pcl-235254(&|$)/); // &find=… when the words were found inside the text
   await expect(page.getByRole('heading', { name: 'Nasira Ashfaq v. Director General Safe Cities Authority, Punjab' })).toBeVisible();
   await expect(page.getByText('Lahore High Court', { exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Read on Pakistan Case Law' })).toHaveAttribute('href', /pakistancaselaw\.com\/case\/235254\//);

@@ -44,8 +44,10 @@ import { SMART } from './i18n-search';
 import { INSIGHTS } from './i18n-insights';
 import { FIRST_STEPS } from './i18n-firststeps';
 import { WORK } from './i18n-work';
+import { FEES } from './i18n-fees';
 
 export const DICT = {
+  ...FEES,
   ...ASSISTANT,
   ...SMART,
   ...INSIGHTS,
