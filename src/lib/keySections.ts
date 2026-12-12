@@ -26,6 +26,26 @@ export const SHORT_NAMES: Record<string, string[]> = {
   'firf-2001': ['firf', 'banking'],
   'ata-1997': ['ata', 'terrorism'],
   'cnsa-1997': ['cnsa', 'narcotic', 'narcotics'],
+  'stamp-1899': ['stamp'],
+  'police-order-2002': ['police-order'],
+  'peca-2016': ['peca', 'cyber'],
+  'juvenile-2018': ['juvenile', 'jjsa'],
+  'corruption-1947': ['corruption'],
+  'punjab-arms-1965': ['arms'],
+  'punjab-women-2016': ['ppwava'],
+  'arbitration-1940': ['arbitration'],
+  'easements-1882': ['easements', 'easement'],
+  'partition-1893': ['partition'],
+  'punjab-partition-2012': ['partition'],
+  'punjab-preemption-1991': ['pre-emption', 'preemption'],
+  'punjab-land-revenue-1967': ['land-revenue', 'plra'],
+  'punjab-tenancy-1887': ['tenancy'],
+  'punjab-civil-courts-1962': ['civil-courts'],
+  'punjab-adr-2019': ['adr'],
+  'punjab-consumer-2005': ['consumer'],
+  'shariat-application-1962': ['shariat'],
+  'civil-servants-1973': ['servants'],
+  'companies-2017': ['companies'],
 };
 const SHORT_LABEL: Record<string, string> = {
   'constitution-1973': 'Constitution',
@@ -48,6 +68,26 @@ const SHORT_LABEL: Record<string, string> = {
   'firf-2001': 'FIRF Ordinance',
   'ata-1997': 'ATA',
   'cnsa-1997': 'CNSA',
+  'stamp-1899': 'Stamp Act',
+  'police-order-2002': 'Police Order',
+  'peca-2016': 'PECA',
+  'juvenile-2018': 'Juvenile Justice Act',
+  'corruption-1947': 'Prevention of Corruption Act',
+  'punjab-arms-1965': 'Arms Ordinance',
+  'punjab-women-2016': 'Women Protection Act',
+  'arbitration-1940': 'Arbitration Act',
+  'easements-1882': 'Easements Act',
+  'partition-1893': 'Partition Act',
+  'punjab-partition-2012': 'Punjab Partition Act',
+  'punjab-preemption-1991': 'Pre-emption Act',
+  'punjab-land-revenue-1967': 'Land Revenue Act',
+  'punjab-tenancy-1887': 'Tenancy Act',
+  'punjab-civil-courts-1962': 'Civil Courts Ordinance',
+  'punjab-adr-2019': 'ADR Act',
+  'punjab-consumer-2005': 'Consumer Protection Act',
+  'shariat-application-1962': 'Shariat Application Act',
+  'civil-servants-1973': 'Civil Servants Act',
+  'companies-2017': 'Companies Act',
 };
 
 /** Every law with its full official text in public/statutes/full/. */
@@ -124,7 +164,7 @@ export function searchSections(laws: FullLaw[], query: string, limit = 20): Sect
 
 let cache: Promise<FullLaw[]> | null = null;
 
-/** Loads the full statutes once per page visit (about 3.7 MB, less over the wire). */
+/** Loads the full statutes once per page visit (about 5.8 MB, less over the wire). */
 export function loadFullLaws(ids: string[]): Promise<FullLaw[]> {
   cache ??= Promise.all(
     ids.map((id) =>

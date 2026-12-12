@@ -10,6 +10,7 @@ export const ROUTES = [
   '/app/laws/',
   '/app/laws/crpc-1898/',
   '/app/laws/nia-1881/',
+  '/app/laws/punjab-preemption-1991/',
   '/app/case-law/',
   '/app/case-law/read/?id=sc-crl-p-l-a-1290-2021',
   '/app/cause-list/',

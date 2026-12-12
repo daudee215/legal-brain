@@ -48,7 +48,7 @@ describe('the full-text laws', () => {
     expect(statutes.map((s) => s.id).sort()).toEqual([...FULL_TEXT_IDS].sort());
     for (const law of laws) {
       expect(SHORT_NAMES[law.id]?.length, law.id).toBeGreaterThan(0);
-      expect(law.sections.length, law.id).toBeGreaterThanOrEqual(10);
+      expect(law.sections.length, law.id).toBeGreaterThanOrEqual(7); // the Shariat Application Act has 7 sections
       expect(law.sections.filter((s) => !s.text).length, law.id).toBeLessThanOrEqual(3); // the CPC's 3 empty schedule entries
       expect((law as FullLaw & { source: string }).source, law.id).toMatch(/^https:\/\/(pakistancode\.gov\.pk|punjabcode\.punjab\.gov\.pk)\//);
     }
@@ -61,6 +61,25 @@ describe('the full-text laws', () => {
     expect(first('specific 42')).toMatchObject({ lawId: 'specific-relief-1877', no: '42' });
     expect(first('succession certificate application')?.lawId).toBe('succession-1925');
     expect(first('firf leave to defend')).toMatchObject({ lawId: 'firf-2001', no: '10' });
+  });
+  it('has 40 laws, and finds sections in the 20 added in December', () => {
+    expect(laws).toHaveLength(40);
+    expect(first('pre-emption 13')).toMatchObject({ lawId: 'punjab-preemption-1991', title: 'Demand of pre-emption' });
+    expect(first('stamp 35')).toMatchObject({ lawId: 'stamp-1899', no: '35' });
+    expect(first('peca 20')).toMatchObject({ lawId: 'peca-2016', title: 'Offences against dignity of a natural person' });
+    expect(first('juvenile bail')?.lawId).toBe('juvenile-2018');
+    expect(first('plra 172')?.title).toBe('Exclusion of jurisdiction of Civil Courts in matters within the jurisdiction of Revenue Officers');
+  });
+  it('keeps schedules and the CPC forms as their own entries', () => {
+    const law = (id: string) => laws.find((l) => l.id === id)!;
+    expect(law('stamp-1899').sections.find((x) => x.no === 'Sch. 1')?.text).toMatch(/ACKNOWLEDGMENT/i);
+    expect(law('cpc-1908').sections.filter((x) => x.no.startsWith('App. ')).map((x) => x.no)).toEqual(
+      ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'].map((x) => `App. ${x}`),
+    );
+    for (const l of laws) {
+      const nos = l.sections.map((x) => x.no);
+      expect(new Set(nos).size, l.id).toBe(nos.length); // no section or schedule twice
+    }
   });
   it('a short name shared by two laws searches both', () => {
     const hits = searchSections(laws, 'family polygamy');

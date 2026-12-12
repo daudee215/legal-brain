@@ -33,6 +33,26 @@ export const KEY_STATUTES = [
   { id: 'firf-2001', title: 'Financial Institutions (Recovery of Finances) Ordinance, 2001', pdf: 'https://pakistancode.gov.pk/pdffiles/administratorcf20efcd7f792c08850503359c31ce76.pdf' },
   { id: 'ata-1997', title: 'Anti-Terrorism Act, 1997', pdf: 'https://pakistancode.gov.pk/pdffiles/administrator0c000814bbb1b4188b0855eb6e5dd446.pdf' },
   { id: 'cnsa-1997', title: 'Control of Narcotic Substances Act, 1997', pdf: 'https://pakistancode.gov.pk/pdffiles/administrator739c7aa745c5afab5decf2e100caf1c5.pdf' },
+  { id: 'stamp-1899', title: 'Stamp Act, 1899 (as applied in Punjab)', pdf: 'https://punjabcode.punjab.gov.pk/uploads/articles/stamp-act-1899-doc1-doc-doc-pdf1.pdf' },
+  { id: 'police-order-2002', title: 'Police Order, 2002', pdf: 'https://pakistancode.gov.pk/pdffiles/administrator91032d4ee5bd880388b96d54d5540865.pdf' },
+  { id: 'peca-2016', title: 'Prevention of Electronic Crimes Act, 2016', pdf: 'https://pakistancode.gov.pk/pdffiles/administrator6a061efe0ed5bd153fa8b79b8eb4cba7.pdf' },
+  { id: 'juvenile-2018', title: 'Juvenile Justice System Act, 2018', pdf: 'https://pakistancode.gov.pk/pdffiles/administrator01c49d3cff67abf97e39c2e1d6dacc43.pdf' },
+  { id: 'corruption-1947', title: 'Prevention of Corruption Act, 1947', pdf: 'https://pakistancode.gov.pk/pdffiles/administrator6b1051bf89aaeb5e9afc3cf2b141fc0b.pdf' },
+  { id: 'punjab-arms-1965', title: 'Punjab Arms Ordinance, 1965', pdf: 'https://punjabcode.punjab.gov.pk/uploads/articles/28-punjab-arms-ordinance-1965-xx-of-1965-doc-pdf.pdf' },
+  { id: 'punjab-women-2016', title: 'Punjab Protection of Women against Violence Act, 2016', pdf: 'https://punjabcode.punjab.gov.pk/uploads/articles/punjab-protection-of-women-against-violence-act-2016-pdf2.pdf' },
+  { id: 'arbitration-1940', title: 'Arbitration Act, 1940', pdf: 'https://pakistancode.gov.pk/pdffiles/administrator0a802e3468735238090ceede22ccfd11.pdf' },
+  { id: 'easements-1882', title: 'Easements Act, 1882', pdf: 'https://pakistancode.gov.pk/pdffiles/administrator60670d614d75e2e43264070cfeefe0cb.pdf' },
+  { id: 'partition-1893', title: 'Partition Act, 1893', pdf: 'https://pakistancode.gov.pk/pdffiles/administrator32d19e5c21e9875c8aa6e9e234f86153.pdf' },
+  { id: 'punjab-partition-2012', title: 'Punjab Partition of Immovable Property Act, 2012', pdf: 'https://punjabcode.punjab.gov.pk/uploads/articles/PUNJAB_PARTITION_OF_IMMOVABLE_PROPERTY_ACT%2C_2012.doc.pdf' },
+  { id: 'punjab-preemption-1991', title: 'Punjab Pre-emption Act, 1991', pdf: 'https://punjabcode.punjab.gov.pk/uploads/articles/THE_PUNJAB_PRE-EMPTION_ACT%2C_1991.doc.pdf' },
+  { id: 'punjab-land-revenue-1967', title: 'Punjab Land Revenue Act, 1967', pdf: 'https://punjabcode.punjab.gov.pk/uploads/articles/punjab-land-revenue-act-1967-pdf.pdf' },
+  { id: 'punjab-tenancy-1887', title: 'Punjab Tenancy Act, 1887', pdf: 'https://punjabcode.punjab.gov.pk/uploads/articles/THE_PUNJAB_TENANCY_ACT%2C_18871.pdf' },
+  { id: 'punjab-civil-courts-1962', title: 'Punjab Civil Courts Ordinance, 1962', pdf: 'https://punjabcode.punjab.gov.pk/uploads/articles/punjab-civil-courts-ordinance-1962-pdf.pdf' },
+  { id: 'punjab-adr-2019', title: 'Punjab Alternate Dispute Resolution Act, 2019', pdf: 'https://punjabcode.punjab.gov.pk/uploads/articles/punjab-alternate-dispute-resolution-act-2019-docx2-pdf.pdf' },
+  { id: 'punjab-consumer-2005', title: 'Punjab Consumer Protection Act, 2005', pdf: 'https://punjabcode.punjab.gov.pk/uploads/articles/the_punjab_consumer_protection_act_2005-pdf.pdf' },
+  { id: 'shariat-application-1962', title: 'West Pakistan Muslim Personal Law (Shariat) Application Act, 1962', pdf: 'https://punjabcode.punjab.gov.pk/uploads/articles/west-pakistan-muslim-personal-law-shariat-application-act-1962-pdf.pdf' },
+  { id: 'civil-servants-1973', title: 'Civil Servants Act, 1973', pdf: 'https://pakistancode.gov.pk/pdffiles/administrator09f6f0996bae74d218dd6d1ecedd0318.pdf' },
+  { id: 'companies-2017', title: 'Companies Act, 2017', pdf: 'https://pakistancode.gov.pk/pdffiles/administrator89de324eeaa53c96ff701820d2e007e4.pdf' },
 ];
 
 const HEAD = /^(\d{1,3}[A-Z]{0,3})\.\s+(.*)$/;
@@ -117,18 +137,25 @@ export function splitSections(lines) {
     const title = entry.title.replace(/[.:\s]+$/, '');
     const t = title.toLowerCase();
     const first = rest.toLowerCase().startsWith(t) ? rest.slice(t.length).replace(/^[\s.:\-—–]+/, '') : rest;
-    return { no: entry.no, title, text: joinLines(dropHeadings([first, ...body.slice(at + 1, end)])).replace(LEAD, '') };
+    const text = joinLines(dropHeadings([first, ...body.slice(at + 1, end)])).replace(LEAD, '');
+    // A heading that wrapped onto the next line: "…within the jurisdiction" + "of Revenue Officers.– (1) …".
+    const wrap = !first && text.match(WRAPPED);
+    return wrap ? { no: entry.no, title: `${title} ${wrap[1]}`, text: text.slice(wrap[0].length) } : { no: entry.no, title, text };
   });
   return schedAt > 0 ? [...sections, ...splitSchedules(body.slice(schedAt))] : sections;
 }
 
+const WRAPPED = /^([a-z][^.\n(]{0,80}?)\.\s?[–—-]+\s*/;
 /** A footnote mark ("__ 2 ") or a dash left at the start of a section's text by the PDF layout. */
 const LEAD = /^(?:_{2,}\s*\d{0,3}\s*|[⸺—–-]+\s*)+/;
 const ORDINAL = { FIRST: 1, SECOND: 2, THIRD: 3, FOURTH: 4, FIFTH: 5, SIXTH: 6, SEVENTH: 7, EIGHTH: 8, NINTH: 9 };
 const ROMAN = { I: 1, II: 2, III: 3, IV: 4, V: 5, VI: 6, VII: 7, VIII: 8, IX: 9 };
-const SCHEDULE = /^(?:THE\s+)?(?:(FIRST|SECOND|THIRD|FOURTH|FIFTH|SIXTH|SEVENTH|EIGHTH|NINTH)\s+)?SCHEDULE(?:\s*[–\-—]?\s*([IVX]+))?\b\.?$/i;
+// "THE SECOND SCHEDULE", "SCHEDULE II", and with an amendment bracket "[SCHEDULE 1" (the Stamp Act's duties).
+const SCHEDULE = /^\[?(?:THE\s+)?(?:(FIRST|SECOND|THIRD|FOURTH|FIFTH|SIXTH|SEVENTH|EIGHTH|NINTH)\s+)?SCHEDULE(?:\s*[–\-—]?\s*([IVX]+|\d{1,2}))?\b\.?$/i;
 const CONTD = /contd/i;
 const ORDER = /^ORDER\s+([IVXL]+[A-Z]?)\.?$/;
+/** The CPC's forms: "APPENDIX A" then "PLEADINGS". */
+const APPENDIX = /^APPENDIX\s+([A-H])$/;
 const dropHeadings = (lines) =>
   lines.filter((l) => l && !/^(?:CHAPTER|PART|SCHEDULE)\b/i.test(l) && !(l.length > 6 && l === l.toUpperCase() && /[A-Z]{4}/.test(l)));
 const titleCase = (s) => s.toLowerCase().replace(/(^|[\s(-])([a-z])/g, (_, a, b) => a + b.toUpperCase()).replace(/[.\s]+$/, '');
@@ -137,12 +164,23 @@ const titleCase = (s) => s.toLowerCase().replace(/(^|[\s(-])([a-z])/g, (_, a, b)
 export function splitSchedules(lines) {
   const parts = [];
   let cur = null;
+  let last = 0;
   for (const [i, line] of lines.entries()) {
-    const s = !CONTD.test(line) && line.match(SCHEDULE);
+    // A heading is in capitals; "Fifth Schedule" in a table cell (the Companies Act's classification) is text.
+    const s = !CONTD.test(line) && line === line.toUpperCase() && line.match(SCHEDULE);
     const o = line.match(ORDER);
-    if (s) {
-      const n = ORDINAL[(s[1] ?? '').toUpperCase()] ?? ROMAN[(s[2] ?? '').toUpperCase()] ?? parts.filter((p) => p.no.startsWith('Sch.')).length + 1;
-      cur = { no: `Sch. ${n}`, title: lines[i + 1] && !ORDER.test(lines[i + 1]) && !SCHEDULE.test(lines[i + 1]) ? `Schedule ${n}: ${titleCase(lines[i + 1])}` : `Schedule ${n}`, lines: [] };
+    const a = line.match(APPENDIX);
+    const named = s && (ORDINAL[(s[1] ?? '').toUpperCase()] ?? ROMAN[(s[2] ?? '').toUpperCase()] ?? (Number(s[2]) || 0));
+    const n = s && (named || last + 1);
+    // Schedules only count upwards, and a bare "SCHEDULE" after a numbered one (the property schedule printed in
+    // the CPC's mortgage forms) is text of the current part.
+    if (s && cur && (n <= last || (!named && last > 0))) cur.lines.push(line);
+    else if (a && cur) {
+      cur = { no: `App. ${a[1]}`, title: `Appendix ${a[1]}: ${titleCase(lines[i + 1] ?? '')}`.replace(/:\s*$/, ''), lines: [], skip: 1 };
+      parts.push(cur);
+    } else if (s) {
+      last = n;
+      cur ={ no: `Sch. ${n}`, title: lines[i + 1] && !ORDER.test(lines[i + 1]) && !SCHEDULE.test(lines[i + 1]) ? `Schedule ${n}: ${titleCase(lines[i + 1])}` : `Schedule ${n}`, lines: [] };
       parts.push(cur);
     } else if (o) {
       cur = { no: `O. ${o[1]}`, title: titleCase(lines[i + 1] ?? `Order ${o[1]}`), lines: [], skip: 1 };
@@ -188,7 +226,8 @@ async function main() {
     await download(s.pdf, pdf);
     const sections = splitSections(await pdfText(pdf, getDocument));
     const { toc } = contents(await pdfText(pdf, getDocument));
-    if (sections.length < 10) throw new Error(`${s.id}: only ${sections.length} sections found`);
+    // A short law (the Prevention of Corruption Act has 9 sections) passes when most of its contents were found.
+    if (sections.length < Math.min(10, Math.ceil(toc.length * 0.85))) throw new Error(`${s.id}: only ${sections.length} of ${toc.length} sections found`);
     fs.writeFileSync(path.join(out, `${s.id}.json`), JSON.stringify({ id: s.id, title: s.title, source: s.pdf, fetchedAt: fs.statSync(pdf).mtime.toISOString().slice(0, 10), sections }));
     const empty = sections.filter((x) => !x.text).length;
     console.log(`${s.id}: ${sections.length} of ${toc.length} sections (${empty} with no text)`);

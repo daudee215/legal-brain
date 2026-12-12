@@ -19,4 +19,14 @@ describe('linking stored judgments to newly added laws', () => {
       ['court-fees-1870', 'firf-2001', 'guardians-1890', 'illegal-dispossession-2005', 'nia-1881', 'succession-1925'],
     );
   });
+  it("links the federal Civil Servants Act, not a province's own", () => {
+    expect(relink({ id: 'x', statutesCited: [] }, 'section 9 of the Punjab Civil Servants Act, 1974').statutesCited).toEqual([]);
+    expect(relink({ id: 'x', statutesCited: [] }, 'section 9 of the Civil Servants Act, 1973').statutesCited).toEqual(['civil-servants-1973']);
+  });
+  it('knows the Punjab land laws', () => {
+    const text = 'Punjab Pre-emption Act, 1991; West Pakistan Land Revenue Act, 1967; Punjab Tenancy Act, 1887; Stamp Act, 1899';
+    expect(relink({ id: 'x', statutesCited: [] }, text).statutesCited.sort()).toEqual(
+      ['punjab-land-revenue-1967', 'punjab-preemption-1991', 'punjab-tenancy-1887', 'stamp-1899'],
+    );
+  });
 });
