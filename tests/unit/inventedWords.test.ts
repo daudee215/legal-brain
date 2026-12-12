@@ -1,10 +1,12 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { INVENTED } from '../fixtures/invented';
 import { savedSamplePractice } from '../fixtures/samplePractice';
 
+/** Every data file under dir; none when the folder is absent (cause lists are fetched at deploy time, not committed). */
 function files(dir: string): string[] {
+  if (!existsSync(dir)) return [];
   return readdirSync(dir).flatMap((n) => {
     const p = join(dir, n);
     return statSync(p).isDirectory() ? files(p) : /\.(json|txt|html)$/.test(n) ? [p] : [];
