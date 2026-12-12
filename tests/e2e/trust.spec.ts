@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from './fixtures';
 
 /** Public pages and the main app pages a visitor or lawyer sees. */
-const PAGES = ['/', '/signup/', '/login/', '/terms/', '/privacy/', '/cookies/', '/refunds/', '/app/', '/app/cases/', '/app/documents/', '/app/case-law/', '/app/laws/', '/app/tasks/', '/app/library/', '/app/drafting/', '/app/drafting/new/', '/app/assistant/'];
+const PAGES = ['/', '/start/', '/signup/', '/login/', '/terms/', '/privacy/', '/cookies/', '/refunds/', '/app/', '/app/cases/', '/app/documents/', '/app/case-law/', '/app/laws/', '/app/tasks/', '/app/library/', '/app/drafting/', '/app/drafting/new/', '/app/assistant/'];
 
 for (const path of PAGES) {
   test(`${path} talks to no other website`, async ({ page }) => {

@@ -43,7 +43,13 @@ export function buildSamplePractice(today: string = todayKey()): Db {
     {
       id: 'k1', chamberId: 'ch1', caseNo: 'Crl. Misc. 4521-B/2026', title: 'Muhammad Usman v. The State', category: 'Criminal',
       courtId: 'lhc', judge: 'Hon. Judge (Single Bench-IV)', stage: 'Arguments on bail', status: 'pending', filedOn: k(-40),
-      nextHearing: d(0, '09:00'), clientId: 'c1', assignedTo: ['m1', 'm2'],
+      nextHearing: d(0, '09:00'), clientId: 'c1', assignedTo: ['m1', 'm2'], fileNo: '2026/014',
+      work: [
+        { id: 'w1', date: k(-36), minutes: 90, note: 'Drafted bail petition and grounds', by: 'm2' },
+        { id: 'w2', date: k(-21), minutes: 45, note: 'Conference with client on police report', by: 'm1' },
+        { id: 'w3', date: k(-8), minutes: 150, note: 'Research on bail in non-prohibitory offences; case law brief', by: 'm2' },
+        { id: 'w4', date: k(-7), minutes: 120, note: 'Arguments before the court (part heard)', by: 'm1' },
+      ],
       hearings: [h(-35, 'Notice issued to the State; record requisitioned.', -20), h(-20, 'Report of police not received; adjourned.', -7), h(-7, 'Partial arguments heard; adjourned for remaining arguments.', 0)],
     },
     {
