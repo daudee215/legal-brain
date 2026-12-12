@@ -34,7 +34,12 @@ jobs:
           path: .cache/search-model
           key: search-model-${{ hashFiles('scripts/search-model.mjs') }}
       # The same build as the deploy, without fetching cause lists (no test reads them) and without locking the
-      # judgment texts (the tests open them).
+      # judgment texts (the tests open them). The live site always has a cause-list index, and the app asks for it
+      # on every page: an empty one stands in, so the browser logs no "404 Not Found".
+      - name: Empty cause-list index
+        run: |
+          mkdir -p public/cause-lists
+          [ -f public/cause-lists/index.json ] || echo '{"generatedAt":"1970-01-01T00:00:00.000Z","files":[]}' > public/cause-lists/index.json
       - run: npm run build
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
