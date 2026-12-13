@@ -24,6 +24,17 @@ describe('locked judgment texts', () => {
     expect(JSON.parse(await unlockText(locked, b64(key)))).toEqual(TEXT);
   });
 
+  it('files are compressed before they are locked, and older uncompressed files still open', async () => {
+    const key = await judgmentKey(MASTER, 'shc-1');
+    const long = { ...TEXT, body: Array.from({ length: 200 }, (_, i) => `Paragraph ${i}: the petitioner is admitted to bail.`) };
+    const v2 = await lockJson(key, JSON.stringify(long));
+    const v1 = await lockJson(key, JSON.stringify(long), 1);
+    expect(v2.lock).toBe(2);
+    expect(v2.ct.length).toBeLessThan(v1.ct.length / 4);
+    expect(JSON.parse(await unlockText(v2, b64(key)))).toEqual(long);
+    expect(JSON.parse(await unlockText(v1, b64(key)))).toEqual(long);
+  });
+
   it('a key opens only its own judgment', async () => {
     const locked = await lockJson(await judgmentKey(MASTER, 'shc-1'), JSON.stringify(TEXT));
     await expect(unlockText(locked, b64(await judgmentKey(MASTER, 'shc-2')))).rejects.toThrow();

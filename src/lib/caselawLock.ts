@@ -10,16 +10,22 @@ export interface LockedFile {
 
 export function isLocked(x: unknown): x is LockedFile {
   const o = x as Partial<LockedFile> | null;
-  return !!o && typeof o === 'object' && o.lock === 1 && typeof o.iv === 'string' && typeof o.ct === 'string';
+  return !!o && typeof o === 'object' && (o.lock === 1 || o.lock === 2) && typeof o.iv === 'string' && typeof o.ct === 'string';
 }
 
 const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+
+/** Version 2 files are gzipped before they are encrypted (about a third of the size on the site). */
+async function gunzip(bytes: ArrayBuffer): Promise<string> {
+  const stream = new Response(bytes).body!.pipeThrough(new DecompressionStream('gzip'));
+  return new Response(stream).text();
+}
 
 /** Decrypt a locked file with its 32-byte key (base64). Throws when the key is wrong or the file was changed. */
 export async function unlockText(locked: LockedFile, keyB64: string): Promise<string> {
   const key = await crypto.subtle.importKey('raw', unb64(keyB64), 'AES-GCM', false, ['decrypt']);
   const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(locked.iv) }, key, unb64(locked.ct));
-  return new TextDecoder().decode(pt);
+  return locked.lock === 2 ? gunzip(pt) : new TextDecoder().decode(pt);
 }
 
 export type LockReason = 'signed_out' | 'limit' | 'not_ready' | 'offline';
