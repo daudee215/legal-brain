@@ -99,3 +99,36 @@ export function islamabadCourtFee(value: number, kind: FeeKind): CourtFee {
   const half = kind === 'possession-s9' || kind === 'review-early';
   return { fee: half ? fullFee / 2 : fullFee, fullFee, capped, basis: ICT_FEE_BASIS[kind], mayBeExempt: false };
 }
+
+/**
+ * Court fee in Khyber Pakhtunkhwa under the Court Fees Act, 1870, Schedule I, No. 1 as substituted by the Khyber
+ * Pakhtunkhwa Finance Act, 2011 (the KP Code's text). No later KP Finance Act on the KP Code (2013–2025) changes it.
+ */
+export const KP_COURT_FEES = {
+  source: 'https://kpcode.kp.gov.pk/uploads/THE_COURT-FEES_ACT,_1870._.pdf',
+  abolition: 'https://kpcode.kp.gov.pk/uploads/1978_14_THE_Khyber_Pakhtunkhwa_COURT_FEES_(ABOLITION)_ORDINANCE_1978._.pdf',
+  checked: '2026-12-13',
+  /** "Seven-and-a half percent (7.5%) … subject to a minimum of five hundred rupees and a maximum of fifteen thousand" */
+  rate: 0.075,
+  min: 500,
+  cap: 15_000,
+  /** KP Court Fees (Abolition) Ordinance, 1978, s.2(b): no court fee in a civil case of up to Rs 25,000. */
+  abolitionLimit: 25_000,
+};
+
+export function kpCourtFee(value: number, kind: FeeKind): CourtFee & { minimum: boolean } {
+  if (!Number.isFinite(value) || value < 0) throw new Error('Enter the value of the subject-matter');
+  const raw = value * KP_COURT_FEES.rate;
+  const capped = raw > KP_COURT_FEES.cap;
+  const minimum = raw < KP_COURT_FEES.min;
+  const fullFee = Math.round(Math.min(Math.max(raw, KP_COURT_FEES.min), KP_COURT_FEES.cap) * 100) / 100;
+  const half = kind === 'possession-s9' || kind === 'review-early';
+  return {
+    fee: half ? Math.round((fullFee / 2) * 100) / 100 : fullFee,
+    fullFee,
+    capped,
+    minimum,
+    basis: ICT_FEE_BASIS[kind],
+    mayBeExempt: kind !== 'review-early' && kind !== 'review-late' && value <= KP_COURT_FEES.abolitionLimit,
+  };
+}

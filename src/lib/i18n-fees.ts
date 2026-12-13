@@ -4,6 +4,21 @@ export const FEES = {
   'fee.place': { en: 'Where are you filing?', ur: 'آپ کہاں دائر کر رہے ہیں؟' },
   'fee.place.punjab': { en: 'Punjab', ur: 'پنجاب' },
   'fee.place.ict': { en: 'Islamabad (ICT)', ur: 'اسلام آباد (آئی سی ٹی)' },
+  'fee.place.kp': { en: 'Khyber Pakhtunkhwa', ur: 'خیبر پختونخوا' },
+  'fee.place.notYet': {
+    en: 'Sindh and Balochistan are not covered yet: their official codes publish the amendments, not one current schedule.',
+    ur: 'سندھ اور بلوچستان ابھی شامل نہیں: ان کے سرکاری کوڈ صرف ترامیم شائع کرتے ہیں، ایک موجودہ شیڈول نہیں۔',
+  },
+  'fee.rateKp': { en: '7.5% of the value, at least Rs 500 and at most Rs 15,000', ur: 'مالیت کا 7.5 فیصد، کم از کم 500 اور زیادہ سے زیادہ 15,000 روپے' },
+  'fee.minimumKp': { en: 'The Rs 500 minimum applies.', ur: '500 روپے کی کم از کم حد لاگو ہے۔' },
+  'fee.exemptKp': {
+    en: 'A civil case of up to Rs 25,000: the KP Court Fees (Abolition) Ordinance, 1978, s.2(b) says no court fee is payable (unless the court finds the claim false and frivolous, s.2A).',
+    ur: '25,000 روپے تک کا دیوانی مقدمہ: خیبر پختونخوا کورٹ فیس (تنسیخ) آرڈیننس 1978، دفعہ 2(ب) کے تحت کوئی کورٹ فیس نہیں (جب تک عدالت دعوے کو جھوٹا اور بے بنیاد نہ پائے، دفعہ 2الف)۔',
+  },
+  'fee.sourceKp': {
+    en: 'From the Court Fees Act, 1870, Schedule I, No. 1 as substituted by the KP Finance Act 2011, in the KP Code’s text, checked {date}. No later KP Finance Act on the KP Code changes it (2012 and 2023 are not published there). Check before filing.',
+    ur: 'کورٹ فیس ایکٹ 1870، شیڈول اول، نمبر 1 سے، جیسا کہ خیبر پختونخوا فنانس ایکٹ 2011 نے بدلا، کے پی کوڈ کے متن کے مطابق، تاریخِ جانچ {date}۔ کے پی کوڈ پر بعد کا کوئی فنانس ایکٹ اسے نہیں بدلتا (2012 اور 2023 وہاں شائع نہیں)۔ دائر کرنے سے پہلے تصدیق کر لیں۔',
+  },
   'fee.rateIct': { en: 'Slab scale of the federal Schedule I, at most Rs 3,000', ur: 'وفاقی شیڈول اول کی سلیب شرح، زیادہ سے زیادہ 3,000 روپے' },
   'fee.cappedIct': { en: 'The Rs 3,000 maximum applies.', ur: '3,000 روپے کی حد لاگو ہے۔' },
   'fee.sourceIct': {

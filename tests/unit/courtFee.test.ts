@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { islamabadCourtFee, punjabCourtFee } from '../../src/lib/courtFee';
+import { islamabadCourtFee, kpCourtFee, punjabCourtFee } from '../../src/lib/courtFee';
 
 describe('Punjab court fee (Court Fees Act 1870, Sch. I, Punjab Code text)', () => {
   it('7.5% of the value, rounded to the nearest 50 paisa', () => {
@@ -43,5 +43,23 @@ describe('Islamabad court fee (federal Court Fees Act 1870, Sch. I, Pakistan Cod
     expect(islamabadCourtFee(5_000_000, 'possession-s9')).toMatchObject({ fee: 1_500, basis: 'Sch. I, No. 2' });
     expect(islamabadCourtFee(5_000_000, 'review-early')).toMatchObject({ fee: 1_500, basis: 'Sch. I, No. 5' });
     expect(islamabadCourtFee(5_000_000, 'review-late')).toMatchObject({ fee: 3_000, basis: 'Sch. I, No. 4' });
+  });
+});
+
+describe('Khyber Pakhtunkhwa court fee (Sch. I No. 1 as substituted by the KP Finance Act 2011)', () => {
+  it('7.5% of the value, at least Rs 500 and at most Rs 15,000', () => {
+    expect(kpCourtFee(100_000, 'plaint')).toMatchObject({ fee: 7_500, capped: false, minimum: false, mayBeExempt: false });
+    expect(kpCourtFee(4_000, 'appeal')).toMatchObject({ fee: 500, minimum: true });
+    expect(kpCourtFee(5_000_000, 'plaint')).toMatchObject({ fee: 15_000, capped: true });
+    expect(kpCourtFee(30_003, 'plaint').fee).toBe(2250.23);
+  });
+  it('half for a s.9 possession suit and an early review, with the federal numbering', () => {
+    expect(kpCourtFee(5_000_000, 'possession-s9')).toMatchObject({ fee: 7_500, basis: 'Sch. I, No. 2' });
+    expect(kpCourtFee(5_000_000, 'review-early')).toMatchObject({ fee: 7_500, basis: 'Sch. I, No. 5' });
+  });
+  it('flags a civil case of up to Rs 25,000, which the 1978 Ordinance frees of court fee', () => {
+    expect(kpCourtFee(25_000, 'plaint').mayBeExempt).toBe(true);
+    expect(kpCourtFee(25_000, 'appeal').mayBeExempt).toBe(true);
+    expect(kpCourtFee(25_001, 'plaint').mayBeExempt).toBe(false);
   });
 });
