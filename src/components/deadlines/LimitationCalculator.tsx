@@ -4,7 +4,8 @@ import { Calculator } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Card, CardTitle, inputCls } from '../ui';
 import { formatDate, todayKey, weekday } from '../../lib/dates';
-import { limitationDeadline, periodLabel, REMEDIES } from '../../lib/limitation';
+import { limitationDeadline, REMEDIES } from '../../lib/limitation';
+import { RemedyOptions } from './RemedyOptions';
 
 /** Work out the last date to file from an order date (lives on the Deadlines & Tasks page). */
 export function LimitationCalculator() {
@@ -28,11 +29,7 @@ export function LimitationCalculator() {
         <label className="block text-sm sm:col-span-2">
           <span className="mb-1 block font-medium">Remedy</span>
           <select className={inputCls} value={remedy} onChange={(e) => setRemedy(e.target.value)}>
-            {REMEDIES.map((x) => (
-              <option key={x.id} value={x.id}>
-                {x.label} — {periodLabel(x)}
-              </option>
-            ))}
+            <RemedyOptions />
           </select>
           <span className="mt-1 block text-xs text-ink-soft">
             {r.basis} · Runs from: {r.from}

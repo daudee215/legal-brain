@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { formatDate, todayKey } from '../../lib/dates';
 import { addDeadline, computeDeadline, deleteDeadline, markFiled, sortByUrgency, updateDeadline, type DeadlineInfo, type DeadlineStatus } from '../../lib/deadlines';
 import { periodLabel, REMEDIES } from '../../lib/limitation';
+import { RemedyOptions } from './RemedyOptions';
 import { useLang } from '../../lib/i18n';
 import { can } from '../../lib/permissions';
 import { getDb } from '../../lib/store';
@@ -258,11 +259,7 @@ function DeadlineEditModal({ d, cases, onClose, onDone }: { d: Deadline; cases: 
         )}
         <Field label={t('edit.deadline.remedy', undefined, 'Remedy')} className="sm:col-span-2">
           <select className={inputCls} value={form.remedyId} onChange={set('remedyId')}>
-            {REMEDIES.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.label} — {periodLabel(r)}
-              </option>
-            ))}
+            <RemedyOptions />
           </select>
         </Field>
         <Field label={t('edit.deadline.order', undefined, 'Order / judgment date')}>
@@ -321,11 +318,7 @@ export function DeadlineForm({ cases, caseId, onDone }: { cases: Case[]; caseId?
       <label className="text-xs text-ink-soft sm:col-span-2">
         Remedy
         <select className={`${inputCls} mt-1`} value={form.remedyId} onChange={set('remedyId')}>
-          {REMEDIES.map((r) => (
-            <option key={r.id} value={r.id}>
-              {r.label} — {periodLabel(r)}
-            </option>
-          ))}
+          <RemedyOptions />
         </select>
       </label>
       <label className="text-xs text-ink-soft">

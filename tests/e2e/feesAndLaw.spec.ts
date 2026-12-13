@@ -33,3 +33,14 @@ test('the court fee calculator works out the KP fee, its minimum and the Rs 25,0
   await expect(page.getByText('Rs 7,500', { exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: /Official text/ })).toHaveAttribute('href', /kpcode\.kp\.gov\.pk/);
 });
+
+test('the limitation calculator groups remedies and counts a period in months', async ({ page }) => {
+  await page.goto('/app/tasks/?tab=calculator');
+  const remedy = page.locator('select:has(option[value="suit-possession-s9"])').first();
+  await expect(remedy.locator('optgroup')).toHaveCount(3);
+  await remedy.selectOption('suit-possession-s9');
+  await expect(page.getByText(/Limitation Act 1908, Art\. 3 · Runs from: When the dispossession occurs/)).toBeVisible();
+  await page.getByLabel('Date the period starts').fill('2026-03-15');
+  await expect(page.getByText(/184 days from/)).toBeVisible();
+  await expect(page.getByLabel('Days spent obtaining copies (s.12)')).toHaveCount(0);
+});
