@@ -15,6 +15,7 @@ import { useData } from '../../../../lib/useData';
 import { findCitations } from '../../../../lib/citations';
 import { citedHref } from '../../../../lib/precedents';
 import { useLang } from '../../../../lib/i18n';
+import { citeHref, citeLabel } from '../../../../lib/keySections';
 
 /** Wrap each match of `find` in <mark>. */
 function Highlight({ text, find }: { text: string; find: string }) {
@@ -233,6 +234,25 @@ export default function ReadJudgmentPage() {
               <ul className="space-y-0.5 text-sm">
                 {j.judges.map((x) => (
                   <li key={x}>{x}</li>
+                ))}
+              </ul>
+            </Card>
+          )}
+          {!!j.sections?.length && (
+            <Card>
+              <h2 className="mb-2 text-lg font-semibold" title={t('jl.sectionsHint')}>
+                {t('jl.sectionsCited')}
+              </h2>
+              <ul className="space-y-1 text-sm" aria-label={t('jl.sectionsCited')}>
+                {j.sections.map((s) => (
+                  <li key={s} className="flex flex-wrap items-baseline justify-between gap-x-2">
+                    <Link href={citeHref(s)} className="font-medium hover:text-bronze">
+                      {citeLabel(s)}
+                    </Link>
+                    <Link href={`/app/case-law/?section=${encodeURIComponent(s)}`} className="text-xs text-ink-soft underline hover:text-ink">
+                      {t('jl.others')}
+                    </Link>
+                  </li>
                 ))}
               </ul>
             </Card>

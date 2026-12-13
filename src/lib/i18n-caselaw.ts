@@ -32,6 +32,13 @@ export const CASELAW = {
   'jl.anyYear': { en: 'Any year', ur: 'کوئی بھی سال' },
   'jl.citing': { en: 'Citing', ur: 'حوالہ:' },
   'jl.clear': { en: 'Clear', ur: 'ہٹائیں' },
+  'jl.readSection': { en: 'Read the section', ur: 'دفعہ پڑھیں' },
+  'jl.sectionsCited': { en: 'Sections cited', ur: 'حوالہ دی گئی دفعات' },
+  'jl.sectionsHint': {
+    en: 'Read from the judgment text: each opens the section in the official text, and “others” lists the judgments that cite it too.',
+    ur: 'فیصلے کے متن سے لی گئیں: ہر ایک سرکاری متن میں دفعہ کھولتی ہے، اور “دیگر” وہ فیصلے دکھاتا ہے جن میں اس کا حوالہ ہے۔',
+  },
+  'jl.others': { en: 'others', ur: 'دیگر' },
   'jl.failTitle': { en: 'Couldn’t load the judgments', ur: 'فیصلے نہیں کھل سکے' },
   'jl.failBody': { en: 'Check your internet connection and open this page again.', ur: 'انٹرنیٹ کنکشن دیکھیں اور یہ صفحہ دوبارہ کھولیں۔' },
   'jl.noSavedTitle': { en: 'No bookmarks yet', ur: 'ابھی کچھ محفوظ نہیں' },

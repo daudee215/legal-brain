@@ -117,3 +117,19 @@ test('judgments can be narrowed by their result', async ({ page }) => {
   await expect(page.getByText(/^Result: (?!Bail granted)/)).toHaveCount(0);
   await expect(page.locator('a[href^="/app/case-law/read/"]')).toHaveCount(25);
 });
+
+test('a judgment lists the sections it cites; each opens the law, and a section lists the judgments citing it', async ({ page }) => {
+  await page.goto('/app/case-law/read/?id=lhc-20268370');
+  const cited = page.getByRole('list', { name: 'Sections cited' });
+  await expect(cited.getByRole('link', { name: 'CrPC S. 497' })).toHaveAttribute('href', '/app/laws/crpc-1898/#s-497');
+  await cited.getByRole('listitem').filter({ hasText: 'CrPC S. 497' }).getByRole('link', { name: 'others' }).click();
+  await expect(page).toHaveURL(/section=crpc-1898%3A497/);
+  await expect(page.getByText('Citing').locator('..').getByText('CrPC S. 497')).toBeVisible();
+  await expect(page.locator('a[href^="/app/case-law/read/"]')).toHaveCount(25);
+
+  await page.goto('/app/laws/crpc-1898/#s-497');
+  const link = page.getByRole('link', { name: /judgments cite this section/ });
+  await expect(link).toBeVisible();
+  await link.click();
+  await expect(page).toHaveURL(/\/app\/case-law\/\?section=crpc-1898%3A497/);
+});

@@ -23,10 +23,24 @@ export interface OfficialJudgment extends Judgment {
   seat?: string;
   /** how the case was disposed of: the court's own record (SHC), else read from the last paragraph (scripts/lib/outcome.mjs) */
   outcome?: string;
+  /** sections the judgment cites, most often first, as "crpc-1898:497" (scripts/lib/sections.mjs) */
+  sections?: string[];
   /** approved for reporting */
   reported?: boolean;
   /** the summary was written by the court (not the opening lines of the judgment) */
   courtSummary?: boolean;
+}
+
+let sectionCounts: Promise<Record<string, number>> | null = null;
+/** How many judgments cite each section ("crpc-1898:497" → 1,204), from public/caselaw/sections.json. */
+export function loadSectionCounts(): Promise<Record<string, number>> {
+  sectionCounts ??= fetch('/caselaw/sections.json')
+    .then((r) => (r.ok ? (r.json() as Promise<Record<string, number>>) : {}))
+    .catch(() => {
+      sectionCounts = null;
+      return {};
+    });
+  return sectionCounts;
 }
 
 export interface JudgmentText {

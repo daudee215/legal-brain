@@ -110,6 +110,8 @@ jobs:
           refresh phc https://www.peshawarhighcourt.gov.pk --years="$years" --limit="$LIMIT" --new-only
           refresh lhc https://data.lhc.gov.pk --years="$years" --limit="$LIMIT" --new-only
           git status --short -- public/caselaw | head -50
+      - name: Record the sections each judgment cites
+        run: node scripts/fill-sections.mjs
       - name: Rebuild the precedents index
         run: npm run precedents
       - name: Rebuild the full-text search index

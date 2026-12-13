@@ -102,6 +102,19 @@ export function sectionLabel(lawId: string, no: string): string {
   return lawId === 'constitution-1973' ? `Art. ${no}` : `S. ${no}`;
 }
 
+/** "crpc-1898:497" → "CrPC S. 497", for a section a judgment cites (Case Law lists record them so). */
+export function citeLabel(key: string): string {
+  const i = key.indexOf(':');
+  const law = key.slice(0, i);
+  return `${lawShort(law)} ${sectionLabel(law, key.slice(i + 1))}`;
+}
+
+/** The law page and section a cited-section key opens. */
+export const citeHref = (key: string) => {
+  const i = key.indexOf(':');
+  return `/app/laws/${key.slice(0, i)}/#s-${encodeURIComponent(key.slice(i + 1))}`;
+};
+
 /** Matches a word only from its start: "fair" finds "fair" and "fairness", not "affairs". */
 const wordStart = (w: string) => new RegExp(`(^|[^\\p{L}\\p{N}])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'u');
 

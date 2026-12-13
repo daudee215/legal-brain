@@ -1,7 +1,9 @@
 'use client';
 
 import { ExternalLink, Search } from 'lucide-react';
+import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
+import { loadSectionCounts } from '../../lib/caselaw';
 import { Card, inputCls } from '../ui';
 
 /** Full official text of a key statute, built by scripts/build-key-statutes.mjs from the Pakistan Code PDF. */
@@ -31,6 +33,14 @@ export function FullStatute({ data, constitutional }: { data: FullStatuteText; c
   const [open, setOpen] = useState<string | null>(null);
   const [limit, setLimit] = useState(SHOW);
   const [jump, setJump] = useState<string | null>(null);
+  const [cites, setCites] = useState<Record<string, number>>({});
+  useEffect(() => {
+    let live = true;
+    loadSectionCounts().then((c) => live && setCites(c));
+    return () => {
+      live = false;
+    };
+  }, []);
 
   useEffect(() => {
     const fromHash = () => {
@@ -121,6 +131,11 @@ export function FullStatute({ data, constitutional }: { data: FullStatuteText; c
                       <p className="text-ink-soft">No text in the official PDF (see the PDF).</p>
                     )}
                   </div>
+                  {!!cites[`${data.id}:${s.no}`] && (
+                    <Link href={`/app/case-law/?section=${encodeURIComponent(`${data.id}:${s.no}`)}`} className="mt-3 inline-block text-sm text-bronze hover:underline">
+                      {cites[`${data.id}:${s.no}`].toLocaleString()} {cites[`${data.id}:${s.no}`] === 1 ? 'judgment cites' : 'judgments cite'} this section →
+                    </Link>
+                  )}
                 </details>
               </Card>
             </li>

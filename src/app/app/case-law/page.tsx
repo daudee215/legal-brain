@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { Badge, btn, Card, EmptyState, inputCls, PageHeader } from '../../../components/ui';
 import { Loading } from '../../../components/ui/Loading';
+import { citeHref, citeLabel } from '../../../lib/keySections';
 import { LIBRARY_COURTS, libraryCourt, loadOfficialJudgments, officialHref, type LibraryCourtId, type OfficialJudgment } from '../../../lib/caselaw';
 import { formatDate } from '../../../lib/dates';
 import { snapshot, type Snapshot } from '../../../lib/repo';
@@ -25,13 +26,13 @@ const SOURCES: Source[] = ['all', ...LIBRARY_COURTS.map((court) => court.id), 's
 function readParams() {
   try {
     const p = new URLSearchParams(window.location.search);
-    return { q: p.get('q') || '', law: p.get('law') || '', subject: p.get('subject') || '', source: (SOURCES.find((x) => x === p.get('source')) ?? 'all') as Source };
+    return { q: p.get('q') || '', law: p.get('law') || '', section: p.get('section') || '', subject: p.get('subject') || '', source: (SOURCES.find((x) => x === p.get('source')) ?? 'all') as Source };
   } catch {
-    return { q: '', law: '', subject: '', source: 'all' as Source };
+    return { q: '', law: '', section: '', subject: '', source: 'all' as Source };
   }
 }
 
-type Row = Judgment & Partial<Pick<OfficialJudgment, 'dateKnown' | 'citation' | 'outcome' | 'seat' | 'reported' | 'courtSummary' | 'sourceName'>>;
+type Row = Judgment & Partial<Pick<OfficialJudgment, 'dateKnown' | 'citation' | 'outcome' | 'sections' | 'seat' | 'reported' | 'courtSummary' | 'sourceName'>>;
 
 /** "bail ×51 · 497 ×10": how often each searched word comes up in the judgment's text. */
 function InText({ counts }: { counts: Record<string, number> }) {
@@ -106,6 +107,7 @@ function CaseLawPageBody({ db }: { db: Snapshot }) {
   const [subject, setSubject] = useState('');
   const [law, setLaw] = useState('');
   const [result, setResult] = useState('');
+  const [section, setSection] = useState('');
   const [shown, setShown] = useState(PAGE);
   const { bookmarks } = usePersonal();
   const { t } = useLang();
@@ -118,6 +120,7 @@ function CaseLawPageBody({ db }: { db: Snapshot }) {
     const p = readParams();
     setQ(p.q);
     setLaw(p.law);
+    setSection(p.section);
     setSubject(p.subject);
     setSource(p.source);
     loadOfficialJudgments()
@@ -126,7 +129,7 @@ function CaseLawPageBody({ db }: { db: Snapshot }) {
   }, []);
 
   // A fresh search starts from the top of the list again.
-  useEffect(() => setShown(PAGE), [q, year, subject, law, result, source]);
+  useEffect(() => setShown(PAGE), [q, year, subject, law, section, result, source]);
 
   const list = useMemo<Row[]>(
     () =>
@@ -150,9 +153,9 @@ function CaseLawPageBody({ db }: { db: Snapshot }) {
   const filtered = useMemo(
     () =>
       list
-        .filter((j) => (!year || j.date.startsWith(year)) && (!subject || j.tags.includes(subject)) && (!law || j.statutesCited.includes(law)) && (!result || j.outcome === result))
+        .filter((j) => (!year || j.date.startsWith(year)) && (!subject || j.tags.includes(subject)) && (!law || j.statutesCited.includes(law)) && (!section || !!j.sections?.includes(section)) && (!result || j.outcome === result))
         .sort((a, b) => (a.date < b.date ? 1 : -1)),
-    [year, subject, law, result, list],
+    [year, subject, law, section, result, list],
   );
   const keywordRows = useMemo(
     () => searchItems(filtered, q, (j) => [j.title, j.caseNo, j.summary, j.citation ?? '', j.seat ?? '', j.outcome ?? '', ...j.tags, ...j.judges]),
@@ -263,6 +266,17 @@ function CaseLawPageBody({ db }: { db: Snapshot }) {
         </select>
       </div>
       <SmartSearchToggle on={smartOn} onChange={setSmartOn} searching={searching} />
+      {section && (
+        <p className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+          {t('jl.citing')} <Badge tone="bronze">{citeLabel(section)}</Badge>
+          <Link href={citeHref(section)} className="text-ink-soft underline hover:text-ink">
+            {t('jl.readSection')}
+          </Link>
+          <button className="text-ink-soft underline hover:text-ink" onClick={() => setSection('')}>
+            {t('jl.clear')}
+          </button>
+        </p>
+      )}
       {lawName && (
         <p className="mb-3 flex flex-wrap items-center gap-2 text-sm">
           {t('jl.citing')} <Badge tone="bronze">{lawName}</Badge>
@@ -275,7 +289,7 @@ function CaseLawPageBody({ db }: { db: Snapshot }) {
         <Loading />
       ) : failed ? (
         <EmptyState title={t('jl.failTitle')} body={t('jl.failBody')} />
-      ) : rows.length === 0 && extra.length === 0 && source === 'saved' && !q && !year && !subject && !law && !result ? (
+      ) : rows.length === 0 && extra.length === 0 && source === 'saved' && !q && !year && !subject && !law && !section && !result ? (
         <EmptyState title={t('jl.noSavedTitle')} body={t('jl.noSavedBody')} />
       ) : rows.length === 0 && extra.length === 0 && ftBusy ? (
         <Loading />
