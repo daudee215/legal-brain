@@ -63,5 +63,6 @@ test('a section search loads a tax law only when it names one, then opens the se
   const hit = hits.getByRole('link', { name: /Return of income/ }).first();
   await expect(hit).toHaveAttribute('href', '/app/laws/income-tax-2001/#s-114');
   await hit.click();
-  await expect(page.getByText('Return of income').first()).toBeVisible();
+  await expect(page.locator('#s-114')).toBeVisible();
+  await expect(page.locator('#s-114')).toContainText('Return of income');
 });
