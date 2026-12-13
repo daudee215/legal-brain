@@ -79,7 +79,11 @@ function JudgmentCard({ j, court, href, meaning = false, counts }: { j: Row; cou
       </div>
       {j.judges.length > 0 && <p className="mt-0.5 text-xs text-ink-soft">{j.judges.join(', ')}</p>}
       <p className="mt-2 font-reading text-sm text-ink-soft">{j.summary}</p>
-      {j.outcome && <p className="mt-2 text-xs text-ink-soft">{tr('jl.result')} <span className="font-medium text-ink">{j.outcome}</span></p>}
+      {j.outcome && (
+        <p className="mt-2 text-xs text-ink-soft" title={tr('jl.resultHint')}>
+          {tr('jl.result')} <span className="font-medium text-ink">{tr(`jl.o.${j.outcome}`, undefined, j.outcome)}</span>
+        </p>
+      )}
       {j.tags.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-1.5">
           {j.tags.map((t) => (
@@ -101,6 +105,7 @@ function CaseLawPageBody({ db }: { db: Snapshot }) {
   const [year, setYear] = useState('');
   const [subject, setSubject] = useState('');
   const [law, setLaw] = useState('');
+  const [result, setResult] = useState('');
   const [shown, setShown] = useState(PAGE);
   const { bookmarks } = usePersonal();
   const { t } = useLang();
@@ -121,7 +126,7 @@ function CaseLawPageBody({ db }: { db: Snapshot }) {
   }, []);
 
   // A fresh search starts from the top of the list again.
-  useEffect(() => setShown(PAGE), [q, year, subject, law, source]);
+  useEffect(() => setShown(PAGE), [q, year, subject, law, result, source]);
 
   const list = useMemo<Row[]>(
     () =>
@@ -137,12 +142,17 @@ function CaseLawPageBody({ db }: { db: Snapshot }) {
     list.forEach((j) => j.tags.forEach((t) => n.set(t, (n.get(t) || 0) + 1)));
     return [...n.entries()].filter(([, c]) => c >= 3).sort((a, b) => b[1] - a[1]);
   }, [list]);
+  const results = useMemo(() => {
+    const n = new Map<string, number>();
+    list.forEach((j) => j.outcome && n.set(j.outcome, (n.get(j.outcome) || 0) + 1));
+    return [...n.entries()].sort((a, b) => b[1] - a[1]);
+  }, [list]);
   const filtered = useMemo(
     () =>
       list
-        .filter((j) => (!year || j.date.startsWith(year)) && (!subject || j.tags.includes(subject)) && (!law || j.statutesCited.includes(law)))
+        .filter((j) => (!year || j.date.startsWith(year)) && (!subject || j.tags.includes(subject)) && (!law || j.statutesCited.includes(law)) && (!result || j.outcome === result))
         .sort((a, b) => (a.date < b.date ? 1 : -1)),
-    [year, subject, law, list],
+    [year, subject, law, result, list],
   );
   const keywordRows = useMemo(
     () => searchItems(filtered, q, (j) => [j.title, j.caseNo, j.summary, j.citation ?? '', j.seat ?? '', j.outcome ?? '', ...j.tags, ...j.judges]),
@@ -221,7 +231,7 @@ function CaseLawPageBody({ db }: { db: Snapshot }) {
           {t('jl.saved', { n: bookmarks.length })}
         </button>
       </div>
-      <div className="mb-2 grid gap-3 sm:grid-cols-[1fr_190px_120px]">
+      <div className="mb-2 grid gap-3 sm:grid-cols-[1fr_180px_170px_110px]">
         <input
           className={inputCls}
           placeholder={t('jl.search')}
@@ -234,6 +244,14 @@ function CaseLawPageBody({ db }: { db: Snapshot }) {
           {subjects.map(([t, c]) => (
             <option key={t} value={t}>
               {t} ({c})
+            </option>
+          ))}
+        </select>
+        <select className={inputCls} aria-label={t('jl.resultFilter')} title={t('jl.resultHint')} value={result} onChange={(e) => setResult(e.target.value)}>
+          <option value="">{t('jl.anyResult')}</option>
+          {results.map(([r, c]) => (
+            <option key={r} value={r}>
+              {t(`jl.o.${r}`, undefined, r)} ({c})
             </option>
           ))}
         </select>
@@ -257,7 +275,7 @@ function CaseLawPageBody({ db }: { db: Snapshot }) {
         <Loading />
       ) : failed ? (
         <EmptyState title={t('jl.failTitle')} body={t('jl.failBody')} />
-      ) : rows.length === 0 && extra.length === 0 && source === 'saved' && !q && !year && !subject && !law ? (
+      ) : rows.length === 0 && extra.length === 0 && source === 'saved' && !q && !year && !subject && !law && !result ? (
         <EmptyState title={t('jl.noSavedTitle')} body={t('jl.noSavedBody')} />
       ) : rows.length === 0 && extra.length === 0 && ftBusy ? (
         <Loading />

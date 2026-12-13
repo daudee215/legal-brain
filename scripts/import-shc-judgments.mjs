@@ -11,6 +11,7 @@
  *   public/caselaw/shc/index.json   — light list for search
  *   public/caselaw/shc/<id>.json    — one judgment's cleaned text
  */
+import { judgmentOutcome } from './lib/outcome.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fixSpaces, LAWS, openingSummary, parseDate, splitJudgment, subjects, THIS_YEAR } from './import-sc-judgments.mjs';
@@ -208,7 +209,7 @@ async function main() {
       file: `${x.n}.${isHtml ? 'doc' : 'pdf'}`,
       citation,
       seat: seatOf(x.station || x.label, x.citation),
-      outcome: x.disposal || '',
+      outcome: x.disposal || (hasText ? judgmentOutcome(body) : ''),
       reported: !!x.afr,
       hasText,
     });

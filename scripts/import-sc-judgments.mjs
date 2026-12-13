@@ -10,6 +10,7 @@
  *   public/caselaw/sc/index.json   — light list for search: case no., parties, date, bench, opening lines, laws cited
  *   public/caselaw/sc/<id>.json    — one judgment's cleaned text, loaded only when opened
  */
+import { judgmentOutcome } from './lib/outcome.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -289,6 +290,7 @@ async function main() {
       words,
       source: 'https://www.supremecourt.gov.pk/judgements/',
       file,
+      outcome: judgmentOutcome(body),
     });
     fs.writeFileSync(path.join(OUT, `${id}.json`), JSON.stringify({ id, header, body }));
   }

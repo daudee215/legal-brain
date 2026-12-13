@@ -21,7 +21,7 @@ export interface OfficialJudgment extends Judgment {
   citation?: string;
   /** bench seat, e.g. "Hyderabad" */
   seat?: string;
-  /** how the case was disposed of, as the court records it */
+  /** how the case was disposed of: the court's own record (SHC), else read from the last paragraph (scripts/lib/outcome.mjs) */
   outcome?: string;
   /** approved for reporting */
   reported?: boolean;

@@ -107,3 +107,13 @@ test('a judgment can be bookmarked and found under Bookmarked', async ({ page })
   await page.getByRole('button', { name: /^Remove bookmark: Muhammad Shoaib/ }).click();
   await expect(page.getByText('No bookmarks yet')).toBeVisible();
 });
+
+test('judgments can be narrowed by their result', async ({ page }) => {
+  await page.goto('/app/case-law/');
+  const result = page.getByLabel('Result', { exact: true });
+  await expect(result.locator('option', { hasText: /^Bail granted \([\d,]+\)$/ })).toHaveCount(1);
+  await result.selectOption('Bail granted');
+  await expect(page.getByText('Result: Bail granted').first()).toBeVisible();
+  await expect(page.getByText(/^Result: (?!Bail granted)/)).toHaveCount(0);
+  await expect(page.locator('a[href^="/app/case-law/read/"]')).toHaveCount(25);
+});

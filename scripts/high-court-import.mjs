@@ -1,3 +1,4 @@
+import { judgmentOutcome } from './lib/outcome.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
@@ -97,7 +98,7 @@ export async function importJudgments(court, dir = path.join('.cache', court), {
       judges, summary: summary || openingSummary(body), courtSummary: !!courtSummary, tags,
       statutesCited: [...new Set(laws.map(([law]) => law).filter(Boolean))], words: text.split(/\s+/).length,
       source: row.source || row.pdf, file: decodeURIComponent(new URL(row.pdf).pathname.split('/').at(-1)),
-      citation: row.citation || '', seat: seat ? titleCase(seat) : '', outcome: '', reported: !!row.reported, hasText: true,
+      citation: row.citation || '', seat: seat ? titleCase(seat) : '', outcome: judgmentOutcome(body), reported: !!row.reported, hasText: true,
     });
     await fs.writeFile(path.join(out, `${id}.json`), JSON.stringify({ id, header, body }));
   }

@@ -67,6 +67,7 @@ export default function ReadJudgmentPage() {
   /** A word handed over by Case Law's full-text search: scroll to its first match once the text is shown. */
   const [jumpTo, setJumpTo] = useState('');
   const statutes = useData(() => listStatutes());
+  const { t } = useLang();
 
   useEffect(() => {
     try {
@@ -165,7 +166,9 @@ export default function ReadJudgmentPage() {
         <h1 className="text-2xl font-bold sm:text-3xl">{j.title}</h1>
         <p className="mt-1 text-ink-soft">
           {j.date ? (j.dateKnown ? `Decided ${formatDate(j.date)}` : `Year ${j.date.slice(0, 4)}`) : ''}
-          {j.outcome ? `${j.date ? ' · ' : ''}${j.outcome}` : ''}
+          {j.outcome ? (
+            <span title={t('jl.resultHint')}>{`${j.date ? ' · ' : ''}${t(`jl.o.${j.outcome}`, undefined, j.outcome)}`}</span>
+          ) : ''}
         </p>
         {j.courtSummary && (
           <p className="mt-3 max-w-3xl rounded-lg border-l-4 border-bronze/60 bg-bronze/5 px-4 py-3 font-reading text-[0.98rem] leading-relaxed">
