@@ -110,6 +110,12 @@ export const statutes: Db['statutes'] = [
   { id: 'shariat-application-1962', title: 'West Pakistan Muslim Personal Law (Shariat) Application Act', year: 1962, jurisdiction: 'Punjab', category: 'Succession', sourceUrl: 'https://punjabcode.punjab.gov.pk', sections: [] },
   { id: 'civil-servants-1973', title: 'Civil Servants Act', year: 1973, jurisdiction: 'Federal', category: 'Service', sourceUrl: 'https://pakistancode.gov.pk', sections: [] },
   { id: 'companies-2017', title: 'Companies Act', year: 2017, jurisdiction: 'Federal', category: 'Commercial', sourceUrl: 'https://pakistancode.gov.pk', sections: [] },
+  { id: 'registration-1908', title: 'Registration Act (as applied in Punjab)', year: 1908, jurisdiction: 'Punjab', category: 'Property', sourceUrl: 'https://punjabcode.punjab.gov.pk', sections: [] },
+  { id: 'dmma-1939', title: 'Dissolution of Muslim Marriages Act', year: 1939, jurisdiction: 'Federal', category: 'Family', sourceUrl: 'https://pakistancode.gov.pk', sections: [] },
+  { id: 'nao-1999', title: 'National Accountability Ordinance', year: 1999, jurisdiction: 'Federal', category: 'Criminal', sourceUrl: 'https://pakistancode.gov.pk', sections: [] },
+  { id: 'customs-1969', title: 'Customs Act', year: 1969, jurisdiction: 'Federal', category: 'Tax', sourceUrl: 'https://pakistancode.gov.pk', sections: [] },
+  { id: 'sales-tax-1990', title: 'Sales Tax Act', year: 1990, jurisdiction: 'Federal', category: 'Tax', sourceUrl: 'https://pakistancode.gov.pk', sections: [] },
+  { id: 'income-tax-2001', title: 'Income Tax Ordinance', year: 2001, jurisdiction: 'Federal', category: 'Tax', sourceUrl: 'https://pakistancode.gov.pk', sections: [] },
 ];
 
 export const templates: Db['templates'] = [

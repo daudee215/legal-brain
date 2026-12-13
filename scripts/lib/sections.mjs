@@ -39,6 +39,12 @@ export const LAW_NAMES = [
   ['punjab-tenancy-1887', String.raw`Punjab\s+Tenancy\s+Act`],
   ['civil-servants-1973', String.raw`(?<!(?:Punjab|Sindh|Khyber\s+Pakhtunkhwa|N\.?W\.?F\.?P\.?|Balochistan)\s+)Civil\s+Servants\s+Act`],
   ['companies-2017', String.raw`Companies\s+Act,?\s+2017`],
+  ['registration-1908', String.raw`(?<!(?:Societies|Deaths|Marks|Vehicles|Partnership)\s+)Registration\s+Act`],
+  ['dmma-1939', String.raw`Dissolution\s+of\s+Muslim\s+Marriages?\s+Act|D\.?\s?M\.?\s?M\.?\s?A\.?`],
+  ['nao-1999', String.raw`National\s+Accountability\s+(?:Bureau\s+)?Ordinance|NAB\s+Ordinance|N\.?A\.?O\.?(?:,?\s+1999)?`],
+  ['customs-1969', String.raw`Customs\s+Act`],
+  ['sales-tax-1990', String.raw`Sales\s+Tax\s+Act`],
+  ['income-tax-2001', String.raw`Income\s+Tax\s+Ordinance(?:,?\s+2001)?`],
 ];
 
 const NO = String.raw`\d{1,3}(?:-?[A-Z]{1,3})?`;

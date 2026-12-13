@@ -29,4 +29,11 @@ describe('linking stored judgments to newly added laws', () => {
       ['punjab-land-revenue-1967', 'punjab-preemption-1991', 'punjab-tenancy-1887', 'stamp-1899'],
     );
   });
+  it('knows the Registration Act (not the Societies Registration Act), DMMA, NAB and the tax laws', () => {
+    const text = 'Registration Act, 1908; Dissolution of Muslim Marriages Act, 1939; National Accountability Ordinance, 1999; Income Tax Ordinance, 2001; Sales Tax Act, 1990; Customs Act, 1969';
+    expect(relink({ id: 'x', statutesCited: [] }, text).statutesCited.sort()).toEqual(
+      ['customs-1969', 'dmma-1939', 'income-tax-2001', 'nao-1999', 'registration-1908', 'sales-tax-1990'],
+    );
+    expect(relink({ id: 'x', statutesCited: [] }, 'the Societies Registration Act, 1860').statutesCited).toEqual([]);
+  });
 });

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
-import { FULL_TEXT_IDS, loadFullLaws, searchSections, sectionLabel, type FullLaw } from '../../lib/keySections';
+import { lawsToLoad, loadFullLaws, searchSections, sectionLabel, type FullLaw } from '../../lib/keySections';
 import { useLang } from '../../lib/i18n';
 import { Card } from '../ui';
 
@@ -12,10 +12,16 @@ export function SectionHits({ query, lawIds, onCount }: { query: string; lawIds:
   const [laws, setLaws] = useState<FullLaw[] | null>(null);
   const wanted = query.trim().length >= 2;
 
+  // The tax laws load only once the search names one ("income tax 114").
+  const need = wanted ? lawsToLoad(query).join(',') : '';
   useEffect(() => {
-    if (wanted && !laws)
-      void loadFullLaws(FULL_TEXT_IDS).then(setLaws);
-  }, [wanted, laws]);
+    if (!need) return;
+    let live = true;
+    void loadFullLaws(need.split(',')).then((l) => live && setLaws(l));
+    return () => {
+      live = false;
+    };
+  }, [need]);
 
   const hits = useMemo(
     () =>

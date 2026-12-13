@@ -1,9 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-// @ts-expect-error plain JS module
 import { sectionsCited } from '../../scripts/lib/sections.mjs';
-// @ts-expect-error plain JS module
 import { validSections } from '../../scripts/fill-sections.mjs';
 
 const valid = validSections() as Record<string, Set<string>>;
@@ -25,6 +23,11 @@ describe('the sections a judgment cites', () => {
     expect(sectionsCited('under section 497 of the Act', valid)).toEqual([]);
     expect(sectionsCited('section 9 of the Punjab Civil Servants Act', valid)).toEqual([]);
     expect(sectionsCited('section 9 of the Civil Servants Act, 1973', valid)).toEqual(['civil-servants-1973:9']);
+    expect(sectionsCited('section 20 of the Societies Registration Act', valid)).toEqual([]);
+  });
+  it('reads the laws added later: Registration Act, DMMA, NAB Ordinance, Income Tax', () => {
+    expect(sectionsCited('unregistered under section 17 of the Registration Act; section 9(a)(vi) of the National Accountability Ordinance, 1999', valid)).toEqual(['registration-1908:17', 'nao-1999:9']);
+    expect(sectionsCited('section 2(ii) of the Dissolution of Muslim Marriages Act, 1939 and section 122(5A) of the Income Tax Ordinance, 2001', valid)).toEqual(['dmma-1939:2', 'income-tax-2001:122']);
   });
   it('the counts file agrees with the Case Law lists', () => {
     const counts = JSON.parse(readFileSync('public/caselaw/sections.json', 'utf8')) as Record<string, number>;

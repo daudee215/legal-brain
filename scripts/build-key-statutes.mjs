@@ -53,20 +53,42 @@ export const KEY_STATUTES = [
   { id: 'shariat-application-1962', title: 'West Pakistan Muslim Personal Law (Shariat) Application Act, 1962', pdf: 'https://punjabcode.punjab.gov.pk/uploads/articles/west-pakistan-muslim-personal-law-shariat-application-act-1962-pdf.pdf' },
   { id: 'civil-servants-1973', title: 'Civil Servants Act, 1973', pdf: 'https://pakistancode.gov.pk/pdffiles/administrator09f6f0996bae74d218dd6d1ecedd0318.pdf' },
   { id: 'companies-2017', title: 'Companies Act, 2017', pdf: 'https://pakistancode.gov.pk/pdffiles/administrator89de324eeaa53c96ff701820d2e007e4.pdf' },
+  { id: 'registration-1908', title: 'Registration Act, 1908 (as applied in Punjab)', pdf: 'https://punjabcode.punjab.gov.pk/uploads/articles/registration-act-1908-doc-pdf.pdf' },
+  { id: 'dmma-1939', title: 'Dissolution of Muslim Marriages Act, 1939', pdf: 'https://pakistancode.gov.pk/pdffiles/administratorfb32d6015ae887e6d6b85018961842ea.pdf' },
+  { id: 'nao-1999', title: 'National Accountability Ordinance, 1999', pdf: 'https://pakistancode.gov.pk/pdffiles/administrator889746414e53d53e4398264cda458947.pdf' },
+  { id: 'customs-1969', title: 'Customs Act, 1969', pdf: 'https://pakistancode.gov.pk/pdffiles/administrator6d344e569c576550c200d66afb7b28f6.pdf' },
+  { id: 'sales-tax-1990', title: 'Sales Tax Act, 1990', pdf: 'https://pakistancode.gov.pk/pdffiles/administratorf6d20932403661e059756ab223d8542b.pdf' },
+  { id: 'income-tax-2001', title: 'Income Tax Ordinance, 2001', pdf: 'https://pakistancode.gov.pk/pdffiles/administratorc09ecd376211abe32a7e44510f3fd719.pdf' },
 ];
 
 const HEAD = /^(\d{1,3}[A-Z]{0,3})\.\s+(.*)$/;
+/** Some contents pages drop the dot: "1 Short title, extent and commencement. 1" (the Registration and Customs Acts). */
+const LOOSE_HEAD = /^(\d{1,3}[A-Z]{0,4})\.?\s+([A-Z\[*].*)$/;
+/** A contents title without its dot leaders and page number: "Exemption. ......……....50" → "Exemption." */
+const cleanTitle = (t, loose) => {
+  const u = t.replace(/\s*(?:[.…·]\s*){3,}.*$/, '').replace(/\s+/g, ' ').trim();
+  return loose ? u.replace(/\s+\d{1,3}(?:\s*-\s*\d{1,3})?$/, '') : u;
+};
 /** In the body an inserted provision starts with the amendment bracket: "[10A. Right to fair trial." */
-const BODY_HEAD = /^\[?(\d{1,3}[A-Z]{0,3})\.\s*(.*)$/;
+const BODY_HEAD = /^\[?(\d{1,3}[A-Z]{0,4})\.\s*(.*)$/;
 /** Page furniture and amendment footnotes, not law. */
 const NOISE = [
   /^Page \d+ of \d+$/i,
   /^_{2,}$/,
   /^\d{1,3}$/,
+  /^\d{1,3}[a-z]$/, // a footnote mark with a letter ("31b", the Customs Act)
   /^\[[:;.,]?\]$/,
   /^(?:\d{1,3}\s*)?(?:Ins|Subs|Added|Omitted|Rep|Renumbered|The words?|Original|Now see|For the|Sub-?section|Clause|Proviso)\b.{0,160}\b(?:by|vide|ibid)\b.*\b(?:Act|Ord(?:inance)?|P\.?O\.?|Order|A\.?O\.?|Regulation|Law)\b.*$/i,
 ];
-const isNoise = (line) => NOISE.some((re) => re.test(line.trim()));
+/** An amendment note printed as its own line: "Clause (9AB) inserted through Finance Act, 2026." (the Sales Tax Act). */
+const NOTE = /^(?:\d{1,3}\s+)?(?:New |The |Earlier |After |Clause|Section|Sub-?section|Sub-?clause|Words?|Expression|Comma|Figures?|Proviso|Explanation|Para(?:graph)?)[^.]{0,160}\b(?:inserted|substituted|omitted|added|renumbered|re-numbered)\s+(?:through|by|vide)\b[^.]{0,80}\b(?:Act|Ordinance|Order)\b[^.]{0,40}\.?$/i;
+const isNoise = (line) => NOISE.some((re) => re.test(line.trim())) || NOTE.test(line.trim());
+/** A running page header such as "Sales Tax Act, 1990", repeated on every page. */
+const runningHeaders = (lines) => {
+  const n = new Map();
+  for (const l of lines) if (l.length < 60 && /\b(?:Act|Ordinance|Order),?\s+\d{4}\b/.test(l)) n.set(l, (n.get(l) ?? 0) + 1);
+  return new Set([...n].filter(([, c]) => c >= 10).map(([l]) => l));
+};
 
 const num = (no) => {
   const m = no.match(/^(\d+)([A-Z]*)$/);
@@ -79,23 +101,28 @@ const after = (a, b) => {
 };
 
 /** Contents entries in order, up to where the body starts (the second "1." heading). */
-export function contents(lines) {
+export function contents(lines, loose = false) {
   const toc = [];
   let start = -1;
   for (const [i, raw] of lines.entries()) {
-    const m = raw.trim().match(HEAD);
+    const m = raw.trim().match(loose ? LOOSE_HEAD : HEAD) ?? (toc.length > 3 && raw.trim() === `${toc[0].no}.` ? [raw, toc[0].no, ''] : null);
     if (!m) continue;
     if (m[1] === toc[0]?.no && toc.length > 3) {
       start = i;
       break;
     }
     if (toc.length && !after(m[1], toc.at(-1).no)) continue;
-    toc.push({ no: m[1], title: m[2].replace(/\s+/g, ' ').trim() });
+    toc.push({ no: m[1], title: cleanTitle(m[2], loose) });
   }
+  // A contents page that prints page numbers after most titles (the Income Tax Ordinance): drop them from all.
+  const paged = toc.filter((t) => /\s\d{1,4}$/.test(t.title)).length;
+  if (toc.length > 10 && paged > toc.length * 0.6) for (const t of toc) t.title = t.title.replace(/\s+\d{1,4}$/, '');
   return { toc, start };
 }
 
 const key = (t) => t.toLowerCase().replace(/\[[^\]]*\]?/g, '').replace(/[^a-z]/g, '').slice(0, 14);
+/** The same with a bracketed amendment kept: "[Short title]. This Ordinance…" (the NAB Ordinance). */
+const keyKept = (t) => t.toLowerCase().replace(/[^a-z]/g, '').slice(0, 14);
 
 /** Does this body line open the contents entry? Same number, and the title starts the same way (or it is a
  *  bracketed repealed heading). That keeps numbered lists inside a section from being taken for sections. */
@@ -106,28 +133,83 @@ function opens(line, next, entry) {
   const want = key(entry.title);
   const got = key(rest);
   const repealed = /^\[/.test(m[2]) || /repealed|omitted/i.test(entry.title);
-  if (repealed && /^\[|repealed|omitted/i.test(rest)) return [m[0], m[1], m[2]];
+  if (repealed && /^\[|repealed|omitted|^\*(?:\s*\*){2}/i.test(rest)) return [m[0], m[1], m[2]];
   const n = Math.min(want.length, 10);
-  if (n >= 3 && got.length >= Math.min(n, 5) && (got.startsWith(want.slice(0, n)) || want.startsWith(got.slice(0, n)))) return [m[0], m[1], m[2]];
+  const like = (g) => n >= 3 && g.length >= Math.min(n, 5) && (g.startsWith(want.slice(0, n)) || want.startsWith(g.slice(0, n)));
+  if (like(got) || like(keyKept(rest))) return [m[0], m[1], m[2]];
   return null;
 }
 
-/** Cut the body into sections, finding each contents entry in turn further down the text. */
-export function splitSections(lines) {
-  const { toc, start } = contents(lines);
-  if (start < 0 || toc.length < 3) return [];
-  const body = lines.slice(start).map((l) => l.trim()).filter((l) => l && !isNoise(l));
-  const found = [];
-  let pos = 0;
-  for (const entry of toc) {
-    for (let i = pos; i < Math.min(body.length, pos + 4000); i++) {
+/**
+ * Where each contents entry starts in the body. Every line that could open an entry is a candidate; the answer is
+ * the longest run of candidates in contents order and page order together. A footnote quoting a section's old
+ * wording further down (the Customs Act has many) cannot then pull the reading past the real sections.
+ */
+function chain(toc, body) {
+  const byNo = new Map();
+  for (const [i, line] of body.entries()) {
+    const m = line.match(BODY_HEAD);
+    if (m) byNo.set(m[1], [...(byNo.get(m[1]) ?? []), i]);
+  }
+  const cands = [];
+  for (const [k, entry] of toc.entries()) {
+    for (const i of byNo.get(entry.no) ?? []) {
       const m = opens(body[i], body[i + 1], entry);
-      if (!m) continue;
-      found.push({ entry, at: i, rest: m[2] });
-      pos = i + 1;
-      break;
+      if (m) cands.push({ k, entry, at: i, rest: m[2], len: 1, prev: -1 });
     }
   }
+  // Longest chain, rising in both; on a tie the earlier line wins (the real heading comes before later quotes).
+  let best = -1;
+  for (const [x, c] of cands.entries()) {
+    for (let y = 0; y < x; y++) {
+      const d = cands[y];
+      if (d.k < c.k && d.at < c.at && (d.len + 1 > c.len || (d.len + 1 === c.len && d.at < cands[c.prev].at))) {
+        c.len = d.len + 1;
+        c.prev = y;
+      }
+    }
+    if (best < 0 || c.len > cands[best].len || (c.len === cands[best].len && c.at < cands[best].at)) best = x;
+  }
+  const out = [];
+  for (let x = best; x >= 0; x = cands[x].prev) out.unshift(cands[x]);
+  return out.map(({ entry, at, rest }) => ({ entry, at, rest }));
+}
+
+/** Cut the body into sections, finding each contents entry in the text. */
+export function splitSections(lines) {
+  const strict = splitWith(lines, false);
+  const { toc } = contents(lines);
+  // Retry with dotless contents only when the usual reading clearly failed.
+  if (strict.length >= Math.ceil(toc.length * 0.85) && strict.length >= 3) return strict;
+  const loose = splitWith(lines, true);
+  return loose.length > strict.length ? loose : strict;
+}
+
+function splitWith(lines, loose) {
+  const { toc, start } = contents(lines, loose);
+  if (start < 0 || toc.length < 3) return [];
+  const trimmed = lines.slice(start).map((l) => l.trim());
+  const headers = runningHeaders(trimmed);
+  const body = trimmed.filter((l) => l && !isNoise(l) && !headers.has(l));
+  const found = chain(toc, body);
+  // A section the contents call by a shorter name ("Offences and penalties" for "Offences, Penalties and
+  // Punishment"): looked for only between its found neighbours, on the first word of its title.
+  for (const [k, entry] of toc.entries()) {
+    if (found.some((x) => x.entry === entry)) continue;
+    const prev = found.filter((x) => toc.indexOf(x.entry) < k).at(-1);
+    const next = found.find((x) => toc.indexOf(x.entry) > k);
+    if (!prev || !next) continue;
+    const word = key(entry.title).slice(0, 6);
+    if (word.length < 5) continue;
+    for (let i = prev.at + 1; i < next.at; i++) {
+      const m = body[i].match(BODY_HEAD);
+      if (m?.[1] === entry.no && key(m[2] || body[i + 1] || '').startsWith(word)) {
+        found.push({ entry, at: i, rest: m[2] });
+        break;
+      }
+    }
+  }
+  found.sort((a, b) => a.at - b.at);
   // The schedules (the CPC's Orders and Rules, the Limitation Act's table of periods) follow the last section.
   const lastAt = found.at(-1)?.at ?? 0;
   const schedAt = body.findIndex((l, i) => i > lastAt && SCHEDULE.test(l) && !CONTD.test(l));
@@ -137,12 +219,30 @@ export function splitSections(lines) {
     const title = entry.title.replace(/[.:\s]+$/, '');
     const t = title.toLowerCase();
     const first = rest.toLowerCase().startsWith(t) ? rest.slice(t.length).replace(/^[\s.:\-—–]+/, '') : rest;
-    const text = joinLines(dropHeadings([first, ...body.slice(at + 1, end)])).replace(LEAD, '');
+    const text = dropTitle(joinLines(dropHeadings([first, ...body.slice(at + 1, end)])).replace(LEAD, ''), title).replace(LEAD, '');
     // A heading that wrapped onto the next line: "…within the jurisdiction" + "of Revenue Officers.– (1) …".
     const wrap = !first && text.match(WRAPPED);
     return wrap ? { no: entry.no, title: `${title} ${wrap[1]}`, text: text.slice(wrap[0].length) } : { no: entry.no, title, text };
   });
   return schedAt > 0 ? [...sections, ...splitSchedules(body.slice(schedAt))] : sections;
+}
+
+/** "[Proscription of person].– [(1) The …" → "[(1) The …": a heading in amendment brackets, when it is the whole title. */
+function dropTitle(rest, title) {
+  const want = title.toLowerCase().replace(/[^a-z]/g, '');
+  if (want.length < 4) return rest;
+  let k = 0;
+  let i = 0;
+  for (; i < rest.length && k < want.length; i++) {
+    const c = rest[i].toLowerCase();
+    if (/[a-z]/.test(c)) {
+      if (c !== want[k]) return rest;
+      k++;
+    } else if (!/[\s[\]*,()\-.]/.test(c)) return rest;
+  }
+  // Only a heading: the title must end in a bracket or a stop, so "Bail may be taken" keeps its first word.
+  if (k < want.length || !/^\s*[\].:—–-]/.test(rest.slice(i)) && !/\]\s*$/.test(rest.slice(0, i))) return rest;
+  return rest.slice(i).replace(/^[\]\s.:\-—–]+/, '');
 }
 
 const WRAPPED = /^([a-z][^.\n(]{0,80}?)\.\s?[–—-]+\s*/;
@@ -224,8 +324,9 @@ async function main() {
   for (const s of KEY_STATUTES) {
     const pdf = path.join(cache, `${s.id}.pdf`);
     await download(s.pdf, pdf);
-    const sections = splitSections(await pdfText(pdf, getDocument));
-    const { toc } = contents(await pdfText(pdf, getDocument));
+    const text = await pdfText(pdf, getDocument);
+    const sections = splitSections(text);
+    const toc = [contents(text), contents(text, true)].sort((a, b) => b.toc.length - a.toc.length)[0].toc;
     // A short law (the Prevention of Corruption Act has 9 sections) passes when most of its contents were found.
     if (sections.length < Math.min(10, Math.ceil(toc.length * 0.85))) throw new Error(`${s.id}: only ${sections.length} of ${toc.length} sections found`);
     fs.writeFileSync(path.join(out, `${s.id}.json`), JSON.stringify({ id: s.id, title: s.title, source: s.pdf, fetchedAt: fs.statSync(pdf).mtime.toISOString().slice(0, 10), sections }));

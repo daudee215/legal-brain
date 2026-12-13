@@ -49,3 +49,19 @@ test('the official list reads in Urdu', async ({ page }) => {
   await expect(page.getByRole('link', { name: / کو pakistancode\.gov\.pk پر کھولیں$/ }).first()).toBeVisible();
   await expect(page.getByText('سرکاری صفحہ').first()).toBeVisible();
 });
+
+test('a section search loads a tax law only when it names one, then opens the section', async ({ page }) => {
+  const asked: string[] = [];
+  page.on('request', (r) => r.url().includes('/statutes/full/') && asked.push(r.url()));
+  await page.goto('/app/laws/');
+  await page.getByLabel('Search laws').fill('bail 497');
+  const hits = page.getByRole('region', { name: 'Matching sections' });
+  await expect(hits.getByRole('link').first()).toBeVisible();
+  expect(asked.some((u) => u.includes('income-tax-2001'))).toBe(false);
+
+  await page.getByLabel('Search laws').fill('income tax 114');
+  const hit = hits.getByRole('link', { name: /Return of income/ }).first();
+  await expect(hit).toHaveAttribute('href', '/app/laws/income-tax-2001/#s-114');
+  await hit.click();
+  await expect(page.getByText('Return of income').first()).toBeVisible();
+});

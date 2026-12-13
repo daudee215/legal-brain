@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { statutes } from '../../src/data/library';
-import { FULL_TEXT_IDS, searchSections, sectionLabel, SHORT_NAMES, type FullLaw } from '../../src/lib/keySections';
+import { FULL_TEXT_IDS, lawsToLoad, searchSections, sectionLabel, SHORT_NAMES, type FullLaw } from '../../src/lib/keySections';
 
 const laws: FullLaw[] = FULL_TEXT_IDS.map((id) => JSON.parse(readFileSync(`public/statutes/full/${id}.json`, 'utf8')));
 const first = (q: string) => searchSections(laws, q)[0];
@@ -48,8 +48,9 @@ describe('the full-text laws', () => {
     expect(statutes.map((s) => s.id).sort()).toEqual([...FULL_TEXT_IDS].sort());
     for (const law of laws) {
       expect(SHORT_NAMES[law.id]?.length, law.id).toBeGreaterThan(0);
-      expect(law.sections.length, law.id).toBeGreaterThanOrEqual(7); // the Shariat Application Act has 7 sections
-      expect(law.sections.filter((s) => !s.text).length, law.id).toBeLessThanOrEqual(3); // the CPC's 3 empty schedule entries
+      expect(law.sections.length, law.id).toBeGreaterThanOrEqual(6); // the DMMA has 6 sections
+      // An omitted or repealed section has no text; any other empty one is a parsing miss.
+      expect(law.sections.filter((s) => !s.text && !/omitted|repealed/i.test(s.title)).length, law.id).toBeLessThanOrEqual(3);
       expect((law as FullLaw & { source: string }).source, law.id).toMatch(/^https:\/\/(pakistancode\.gov\.pk|punjabcode\.punjab\.gov\.pk)\//);
     }
   });
@@ -62,8 +63,22 @@ describe('the full-text laws', () => {
     expect(first('succession certificate application')?.lawId).toBe('succession-1925');
     expect(first('firf leave to defend')).toMatchObject({ lawId: 'firf-2001', no: '10' });
   });
-  it('has 40 laws, and finds sections in the 20 added in December', () => {
-    expect(laws).toHaveLength(40);
+  it('has 46 laws: the Registration Act, DMMA, NAB Ordinance and the three tax laws read in full', () => {
+    expect(laws).toHaveLength(46);
+    expect(first('registration 17')).toMatchObject({ lawId: 'registration-1908', title: 'Documents of which registration is compulsory' });
+    expect(first('dmma 2')).toMatchObject({ lawId: 'dmma-1939', title: 'Grounds for decree for dissolution of marriage' });
+    expect(first('nab 9')).toMatchObject({ lawId: 'nao-1999', title: 'Corruption and corrupt practices' });
+    expect(first('income tax 114')).toMatchObject({ lawId: 'income-tax-2001', title: 'Return of income' });
+    expect(first('sales tax 3')).toMatchObject({ lawId: 'sales-tax-1990', title: 'Scope of tax' });
+    expect(first('customs 156')).toMatchObject({ lawId: 'customs-1969', title: 'Punishment for offences' });
+  });
+  it('loads the large tax laws only when a search names one, and leaves them out of other searches', () => {
+    expect(lawsToLoad('bail 497')).not.toContain('income-tax-2001');
+    expect(lawsToLoad('income tax 114')).toContain('income-tax-2001');
+    expect(lawsToLoad('customs 156')).toEqual(expect.arrayContaining(['customs-1969', 'crpc-1898']));
+    expect(searchSections(laws, 'return of income', 50).some((h) => h.lawId === 'income-tax-2001')).toBe(false);
+  });
+  it('finds sections in the 20 laws added in December', () => {
     expect(first('pre-emption 13')).toMatchObject({ lawId: 'punjab-preemption-1991', title: 'Demand of pre-emption' });
     expect(first('stamp 35')).toMatchObject({ lawId: 'stamp-1899', no: '35' });
     expect(first('peca 20')).toMatchObject({ lawId: 'peca-2016', title: 'Offences against dignity of a natural person' });

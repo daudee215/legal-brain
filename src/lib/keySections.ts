@@ -46,6 +46,12 @@ export const SHORT_NAMES: Record<string, string[]> = {
   'shariat-application-1962': ['shariat'],
   'civil-servants-1973': ['servants'],
   'companies-2017': ['companies'],
+  'registration-1908': ['registration'],
+  'dmma-1939': ['dmma', 'dissolution'],
+  'nao-1999': ['nao', 'nab', 'accountability'],
+  'customs-1969': ['customs'],
+  'sales-tax-1990': ['sales-tax', 'gst'],
+  'income-tax-2001': ['income-tax', 'ito'],
 };
 const SHORT_LABEL: Record<string, string> = {
   'constitution-1973': 'Constitution',
@@ -88,6 +94,12 @@ const SHORT_LABEL: Record<string, string> = {
   'shariat-application-1962': 'Shariat Application Act',
   'civil-servants-1973': 'Civil Servants Act',
   'companies-2017': 'Companies Act',
+  'registration-1908': 'Registration Act',
+  'dmma-1939': 'DMMA',
+  'nao-1999': 'NAB Ordinance',
+  'customs-1969': 'Customs Act',
+  'sales-tax-1990': 'Sales Tax Act',
+  'income-tax-2001': 'Income Tax Ordinance',
 };
 
 /** "CrPC", "Stamp Act": the short name shown beside a section number. */
@@ -95,6 +107,25 @@ export const lawShort = (id: string) => SHORT_LABEL[id] ?? id;
 
 /** Every law with its full official text in public/statutes/full/. */
 export const FULL_TEXT_IDS = Object.keys(SHORT_LABEL);
+
+/** The tax laws are large (about 2.9 MB together): a section search loads them only when it names one. */
+export const NAMED_ONLY = new Set(['income-tax-2001', 'sales-tax-1990', 'customs-1969']);
+
+/** "income tax 114" reads as the short name "income-tax" and the number 114. */
+const JOINED: [RegExp, string][] = [
+  [/\bincome\s+tax\b/g, 'income-tax'],
+  [/\bsales\s+tax\b/g, 'sales-tax'],
+];
+const queryTokens = (query: string) =>
+  JOINED.reduce((q, [re, to]) => q.replace(re, to), query.toLowerCase())
+    .split(/[\s,]+/)
+    .filter(Boolean);
+
+/** The laws a section search should load for this query: all but the large ones, and any large one it names. */
+export function lawsToLoad(query: string): string[] {
+  const named = new Set(queryTokens(query).flatMap((t) => Object.entries(SHORT_NAMES).filter(([, n]) => n.includes(t)).map(([id]) => id)));
+  return FULL_TEXT_IDS.filter((id) => !NAMED_ONLY.has(id) || named.has(id));
+}
 
 /** "Art. 199", "S. 497", or "O. XXXIX" / "Sch. 1" as written. */
 export function sectionLabel(lawId: string, no: string): string {
@@ -138,10 +169,7 @@ function snippetAround(text: string, words: string[], size = 160): string {
  * section number; a law's short name ("crpc") picks that law. Title matches rank above text matches.
  */
 export function searchSections(laws: FullLaw[], query: string, limit = 20): SectionHit[] {
-  const tokens = query
-    .toLowerCase()
-    .split(/[\s,]+/)
-    .filter(Boolean);
+  const tokens = queryTokens(query);
   if (tokens.length === 0) return [];
   const pickLaws = new Set<string>();
   const numbers: string[] = [];
@@ -156,7 +184,7 @@ export function searchSections(laws: FullLaw[], query: string, limit = 20): Sect
   const res = words.map(wordStart);
   const hits: SectionHit[] = [];
   for (const law of laws) {
-    if (pickLaws.size && !pickLaws.has(law.id)) continue;
+    if (pickLaws.size ? !pickLaws.has(law.id) : NAMED_ONLY.has(law.id)) continue;
     for (const s of law.sections) {
       const no = s.no.toLowerCase();
       if (numbers.length && !numbers.includes(no)) continue;
@@ -178,16 +206,23 @@ export function searchSections(laws: FullLaw[], query: string, limit = 20): Sect
   return hits.sort((a, b) => b.score - a.score).slice(0, limit);
 }
 
-let cache: Promise<FullLaw[]> | null = null;
+const cache = new Map<string, Promise<FullLaw | null>>();
 
-/** Loads the full statutes once per page visit (about 5.8 MB, less over the wire). */
+/** Loads full statutes, each once per page visit (about 5.8 MB for all but the tax laws, less over the wire). */
 export function loadFullLaws(ids: string[]): Promise<FullLaw[]> {
-  cache ??= Promise.all(
-    ids.map((id) =>
-      fetch(`/statutes/full/${id}.json`)
-        .then((r) => (r.ok ? (r.json() as Promise<FullLaw>) : null))
-        .catch(() => null),
-    ),
+  return Promise.all(
+    ids.map((id) => {
+      let p = cache.get(id);
+      if (!p) {
+        p = fetch(`/statutes/full/${id}.json`)
+          .then((r) => (r.ok ? (r.json() as Promise<FullLaw>) : null))
+          .catch(() => {
+            cache.delete(id);
+            return null;
+          });
+        cache.set(id, p);
+      }
+      return p;
+    }),
   ).then((all) => all.filter((x): x is FullLaw => !!x));
-  return cache;
 }
