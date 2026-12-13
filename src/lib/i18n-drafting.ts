@@ -12,6 +12,7 @@ export const DRAFTING = {
   'draft.src.mine': { en: 'Yours', ur: 'آپ کا' },
   'draft.src.chamber': { en: 'Chamber', ur: 'چیمبر' },
   'draft.src.alsoPublished': { en: 'Published', ur: 'شائع شدہ' },
+  'draft.restsOn': { en: 'Rests on:', ur: 'قانونی بنیاد:' },
   'draft.search': { en: 'Search templates', ur: 'ٹیمپلیٹس تلاش کریں' },
   'draft.searchHint': { en: 'Search, e.g. bail, khula, 12(2), execution', ur: 'انگریزی میں تلاش کریں، مثلاً bail، khula، 12(2)' },
   'draft.area': { en: 'Area of law', ur: 'قانون کا شعبہ' },

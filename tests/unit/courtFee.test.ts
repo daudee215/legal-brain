@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { punjabCourtFee } from '../../src/lib/courtFee';
+import { islamabadCourtFee, punjabCourtFee } from '../../src/lib/courtFee';
 
 describe('Punjab court fee (Court Fees Act 1870, Sch. I, Punjab Code text)', () => {
   it('7.5% of the value, rounded to the nearest 50 paisa', () => {
@@ -22,5 +22,26 @@ describe('Punjab court fee (Court Fees Act 1870, Sch. I, Punjab Code text)', () 
   });
   it('refuses a negative value', () => {
     expect(() => punjabCourtFee(-1, 'plaint')).toThrow();
+  });
+});
+
+describe('Islamabad court fee (federal Court Fees Act 1870, Sch. I, Pakistan Code text)', () => {
+  it('follows the slab scale, each part of a step counting as a whole step', () => {
+    expect(islamabadCourtFee(5, 'plaint').fee).toBe(0.375); // six annas
+    expect(islamabadCourtFee(6, 'plaint').fee).toBe(0.75); // + six annas for the part of the next five rupees
+    expect(islamabadCourtFee(100, 'plaint').fee).toBe(7.5); // 6 annas + 19 × 6 annas
+    expect(islamabadCourtFee(1_000, 'plaint').fee).toBe(75); // + 90 × 12 annas
+    expect(islamabadCourtFee(50_000, 'plaint').fee).toBe(1_175);
+    expect(islamabadCourtFee(55_000, 'plaint').fee).toBe(1_200);
+    expect(islamabadCourtFee(50_001, 'appeal').fee).toBe(1_200);
+  });
+  it('never more than Rs 3,000', () => {
+    expect(islamabadCourtFee(415_000, 'plaint')).toMatchObject({ fee: 3_000, capped: false });
+    expect(islamabadCourtFee(5_000_000, 'plaint')).toMatchObject({ fee: 3_000, capped: true });
+  });
+  it('half for a s.9 possession suit and an early review, with the federal numbering', () => {
+    expect(islamabadCourtFee(5_000_000, 'possession-s9')).toMatchObject({ fee: 1_500, basis: 'Sch. I, No. 2' });
+    expect(islamabadCourtFee(5_000_000, 'review-early')).toMatchObject({ fee: 1_500, basis: 'Sch. I, No. 5' });
+    expect(islamabadCourtFee(5_000_000, 'review-late')).toMatchObject({ fee: 3_000, basis: 'Sch. I, No. 4' });
   });
 });

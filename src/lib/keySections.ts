@@ -90,6 +90,9 @@ const SHORT_LABEL: Record<string, string> = {
   'companies-2017': 'Companies Act',
 };
 
+/** "CrPC", "Stamp Act": the short name shown beside a section number. */
+export const lawShort = (id: string) => SHORT_LABEL[id] ?? id;
+
 /** Every law with its full official text in public/statutes/full/. */
 export const FULL_TEXT_IDS = Object.keys(SHORT_LABEL);
 

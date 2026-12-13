@@ -15,6 +15,8 @@ import { draftPdf } from '../../../../lib/pdfDocs';
 import { snapshot, type Snapshot } from '../../../../lib/repo';
 import { useData } from '../../../../lib/useData';
 import { Loading } from '../../../../components/ui/Loading';
+import { TEMPLATE_LAW } from '../../../../data/templateLaw';
+import { lawShort, sectionLabel } from '../../../../lib/keySections';
 
 function DraftEditorBody({ id, db }: { id: string; db: Snapshot }) {
   const { member, cloud } = useRole();
@@ -58,6 +60,16 @@ function DraftEditorBody({ id, db }: { id: string; db: Snapshot }) {
         <ArrowLeft className="h-4 w-4" /> All templates
       </Link>
       <h1 className="text-2xl font-bold sm:text-3xl">{t.title}</h1>
+      {TEMPLATE_LAW[t.id] && (
+        <p className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-ink-soft" aria-label={tr('draft.restsOn')}>
+          <span>{tr('draft.restsOn')}</span>
+          {TEMPLATE_LAW[t.id].map(([law, no, title]) => (
+            <Link key={law + no} href={`/app/laws/${law}/#s-${encodeURIComponent(no)}`} className="font-medium text-ink underline decoration-line underline-offset-2 hover:text-bronze" title={title}>
+              {lawShort(law)} {sectionLabel(law, no)}
+            </Link>
+          ))}
+        </p>
+      )}
       <div className="mt-6 grid gap-6 lg:grid-cols-[380px_1fr]">
         <form className="space-y-3 self-start rounded-2xl border border-line bg-paper p-5" onSubmit={(e) => e.preventDefault()}>
           <label className="block text-sm">

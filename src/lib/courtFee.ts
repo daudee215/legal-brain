@@ -53,3 +53,49 @@ export function punjabCourtFee(value: number, kind: FeeKind): CourtFee {
     mayBeExempt: (kind === 'plaint' || kind === 'possession-s9') && value <= PUNJAB_COURT_FEES.abolitionLimit,
   };
 }
+
+/**
+ * Court fee in Islamabad (ICT) under the federal Court Fees Act, 1870, Schedule I, as published by Pakistan Code:
+ * a slab scale in annas (16 annas = 1 rupee), at most Rs 3,000 on a plaint or memorandum of appeal.
+ */
+export const ICT_COURT_FEES = {
+  source: 'https://pakistancode.gov.pk/pdffiles/administrator9d60b89fa3dd51147d677e764c8772e3.pdf',
+  checked: '2026-12-12',
+  cap: 3_000,
+  /** [up to this value, for every this many rupees or part of them above the last limit, this fee in rupees]. */
+  slabs: [
+    [5, 5, 6 / 16],
+    [100, 5, 6 / 16],
+    [1_000, 10, 12 / 16],
+    [5_000, 100, 5],
+    [10_000, 250, 10],
+    [20_000, 500, 15],
+    [30_000, 1_000, 20],
+    [50_000, 2_000, 20],
+    [Infinity, 5_000, 25],
+  ] as const,
+};
+
+/** Sch. I numbering in the federal text: No. 2 possession, No. 4 late review, No. 5 early review. */
+export const ICT_FEE_BASIS: Record<FeeKind, string> = {
+  plaint: 'Sch. I, No. 1',
+  appeal: 'Sch. I, No. 1',
+  'possession-s9': 'Sch. I, No. 2',
+  'review-late': 'Sch. I, No. 4',
+  'review-early': 'Sch. I, No. 5',
+};
+
+export function islamabadCourtFee(value: number, kind: FeeKind): CourtFee {
+  if (!Number.isFinite(value) || value < 0) throw new Error('Enter the value of the subject-matter');
+  let raw = value > 0 ? ICT_COURT_FEES.slabs[0][2] : 0; // "does not exceed five rupees: six annas"
+  let from = 5;
+  for (const [upTo, step, fee] of ICT_COURT_FEES.slabs.slice(1)) {
+    if (value <= from) break;
+    raw += Math.ceil((Math.min(value, upTo) - from) / step) * fee;
+    from = upTo;
+  }
+  const capped = raw > ICT_COURT_FEES.cap;
+  const fullFee = Math.min(raw, ICT_COURT_FEES.cap); // exact: annas are sixteenths of a rupee
+  const half = kind === 'possession-s9' || kind === 'review-early';
+  return { fee: half ? fullFee / 2 : fullFee, fullFee, capped, basis: ICT_FEE_BASIS[kind], mayBeExempt: false };
+}

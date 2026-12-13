@@ -1,6 +1,15 @@
 /** English and Urdu strings for the court-fee calculator. Keys are prefixed `fee.`. */
 export const FEES = {
-  'fee.title': { en: 'Court fee calculator (Punjab)', ur: 'کورٹ فیس کیلکولیٹر (پنجاب)' },
+  'fee.title': { en: 'Court fee calculator', ur: 'کورٹ فیس کیلکولیٹر' },
+  'fee.place': { en: 'Where are you filing?', ur: 'آپ کہاں دائر کر رہے ہیں؟' },
+  'fee.place.punjab': { en: 'Punjab', ur: 'پنجاب' },
+  'fee.place.ict': { en: 'Islamabad (ICT)', ur: 'اسلام آباد (آئی سی ٹی)' },
+  'fee.rateIct': { en: 'Slab scale of the federal Schedule I, at most Rs 3,000', ur: 'وفاقی شیڈول اول کی سلیب شرح، زیادہ سے زیادہ 3,000 روپے' },
+  'fee.cappedIct': { en: 'The Rs 3,000 maximum applies.', ur: '3,000 روپے کی حد لاگو ہے۔' },
+  'fee.sourceIct': {
+    en: 'From the Court Fees Act, 1870, Schedule I, as published by Pakistan Code (the federal text, which applies in Islamabad), checked {date}. Check the current schedule before filing.',
+    ur: 'کورٹ فیس ایکٹ 1870، شیڈول اول سے، جیسا کہ پاکستان کوڈ نے شائع کیا (وفاقی متن، جو اسلام آباد میں نافذ ہے)، تاریخِ جانچ {date}۔ دائر کرنے سے پہلے موجودہ شیڈول دیکھ لیں۔',
+  },
   'fee.kind': { en: 'What are you filing?', ur: 'آپ کیا دائر کر رہے ہیں؟' },
   'fee.kind.plaint': { en: 'Plaint (or written statement with a set-off or counter-claim)', ur: 'دعویٰ (یا جوابِ دعویٰ جس میں مجرائی یا جوابی دعویٰ ہو)' },
   'fee.kind.appeal': { en: 'Memorandum of appeal or cross-objection', ur: 'میمو اپیل یا کراس آبجیکشن' },
