@@ -19,8 +19,9 @@ describe('linking stored judgments to newly added laws', () => {
       ['court-fees-1870', 'firf-2001', 'guardians-1890', 'illegal-dispossession-2005', 'nia-1881', 'succession-1925'],
     );
   });
-  it("links the federal Civil Servants Act, not a province's own", () => {
-    expect(relink({ id: 'x', statutesCited: [] }, 'section 9 of the Punjab Civil Servants Act, 1974').statutesCited).toEqual([]);
+  it("links each Civil Servants Act to its own law: Punjab's to Punjab's, the federal one to the federal", () => {
+    expect(relink({ id: 'x', statutesCited: [] }, 'section 9 of the Punjab Civil Servants Act, 1974').statutesCited).toEqual(['punjab-civil-servants-1974']);
+    expect(relink({ id: 'x', statutesCited: [] }, 'section 9 of the Sindh Civil Servants Act, 1973').statutesCited).toEqual([]);
     expect(relink({ id: 'x', statutesCited: [] }, 'section 9 of the Civil Servants Act, 1973').statutesCited).toEqual(['civil-servants-1973']);
   });
   it('knows the Punjab land laws', () => {

@@ -44,6 +44,17 @@ export const LAW_NAMES = [
   ['nao-1999', String.raw`National\s+Accountability\s+(?:Bureau\s+)?Ordinance|NAB\s+Ordinance|N\.?A\.?O\.?(?:,?\s+1999)?`],
   ['customs-1969', String.raw`Customs\s+Act`],
   ['sales-tax-1990', String.raw`Sales\s+Tax\s+Act`],
+  ['law-reforms-1972', String.raw`Law\s+Reforms?\s+Ordinance`],
+  ['elections-2017', String.raw`Elections?\s+Act,?\s+2017`],
+  ['ira-2012', String.raw`(?<!(?:Punjab|Sindh|Khyber\s+Pakhtunkhwa|Balochistan)\s+)Industrial\s+Relations\s+Act,?\s+2012`],
+  ['federal-excise-2005', String.raw`Federal\s+Excise\s+Act`],
+  ['service-tribunals-1973', String.raw`(?<!(?:Punjab|Sindh|Khyber\s+Pakhtunkhwa|N\.?W\.?F\.?P\.?|Balochistan)\s+)Service\s+Tribunals?\s+Act`],
+  ['explosive-substances-1908', String.raw`Explosive\s+Substances\s+Act`],
+  ['zina-1979', String.raw`Offence\s+of\s+Zina\s+\(Enforcement\s+of\s+Hud(?:oo|u)d\)\s+Ordinance|Zina\s+Ordinance`],
+  ['punjab-civil-servants-1974', String.raw`Punjab\s+Civil\s+Servants\s+Act`],
+  ['banking-companies-1962', String.raw`Banking\s+Companies\s+Ordinance`],
+  ['standing-orders-1968', String.raw`Standing\s+Orders\)?\s+Ordinance`],
+  ['nadra-2000', String.raw`National\s+Database\s+and\s+Registration\s+Authority\s+Ordinance|NADRA\s+Ordinance`],
   ['income-tax-2001', String.raw`Income\s+Tax\s+Ordinance(?:,?\s+2001)?`],
 ];
 

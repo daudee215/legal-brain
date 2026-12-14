@@ -58,6 +58,17 @@ export const KEY_STATUTES = [
   { id: 'nao-1999', title: 'National Accountability Ordinance, 1999', pdf: 'https://pakistancode.gov.pk/pdffiles/administrator889746414e53d53e4398264cda458947.pdf' },
   { id: 'customs-1969', title: 'Customs Act, 1969', pdf: 'https://pakistancode.gov.pk/pdffiles/administrator6d344e569c576550c200d66afb7b28f6.pdf' },
   { id: 'sales-tax-1990', title: 'Sales Tax Act, 1990', pdf: 'https://pakistancode.gov.pk/pdffiles/administratorf6d20932403661e059756ab223d8542b.pdf' },
+  { id: 'law-reforms-1972', title: 'Law Reforms Ordinance, 1972', pdf: 'https://pakistancode.gov.pk/pdffiles/administrator2f014178e3b389ac0e5fb767f5bd3102.pdf' },
+  { id: 'elections-2017', title: 'Elections Act, 2017', pdf: 'https://pakistancode.gov.pk/pdffiles/administratorf21c97fb85cfdc593f840a4c008caa45.pdf' },
+  { id: 'ira-2012', title: 'Industrial Relations Act, 2012', pdf: 'https://pakistancode.gov.pk/pdffiles/administrator964ce81cc171ed5dcd0960630e922422.pdf' },
+  { id: 'federal-excise-2005', title: 'Federal Excise Act, 2005', pdf: 'https://pakistancode.gov.pk/pdffiles/administrator06f0200ef997b50983df81ea052e8011.pdf' },
+  { id: 'service-tribunals-1973', title: 'Service Tribunals Act, 1973', pdf: 'https://pakistancode.gov.pk/pdffiles/administratora25489da1a9ed8c9c927a144f6511732.pdf' },
+  { id: 'explosive-substances-1908', title: 'Explosive Substances Act, 1908', pdf: 'https://pakistancode.gov.pk/pdffiles/administrator5dbb86c6777e1410c2ec051c7402c27c.pdf' },
+  { id: 'zina-1979', title: 'Offence of Zina (Enforcement of Hudood) Ordinance, 1979', pdf: 'https://pakistancode.gov.pk/pdffiles/administrator013dce43abb4246aff25c6c343830235.pdf' },
+  { id: 'punjab-civil-servants-1974', title: 'Punjab Civil Servants Act, 1974', pdf: 'https://punjabcode.punjab.gov.pk/uploads/articles/the_punjab_civil_servants_act-_1974-pdf1.pdf' },
+  { id: 'banking-companies-1962', title: 'Banking Companies Ordinance, 1962', pdf: 'https://pakistancode.gov.pk/pdffiles/administrator53b33d7c0ff80d13e0b8f5e4bd578970.pdf' },
+  { id: 'standing-orders-1968', title: 'Industrial and Commercial Employment (Standing Orders) Ordinance, 1968', pdf: 'https://pakistancode.gov.pk/pdffiles/administrator5b5a573f3bc475ac52eaf06c3dba6c45.pdf' },
+  { id: 'nadra-2000', title: 'National Database and Registration Authority Ordinance, 2000', pdf: 'https://pakistancode.gov.pk/pdffiles/administrator413b54beecc75f8df45c9a57fcea6d16.pdf' },
   { id: 'income-tax-2001', title: 'Income Tax Ordinance, 2001', pdf: 'https://pakistancode.gov.pk/pdffiles/administratorc09ecd376211abe32a7e44510f3fd719.pdf' },
 ];
 
@@ -237,7 +248,10 @@ function splitWith(lines, loose) {
   // The schedules (the CPC's Orders and Rules, the Limitation Act's table of periods) follow the last section.
   const lastAt = found.at(-1)?.at ?? 0;
   const schedAt = body.findIndex((l, i) => i > lastAt && SCHEDULE.test(l) && !CONTD.test(l));
-  const sectionsEnd = schedAt > 0 ? schedAt : body.length;
+  // With no schedule, printed forms can follow the last section (the Elections Act ends with "FORM A", a nomination
+  // paper): they are not part of that section.
+  const formAt = schedAt > 0 ? -1 : body.findIndex((l, i) => i > lastAt && /^FORM[\s-]+[A-Z0-9]{1,3}\.?$/.test(l));
+  const sectionsEnd = schedAt > 0 ? schedAt : formAt > 0 ? formAt : body.length;
   const sections = found.map(({ entry, at, rest, own }, k) => {
     const end = k + 1 < found.length ? found[k + 1].at : sectionsEnd;
     const title = entry.title.replace(/[.:\s]+$/, '');

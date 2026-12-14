@@ -52,6 +52,17 @@ export const SHORT_NAMES: Record<string, string[]> = {
   'customs-1969': ['customs'],
   'sales-tax-1990': ['sales-tax', 'gst'],
   'income-tax-2001': ['income-tax', 'ito'],
+  'law-reforms-1972': ['law-reforms', 'lro'],
+  'elections-2017': ['elections', 'election'],
+  'ira-2012': ['ira', 'industrial-relations'],
+  'federal-excise-2005': ['excise', 'fed'],
+  'service-tribunals-1973': ['tribunals', 'service-tribunals'],
+  'explosive-substances-1908': ['explosive', 'explosives'],
+  'zina-1979': ['zina', 'hudood'],
+  'punjab-civil-servants-1974': ['punjab-servants'],
+  'banking-companies-1962': ['banking', 'bco'],
+  'standing-orders-1968': ['standing-orders'],
+  'nadra-2000': ['nadra'],
 };
 const SHORT_LABEL: Record<string, string> = {
   'constitution-1973': 'Constitution',
@@ -100,6 +111,17 @@ const SHORT_LABEL: Record<string, string> = {
   'customs-1969': 'Customs Act',
   'sales-tax-1990': 'Sales Tax Act',
   'income-tax-2001': 'Income Tax Ordinance',
+  'law-reforms-1972': 'Law Reforms Ordinance',
+  'elections-2017': 'Elections Act',
+  'ira-2012': 'Industrial Relations Act',
+  'federal-excise-2005': 'Federal Excise Act',
+  'service-tribunals-1973': 'Service Tribunals Act',
+  'explosive-substances-1908': 'Explosive Substances Act',
+  'zina-1979': 'Zina Ordinance',
+  'punjab-civil-servants-1974': 'Punjab Civil Servants Act',
+  'banking-companies-1962': 'Banking Companies Ordinance',
+  'standing-orders-1968': 'Standing Orders Ordinance',
+  'nadra-2000': 'NADRA Ordinance',
 };
 
 /** "CrPC", "Stamp Act": the short name shown beside a section number. */

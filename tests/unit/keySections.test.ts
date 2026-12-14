@@ -63,8 +63,12 @@ describe('the full-text laws', () => {
     expect(first('succession certificate application')?.lawId).toBe('succession-1925');
     expect(first('firf leave to defend')).toMatchObject({ lawId: 'firf-2001', no: '10' });
   });
-  it('has 46 laws: the Registration Act, DMMA, NAB Ordinance and the three tax laws read in full', () => {
-    expect(laws).toHaveLength(46);
+  it('has 57 laws: the Registration Act, DMMA, NAB Ordinance, the three tax laws and eleven more read in full', () => {
+    expect(laws).toHaveLength(57);
+    expect(first('lro 3')).toMatchObject({ lawId: 'law-reforms-1972', no: '3' });
+    expect(first('tribunals 4')).toMatchObject({ lawId: 'service-tribunals-1973', no: '4' });
+    expect(first('ira 33')).toMatchObject({ lawId: 'ira-2012', no: '33' });
+    expect(first('nadra 18')).toMatchObject({ lawId: 'nadra-2000', no: '18' });
     expect(first('registration 17')).toMatchObject({ lawId: 'registration-1908', title: 'Documents of which registration is compulsory' });
     expect(first('dmma 2')).toMatchObject({ lawId: 'dmma-1939', title: 'Grounds for decree for dissolution of marriage' });
     expect(first('nab 9')).toMatchObject({ lawId: 'nao-1999', title: 'Corruption and corrupt practices' });

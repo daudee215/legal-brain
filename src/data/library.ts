@@ -115,6 +115,17 @@ export const statutes: Db['statutes'] = [
   { id: 'nao-1999', title: 'National Accountability Ordinance', year: 1999, jurisdiction: 'Federal', category: 'Criminal', sourceUrl: 'https://pakistancode.gov.pk', sections: [] },
   { id: 'customs-1969', title: 'Customs Act', year: 1969, jurisdiction: 'Federal', category: 'Tax', sourceUrl: 'https://pakistancode.gov.pk', sections: [] },
   { id: 'sales-tax-1990', title: 'Sales Tax Act', year: 1990, jurisdiction: 'Federal', category: 'Tax', sourceUrl: 'https://pakistancode.gov.pk', sections: [] },
+  { id: 'law-reforms-1972', title: 'Law Reforms Ordinance', year: 1972, jurisdiction: 'Federal', category: 'Civil', sourceUrl: 'https://pakistancode.gov.pk', sections: [] },
+  { id: 'elections-2017', title: 'Elections Act', year: 2017, jurisdiction: 'Federal', category: 'Constitutional', sourceUrl: 'https://pakistancode.gov.pk', sections: [] },
+  { id: 'ira-2012', title: 'Industrial Relations Act', year: 2012, jurisdiction: 'Federal', category: 'Labour', sourceUrl: 'https://pakistancode.gov.pk', sections: [] },
+  { id: 'federal-excise-2005', title: 'Federal Excise Act', year: 2005, jurisdiction: 'Federal', category: 'Tax', sourceUrl: 'https://pakistancode.gov.pk', sections: [] },
+  { id: 'service-tribunals-1973', title: 'Service Tribunals Act', year: 1973, jurisdiction: 'Federal', category: 'Service', sourceUrl: 'https://pakistancode.gov.pk', sections: [] },
+  { id: 'explosive-substances-1908', title: 'Explosive Substances Act', year: 1908, jurisdiction: 'Federal', category: 'Criminal', sourceUrl: 'https://pakistancode.gov.pk', sections: [] },
+  { id: 'zina-1979', title: 'Offence of Zina (Enforcement of Hudood) Ordinance', year: 1979, jurisdiction: 'Federal', category: 'Criminal', sourceUrl: 'https://pakistancode.gov.pk', sections: [] },
+  { id: 'punjab-civil-servants-1974', title: 'Punjab Civil Servants Act', year: 1974, jurisdiction: 'Punjab', category: 'Service', sourceUrl: 'https://punjabcode.punjab.gov.pk', sections: [] },
+  { id: 'banking-companies-1962', title: 'Banking Companies Ordinance', year: 1962, jurisdiction: 'Federal', category: 'Banking', sourceUrl: 'https://pakistancode.gov.pk', sections: [] },
+  { id: 'standing-orders-1968', title: 'Industrial and Commercial Employment (Standing Orders) Ordinance', year: 1968, jurisdiction: 'Federal', category: 'Labour', sourceUrl: 'https://pakistancode.gov.pk', sections: [] },
+  { id: 'nadra-2000', title: 'National Database and Registration Authority Ordinance', year: 2000, jurisdiction: 'Federal', category: 'Civil', sourceUrl: 'https://pakistancode.gov.pk', sections: [] },
   { id: 'income-tax-2001', title: 'Income Tax Ordinance', year: 2001, jurisdiction: 'Federal', category: 'Tax', sourceUrl: 'https://pakistancode.gov.pk', sections: [] },
 ];
 

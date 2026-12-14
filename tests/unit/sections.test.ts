@@ -21,9 +21,20 @@ describe('the sections a judgment cites', () => {
   });
   it('does not take a section without its law, or another province’s Civil Servants Act', () => {
     expect(sectionsCited('under section 497 of the Act', valid)).toEqual([]);
-    expect(sectionsCited('section 9 of the Punjab Civil Servants Act', valid)).toEqual([]);
+    expect(sectionsCited('section 9 of the Punjab Civil Servants Act', valid)).toEqual(['punjab-civil-servants-1974:9']);
+    expect(sectionsCited('section 9 of the Sindh Civil Servants Act', valid)).toEqual([]);
     expect(sectionsCited('section 9 of the Civil Servants Act, 1973', valid)).toEqual(['civil-servants-1973:9']);
     expect(sectionsCited('section 20 of the Societies Registration Act', valid)).toEqual([]);
+  });
+  it('reads the laws added on 14 December, and not the provinces’ own Service Tribunals or Industrial Relations Acts', () => {
+    expect(sectionsCited('intra-court appeal under section 3 of the Law Reforms Ordinance, 1972', valid)).toEqual(['law-reforms-1972:3']);
+    expect(sectionsCited('section 4 of the Service Tribunals Act, 1973', valid)).toEqual(['service-tribunals-1973:4']);
+    expect(sectionsCited('section 4 of the Punjab Service Tribunals Act, 1974', valid)).toEqual([]);
+    expect(sectionsCited('section 33 of the Industrial Relations Act, 2012', valid)).toEqual(['ira-2012:33']);
+    expect(sectionsCited('section 33 of the Sindh Industrial Relations Act, 2013', valid)).toEqual([]);
+    expect(sectionsCited('sections 4 and 5 of the Explosive Substances Act, 1908 and section 5 of the Offence of Zina (Enforcement of Hudood) Ordinance, 1979', valid)).toEqual([
+      'explosive-substances-1908:4', 'explosive-substances-1908:5', 'zina-1979:5',
+    ]);
   });
   it('reads the laws added later: Registration Act, DMMA, NAB Ordinance, Income Tax', () => {
     expect(sectionsCited('unregistered under section 17 of the Registration Act; section 9(a)(vi) of the National Accountability Ordinance, 1999', valid)).toEqual(['registration-1908:17', 'nao-1999:9']);
