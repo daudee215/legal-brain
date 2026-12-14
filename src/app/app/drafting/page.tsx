@@ -1,6 +1,7 @@
 'use client';
 
 import { CloudOff, CloudUpload, FilePen, Pencil, Search, Trash2, Upload } from 'lucide-react';
+import { TEMPLATE_UR } from '../../../data/urduNames';
 import Link from 'next/link';
 import { useState } from 'react';
 import { RoleGate } from '../../../components/shell/RoleGate';
@@ -53,9 +54,10 @@ function TemplateCard({
   onPublish: () => void;
   onUnpublish: () => void;
 }) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const own = x.source === 'mine' || x.source === 'chamber';
-  const title = x.t.title;
+  const ur = lang === 'ur' ? TEMPLATE_UR[x.t.id] : undefined;
+  const title = ur || x.t.title;
   return (
     <Card className="relative flex h-full flex-col transition-colors focus-within:border-bronze hover:border-bronze">
       <FilePen className="h-6 w-6 text-bronze" aria-hidden />
@@ -64,6 +66,11 @@ function TemplateCard({
           {title}
         </Link>
       </p>
+      {ur && (
+        <p className="mt-1 text-sm text-ink-soft" lang="en" dir="ltr">
+          {x.t.title}
+        </p>
+      )}
       {x.t.court && <p className="mt-1 text-sm text-ink-soft">{x.t.court}</p>}
       <div className="mt-3 flex flex-wrap gap-1.5">
         <SourceBadges x={x} />

@@ -38,6 +38,7 @@ import { STUDIO } from './i18n-studio';
 import { EDIT } from './i18n-edit';
 import { PRECEDENTS } from './i18n-precedents';
 import { DRAFTING } from './i18n-drafting';
+import { LIMITATION } from './i18n-limitation';
 import { LAWS } from './i18n-laws';
 import { ASSISTANT } from './i18n-assistant';
 import { SMART } from './i18n-search';
@@ -54,6 +55,7 @@ export const DICT = {
   ...FIRST_STEPS,
   ...WORK,
   ...DRAFTING,
+  ...LIMITATION,
   ...LAWS,
   ...PRECEDENTS,
   ...EDIT,

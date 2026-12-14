@@ -44,3 +44,21 @@ test('the limitation calculator groups remedies and counts a period in months', 
   await expect(page.getByText(/184 days from/)).toBeVisible();
   await expect(page.getByLabel('Days spent obtaining copies (s.12)')).toHaveCount(0);
 });
+
+test('in Urdu, templates and remedies show their Urdu names, with the English title kept', async ({ page }) => {
+  await page.addInitScript(() => window.localStorage.setItem('lb.lang', 'ur'));
+  await page.goto('/app/drafting/');
+  await page.getByLabel('ٹیمپلیٹس تلاش کریں').fill('خلع');
+  const card = page.getByRole('link', { name: 'دعویٰ تنسیخِ نکاح (بشمول خلع)' });
+  await expect(card).toBeVisible();
+  await expect(page.getByText('Suit for Dissolution of Marriage (including Khula)')).toBeVisible();
+  await card.click();
+  await expect(page.getByRole('heading', { name: 'دعویٰ تنسیخِ نکاح (بشمول خلع)' })).toBeVisible();
+
+  await page.goto('/app/tasks/?tab=calculator');
+  await expect(page.getByText('میعاد کا حساب')).toBeVisible();
+  const remedy = page.locator('select:has(option[value="suit-possession-s9"])').first();
+  await remedy.selectOption('suit-possession-s9');
+  await expect(remedy.locator('option[value="suit-possession-s9"]')).toHaveText('دعویٰ قبضہ زیرِ دفعہ 9 قانونِ دادرسیِ خاص (بے دخلی) — 6 ماہ');
+  await expect(page.getByText('دائر کرنے کی آخری تاریخ')).toBeVisible();
+});

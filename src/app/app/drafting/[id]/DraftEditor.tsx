@@ -1,6 +1,7 @@
 'use client';
 
 import { ArrowLeft, Copy, FileDown, Printer } from 'lucide-react';
+import { TEMPLATE_UR } from '../../../../data/urduNames';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { RoleGate } from '../../../../components/shell/RoleGate';
@@ -20,7 +21,7 @@ import { lawShort, sectionLabel } from '../../../../lib/keySections';
 
 function DraftEditorBody({ id, db }: { id: string; db: Snapshot }) {
   const { member, cloud } = useRole();
-  const { t: tr } = useLang();
+  const { t: tr, lang } = useLang();
   // Built-in, the practice's own, or published by Wakeel Pro (those arrive a moment later).
   const pub = usePublished(cloud);
   const t = findTemplate(db, pub.list, id)?.t;
@@ -29,6 +30,7 @@ function DraftEditorBody({ id, db }: { id: string; db: Snapshot }) {
   const text = useMemo(() => (t ? fillTemplate(t.body, t.fields, values) : ''), [t, values]);
 
   if (!t) return pub.loaded ? <EmptyState title={tr('draft.notFound')} /> : <Loading />;
+  const urTitle = lang === 'ur' ? TEMPLATE_UR[t.id] : undefined;
 
   function fromCase(caseId: string) {
     const c = db.cases.find((x) => x.id === caseId);
@@ -59,7 +61,12 @@ function DraftEditorBody({ id, db }: { id: string; db: Snapshot }) {
       <Link href="/app/drafting/" className="mb-4 inline-flex items-center gap-1 text-sm text-ink-soft hover:text-ink">
         <ArrowLeft className="h-4 w-4" /> All templates
       </Link>
-      <h1 className="text-2xl font-bold sm:text-3xl">{t.title}</h1>
+      <h1 className="text-2xl font-bold sm:text-3xl">{urTitle || t.title}</h1>
+      {urTitle && (
+        <p className="mt-1 text-sm text-ink-soft" lang="en" dir="ltr">
+          {t.title}
+        </p>
+      )}
       {TEMPLATE_LAW[t.id] && (
         <p className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-ink-soft" aria-label={tr('draft.restsOn')}>
           <span>{tr('draft.restsOn')}</span>

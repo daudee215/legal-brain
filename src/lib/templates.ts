@@ -1,4 +1,5 @@
 import type { CaseCategory, Db, DraftTemplate, TemplateField } from '../types';
+import { TEMPLATE_UR } from '../data/urduNames';
 
 export function fillTemplate(body: string, fields: TemplateField[], values: Record<string, string>): string {
   const labels = new Map(fields.map((f) => [f.key, f.label]));
@@ -52,8 +53,9 @@ export function templateHref(x: Pick<ListedTemplate, 't' | 'source'>): string {
 }
 
 /** A template matches when every word typed appears in its title or court, and it is in the chosen area. */
-export function templateMatches(t: Pick<DraftTemplate, 'title' | 'court' | 'category'>, q: string, cat: CaseCategory | ''): boolean {
+export function templateMatches(t: Pick<DraftTemplate, 'title' | 'court' | 'category'> & { id?: string }, q: string, cat: CaseCategory | ''): boolean {
   if (cat && t.category !== cat) return false;
-  const hay = `${t.title} ${t.court}`.toLowerCase();
+  // The Urdu name too, so "خلع" or "ضمانت" finds a template in either language.
+  const hay = `${t.title} ${t.court} ${(t.id && TEMPLATE_UR[t.id]) || ''}`.toLowerCase();
   return q.toLowerCase().split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
 }

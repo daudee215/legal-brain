@@ -6,8 +6,8 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { formatDate, todayKey } from '../../lib/dates';
 import { addDeadline, computeDeadline, deleteDeadline, markFiled, sortByUrgency, updateDeadline, type DeadlineInfo, type DeadlineStatus } from '../../lib/deadlines';
-import { periodLabel, REMEDIES } from '../../lib/limitation';
-import { RemedyOptions } from './RemedyOptions';
+import { REMEDIES } from '../../lib/limitation';
+import { RemedyOptions, usePeriodLabel, useRemedyName } from './RemedyOptions';
 import { useLang } from '../../lib/i18n';
 import { can } from '../../lib/permissions';
 import { getDb } from '../../lib/store';
@@ -54,6 +54,8 @@ export function DeadlineCard({
   cases?: Case[];
 }) {
   const { t } = useLang();
+  const remedyName = useRemedyName();
+  const period = usePeriodLabel();
   const look = LOOK[info.status];
   const Icon = look.icon;
   const cd = countdownText(info, d);
@@ -91,7 +93,7 @@ export function DeadlineCard({
           <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${look.chip}`}>
             <Icon className="h-3.5 w-3.5" aria-hidden /> {look.label}
           </span>
-          <h3 className="mt-1.5 font-semibold leading-snug">{info.remedy.label}</h3>
+          <h3 className="mt-1.5 font-semibold leading-snug">{remedyName(info.remedy)}</h3>
           {showCase && caseTitle && (
             <Link href={`/app/case/?id=${d.caseId}`} className="block truncate text-sm text-ink-soft hover:text-bronze">
               {caseTitle}
@@ -112,7 +114,7 @@ export function DeadlineCard({
             </div>
           </dl>
           <p className="mt-2 text-[11px] text-ink-soft">
-            {periodLabel(info.remedy)} · {info.basis}
+            {period(info.remedy)} · <span dir="ltr" lang="en">{info.basis}</span>
             {d.note ? ` · ${d.note}` : ''}
           </p>
         </div>
