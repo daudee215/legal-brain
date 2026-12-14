@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { fixDigits, splitSections } from '../../scripts/build-key-statutes.mjs';
+import { fixDigits, fixHeadings, leftoverHeading, splitSections } from '../../scripts/build-key-statutes.mjs';
 
 const pdf = [
   '1. Short title', '2. Definitions', '3. Bail', '4. [Repealed]',
@@ -64,5 +64,40 @@ describe('headings the contents page words differently, or the PDF misprints', (
   it('takes the body heading when the contents title is unrelated (a contents-page error)', () => {
     expect(get('4')?.title).toBe('Power of the Secretary');
     expect(get('4')?.text).toBe('(1) The Secretary may specify prohibited bores.');
+  });
+});
+
+describe('odd heading forms, headings left in the text, and chapter lines', () => {
+  it('puts misprinted heading numbers in the usual form', () => {
+    expect(fixHeadings(['[245-A. Procedure', '462 I. Abstraction', '[3DD . Directorate', '[185, Appellate jurisdiction', '{187. Issue', '*59. Mortgage', '[ 478. Trade mark'])).toEqual([
+      '[245A. Procedure', '462I. Abstraction', '[3DD. Directorate', '[185. Appellate jurisdiction', '[187. Issue', '[59. Mortgage', '[478. Trade mark',
+    ]);
+    // Ordinary text is left alone: a year, a sum, a list number.
+    expect(fixHeadings(['1973, the Code', '20,001 to 50,000', '12 months imprisonment'])).toEqual(['1973, the Code', '20,001 to 50,000', '12 months imprisonment']);
+  });
+  it('drops a heading still at the start of the text and keeps its fuller wording as the title', () => {
+    expect(leftoverHeading('Term of office of Provincial Police Officer and Head of a Federal Law', 'Term of office of Provincial Police Officer and Head of a Federal Law Enforcement Agency.—(1) The term is three years.')).toEqual({
+      title: 'Term of office of Provincial Police Officer and Head of a Federal Law Enforcement Agency',
+      text: '(1) The term is three years.',
+    });
+    expect(leftoverHeading('Posting of Provincial Police Officer and Head of Federal Law', 'Enforcement Agency.—(1) The Provincial Government shall post him.')).toEqual({
+      title: 'Posting of Provincial Police Officer and Head of Federal Law Enforcement Agency',
+      text: '(1) The Provincial Government shall post him.',
+    });
+    // A sentence, an Explanation, or an omitted section is left as it is.
+    const keep = (title: string, text: string) => expect(leftoverHeading(title, text)).toEqual({ title, text });
+    keep('Bail', 'The Court may grant bail.—(1) Where the accused');
+    keep('Definitions', 'Explanation.—A person includes a company.');
+    keep('[Omitted]', 'Old heading.—Text of the omitted section.');
+  });
+  it('drops chapter headings but not a sentence that starts with "Chapter"', () => {
+    const law = ['1. Short title', '2. Application of Chapter', '3. Saving', '4. Repeal', '1. Short title. This Act may be called the Test Act.', 'CHAPTER II', '2. Application of Chapter. Save as otherwise provided, the provisions of this', 'Chapter shall apply to all arbitrations.', 'Chapter III', 'Part IV.—One year', '3. Saving. Nothing here affects any other law.', '4. Repeal. The old Act is repealed.'];
+    expect(splitSections(law).find((x) => x.no === '2')?.text).toBe('Save as otherwise provided, the provisions of this Chapter shall apply to all arbitrations.');
+  });
+  it('finds a heading printed with no dot only when its title matches the contents', () => {
+    const law = ['1. Short title', '2. Valuation of immovable property', '3A. Removal of Chairperson and members', '4. Repeal', '1. Short title. This Act may be called the Test Act.', '[2 Valuation of immovable property.—(1) Where an instrument relates to land.', '3 Members shall meet monthly.', '(3A) Removal of Chairperson and members.', '(1) The Government may remove a member.', '4. Repeal. The old Act is repealed.'];
+    const s = splitSections(law);
+    expect(s.find((x) => x.no === '2')?.text).toBe('(1) Where an instrument relates to land. 3 Members shall meet monthly.');
+    expect(s.find((x) => x.no === '3A')?.text).toBe('(1) The Government may remove a member.');
   });
 });

@@ -67,10 +67,20 @@ const LOOSE_HEAD = /^(\d{1,3}[A-Z]{0,4})\.?\s+([A-Z\[*].*)$/;
 /** A contents title without its dot leaders and page number: "Exemption. ......……....50" → "Exemption." */
 const cleanTitle = (t, loose) => {
   const u = t.replace(/\s*(?:[.…·]\s*){3,}.*$/, '').replace(/\s+/g, ' ').trim();
-  return loose ? u.replace(/\s+\d{1,3}(?:\s*-\s*\d{1,3})?$/, '') : u;
+  // A page number after the title, but not the number of a provision it names ("under section 8").
+  if (!loose || /\b(?:sections?|articles?|orders?|rules?|schedules?|chapters?|parts?|clauses?|paragraphs?|regulations?)\s+\d{1,3}(?:\s*-\s*\d{1,3})?$/i.test(u)) return u;
+  return u.replace(/\s+\d{1,3}(?:\s*-\s*\d{1,3})?$/, '');
 };
 /** In the body an inserted provision starts with the amendment bracket: "[10A. Right to fair trial." */
 const BODY_HEAD = /^\[?(\d{1,3}[A-Z]{0,4})\.\s*(.*)$/;
+/** A heading printed with no dot ("[27A Valuation of immovable property.", "12 Term of office of …", "(2E) Removal of
+ *  Chairperson and members." in the PECA, where "(2E)" is otherwise a sub-section label): taken only when its
+ *  title matches the contents closely, since plain text lines also start with a number. */
+const noDot = (line) => {
+  const m = line.match(BODY_HEAD_NODOT);
+  return m ? [m[0], m[1] ?? m[2], m[3]] : null;
+};
+const BODY_HEAD_NODOT = /^\[?(?:\((\d{1,3}[A-Z]{1,4})\)|(\d{1,3}[A-Z]{0,4}))\s+[“"]?([A-Z].*)$/;
 /** Page furniture and amendment footnotes, not law. */
 const NOISE = [
   /^Page \d+ of \d+$/i,
@@ -111,6 +121,12 @@ export function contents(lines, loose = false) {
       start = i;
       break;
     }
+    // The same number again after an "Omitted" line: a section put back later (Income Tax s.236Y, omitted in 2021,
+    // inserted again in 2022). The later, live entry is the one in force.
+    if (toc.length && m[1] === toc.at(-1).no && /omitted|repealed/i.test(toc.at(-1).title) && !/omitted|repealed/i.test(m[2])) {
+      toc.at(-1).title = cleanTitle(m[2], loose);
+      continue;
+    }
     if (toc.length && !after(m[1], toc.at(-1).no)) continue;
     toc.push({ no: m[1], title: cleanTitle(m[2], loose) });
   }
@@ -128,7 +144,13 @@ const keyKept = (t) => t.toLowerCase().replace(/[^a-z]/g, '').slice(0, 14);
  *  bracketed repealed heading). That keeps numbered lists inside a section from being taken for sections. */
 function opens(line, next, entry) {
   const m = line.match(BODY_HEAD);
-  if (!m || m[1] !== entry.no) return null;
+  if (!m) {
+    const d = noDot(line);
+    if (!d || d[1] !== entry.no) return null;
+    const want = key(entry.title);
+    return want.length >= 10 && key(d[2]).startsWith(want.slice(0, 12)) ? d : null;
+  }
+  if (m[1] !== entry.no) return null;
   const rest = m[2] || next || '';
   const want = key(entry.title);
   const got = key(rest);
@@ -148,7 +170,7 @@ function opens(line, next, entry) {
 function chain(toc, body) {
   const byNo = new Map();
   for (const [i, line] of body.entries()) {
-    const m = line.match(BODY_HEAD);
+    const m = line.match(BODY_HEAD) ?? noDot(line);
     if (m) byNo.set(m[1], [...(byNo.get(m[1]) ?? []), i]);
   }
   const cands = [];
@@ -178,9 +200,8 @@ function chain(toc, body) {
 /** Cut the body into sections, finding each contents entry in the text. */
 export function splitSections(lines) {
   const strict = splitWith(lines, false);
-  const { toc } = contents(lines);
-  // Retry with dotless contents only when the usual reading clearly failed.
-  if (strict.length >= Math.ceil(toc.length * 0.85) && strict.length >= 3) return strict;
+  // Also read contents entries printed without a dot ("29A Provision regarding consumer loans" in the Income Tax
+  // Ordinance, among entries with one), and keep whichever reading finds more sections.
   const loose = splitWith(lines, true);
   return loose.length > strict.length ? loose : strict;
 }
@@ -240,9 +261,31 @@ function splitWith(lines, loose) {
     }
     // A heading that wrapped onto the next line: "…within the jurisdiction" + "of Revenue Officers.– (1) …".
     const wrap = !first && text.match(WRAPPED);
-    return wrap ? { no: entry.no, title: `${title} ${wrap[1]}`, text: text.slice(wrap[0].length) } : { no: entry.no, title: heading, text };
+    if (wrap) return { no: entry.no, title: `${title} ${wrap[1]}`, text: text.slice(wrap[0].length) };
+    return { no: entry.no, ...leftoverHeading(heading, text) };
   });
   return schedAt > 0 ? [...sections, ...splitSchedules(body.slice(schedAt))] : sections;
+}
+
+/**
+ * The text still opening with its heading, ended by ".—" as statutes end headings: the full heading when the contents
+ * gave a shortened one ("Term of office of … Head of a Federal Law" + "Enforcement Agency.—(1) The term …"), or its
+ * last words when it wrapped ("Enforcement Agency.—(1) The Provincial Government shall …"). Dropped from the text,
+ * and the fuller wording kept as the title. A sentence (it has a verb) or an Explanation is never taken for one.
+ */
+export function leftoverHeading(title, text) {
+  // Footnote marks left on a line of their own before the text ("5,24" in the Customs Act, s.5).
+  text = text.replace(/^\d{1,3}(?:\s*,\s*\d{1,3})+\s*\n/, '');
+  const m = text.match(/^\[?([A-Z][^\n.]{1,250}?)\]?\.\s*[—–-]+\s*(?=[\[(A-Z"“])/);
+  if (!m || /omitted|repealed|deleted|void/i.test(title)) return { title, text };
+  const lead = m[1].replace(/[[\]]/g, "").replace(/\s+/g, " ").trim();
+  if (/^(?:Explanation|Illustration|Provided|Exception|Note)\b/i.test(lead)) return { title, text };
+  const rest = text.slice(m[0].length);
+  const tk = key(title).slice(0, 10);
+  if (tk.length >= 6 && key(lead).startsWith(tk)) return { title: lead.length > title.length ? lead : title, text: rest };
+  const verb = /\b(?:shall|may|is|are|was|were|be|been|has|have|had|means|includes|will|can|must)\b/i;
+  if (lead.length <= 80 && !verb.test(lead) && lead.split(" ").length <= 10) return { title: `${title.replace(/[.\s]+$/, "")} ${lead}`, text: rest };
+  return { title, text };
 }
 
 /** "[Proscription of person].– [(1) The …" → "[(1) The …": a heading in amendment brackets, when it is the whole title. */
@@ -265,6 +308,9 @@ function dropTitle(rest, title) {
 
 const WRAPPED = /^([a-z][^.\n(]{0,80}?)\.\s?[–—-]+\s*/;
 /** A footnote mark ("__ 2 ") or a dash left at the start of a section's text by the PDF layout. */
+/** "CHAPTER IV", "PART II", "Chapter XII", "Part III.—Six months": a heading line. Not a sentence of the text that
+ *  happens to start "Chapter shall apply to all arbitrations" (the Arbitration Act, s.26) or "Part of the land". */
+const HEADING_LINE = /^(?:(?:CHAPTER|PART|SCHEDULE)\b|(?:Chapter|Part|Schedule)\s+(?:[IVXLCDM]+|\d+[A-Z]?)(?=[\s.:—–-]|$))/;
 const LEAD = /^(?:_{2,}\s*\d{0,3}\s*|[⸺—–-]+\s*)+/;
 const ORDINAL = { FIRST: 1, SECOND: 2, THIRD: 3, FOURTH: 4, FIFTH: 5, SIXTH: 6, SEVENTH: 7, EIGHTH: 8, NINTH: 9 };
 const ROMAN = { I: 1, II: 2, III: 3, IV: 4, V: 5, VI: 6, VII: 7, VIII: 8, IX: 9 };
@@ -275,7 +321,7 @@ const ORDER = /^ORDER\s+([IVXL]+[A-Z]?)\.?$/;
 /** The CPC's forms: "APPENDIX A" then "PLEADINGS". */
 const APPENDIX = /^APPENDIX\s+([A-H])$/;
 const dropHeadings = (lines) =>
-  lines.filter((l) => l && !/^(?:CHAPTER|PART|SCHEDULE)\b/i.test(l) && !(l.length > 6 && l === l.toUpperCase() && /[A-Z]{4}/.test(l)));
+  lines.filter((l) => l && !HEADING_LINE.test(l) && !(l.length > 6 && l === l.toUpperCase() && /[A-Z]{4}/.test(l)));
 const titleCase = (s) => s.toLowerCase().replace(/(^|[\s(-])([a-z])/g, (_, a, b) => a + b.toUpperCase()).replace(/[.\s]+$/, '');
 
 /** Each schedule as its own entry ("Sch. 1"), and a schedule made of Orders (the CPC) as one entry per Order. */
@@ -324,6 +370,24 @@ export function fixDigits(lines) {
   return lines.map((l) => l.replace(/^(\s*\W{0,2})([\dl]*\d[\dl]*)(?=[A-Z]{0,4}\.\s)/, (_, pre, no) => pre + no.replace(/l/g, "1")));
 }
 
+/**
+ * Heading numbers the official PDFs print in odd ways, put in the usual "[245A. Title" form: a hyphen or space before
+ * the letter ("[245-A.", "462 I.", "11-I."), a space before the dot ("[3DD ."), a comma for the dot ("[185, Appellate",
+ * "[26A, Punishment"), and "{", "*" or "[ " in front ("{187.", "*59.", "[ 478."). Line starts only, and a section is
+ * still taken only where its number and title fit the contents, so a line of text that happens to look like this is
+ * not read as a heading.
+ */
+export function fixHeadings(lines) {
+  return fixDigits(lines).map((l) =>
+    l
+      .replace(/^(\s*)[{*]\s*(?=\d)/, "$1[")
+      .replace(/^(\s*)\[\s+(?=\d)/, "$1[")
+      .replace(/^(\s*\[?\d{1,3})[-\s]([A-Z]{1,4})\s?\.(?=\s|$)/, "$1$2.")
+      .replace(/^(\s*\[?\d{1,3}[A-Z]{0,4})\s+\.(?=\s|$)/, "$1.")
+      .replace(/^(\s*\[?\d{1,3}[A-Z]{0,4}),\s+(?=[A-Z])/, "$1. "),
+  );
+}
+
 export function joinLines(lines) {
   const paras = [];
   for (const line of lines) {
@@ -351,7 +415,7 @@ async function main() {
   for (const s of KEY_STATUTES) {
     const pdf = path.join(cache, `${s.id}.pdf`);
     await download(s.pdf, pdf);
-    const text = fixDigits(await pdfText(pdf, getDocument));
+    const text = fixHeadings(await pdfText(pdf, getDocument));
     const sections = splitSections(text);
     const toc = [contents(text), contents(text, true)].sort((a, b) => b.toc.length - a.toc.length)[0].toc;
     // A short law (the Prevention of Corruption Act has 9 sections) passes when most of its contents were found.
