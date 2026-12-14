@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { loadOfficialJudgments, officialHref, type OfficialJudgment } from '../../lib/caselaw';
 import { citationLinks } from '../../lib/citationLinks';
-import { citedHref, loadCitedPrecedents, type CitedIndex } from '../../lib/precedents';
+import { citedHref, loadCaseLinks, loadCitedPrecedents, type CaseLinks, type CitedIndex } from '../../lib/precedents';
 import { Card } from '../ui';
 
 const SHOW = 12;
@@ -12,6 +12,7 @@ const SHOW = 12;
 /** Sidebar cards: "Cited in" (judgments here that cite this one) and "Cases this judgment cites". */
 export function CitationLinks({ judgmentId, citation, body }: { judgmentId: string; citation?: string; body: string[] }) {
   const [index, setIndex] = useState<CitedIndex | null>(null);
+  const [caseLinks, setCaseLinks] = useState<CaseLinks | undefined>();
   const [all, setAll] = useState<OfficialJudgment[]>([]);
   const [more, setMore] = useState(false);
 
@@ -19,6 +20,9 @@ export function CitationLinks({ judgmentId, citation, body }: { judgmentId: stri
     let live = true;
     void loadCitedPrecedents()
       .then((x) => live && setIndex(x))
+      .catch(() => {});
+    void loadCaseLinks()
+      .then((x) => live && setCaseLinks(x))
       .catch(() => {});
     void loadOfficialJudgments()
       .then((x) => live && setAll(x))
@@ -28,7 +32,7 @@ export function CitationLinks({ judgmentId, citation, body }: { judgmentId: stri
     };
   }, []);
 
-  const links = useMemo(() => (index ? citationLinks(index, judgmentId, citation, body) : null), [index, judgmentId, citation, body]);
+  const links = useMemo(() => (index ? citationLinks(index, judgmentId, citation, body, caseLinks) : null), [index, judgmentId, citation, body, caseLinks]);
   const titles = useMemo(() => new Map(all.map((j) => [j.id, j])), [all]);
   if (!links) return null;
   const { cites, citedBy } = links;
@@ -40,7 +44,7 @@ export function CitationLinks({ judgmentId, citation, body }: { judgmentId: stri
         <Card>
           <h2 className="mb-1 text-lg font-semibold">Cited in</h2>
           <p className="mb-2 text-sm text-ink-soft">
-            {citedBy.count.toLocaleString()} judgment{citedBy.count === 1 ? '' : 's'} in this library cite {citedBy.cite}.
+            {citedBy.count.toLocaleString()} judgment{citedBy.count === 1 ? '' : 's'} in this library cite{citedBy.count === 1 ? 's' : ''} {citedBy.cite || 'this judgment'}.
           </p>
           <ul className="space-y-1.5 text-sm">
             {citedBy.ids.slice(0, 8).map((id) => {
@@ -54,9 +58,11 @@ export function CitationLinks({ judgmentId, citation, body }: { judgmentId: stri
               );
             })}
           </ul>
-          <Link href={citedHref(citedBy.cite)} className="mt-2 inline-block text-sm text-bronze hover:underline">
-            See all and how they treated it →
-          </Link>
+          {citedBy.cite && (
+            <Link href={citedHref(citedBy.cite)} className="mt-2 inline-block text-sm text-bronze hover:underline">
+              See all and how they treated it →
+            </Link>
+          )}
         </Card>
       )}
       {cites.length > 0 && (
@@ -76,7 +82,9 @@ export function CitationLinks({ judgmentId, citation, body }: { judgmentId: stri
                 ) : (
                   <span>{c.cite}</span>
                 )}
-                {c.title && <span className="text-ink-soft"> — {c.title}</span>}
+                {(c.title ?? (c.ourId ? titles.get(c.ourId)?.title : undefined)) && (
+                  <span className="text-ink-soft"> — {c.title ?? titles.get(c.ourId!)?.title}</span>
+                )}
                 {c.ourId && <span className="ms-1 rounded bg-bronze/10 px-1 text-xs text-bronze">full text</span>}
               </li>
             ))}

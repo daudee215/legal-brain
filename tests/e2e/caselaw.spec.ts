@@ -140,3 +140,12 @@ test('a Peshawar judgment the court published as a scan reads in full, marked as
   await expect(page.getByTestId('ocr-note')).toContainText('read by machine (OCR)');
   await expect(page.getByText(/called in question the/).first()).toBeVisible();
 });
+
+test('a judgment named only by its case number links to our copy, and that copy lists who cites it', async ({ page }) => {
+  await page.goto('/app/case-law/read/?id=ihc-42368');
+  const cited = page.getByRole('link', { name: 'Writ Petition No. 8 of 2020' });
+  await expect(cited).toBeVisible();
+  await cited.click();
+  await expect(page).toHaveURL(/id=ihc-14533/);
+  await expect(page.getByText(/judgments? in this library cites? this judgment/)).toBeVisible();
+});

@@ -7,6 +7,8 @@
  * (src/lib/citations.ts), and writes:
  *   public/caselaw/precedents.json       — one row per cited citation, most cited first
  *   public/caselaw/precedents-meta.json  — totals and when it was built
+ *   public/caselaw/case-links.json       — per judgment, the judgments of ours it cites: by citation, or by case
+ *                                          number (scripts/lib/caseRefs.mjs)
  *
  * Only facts are kept: the citation, the case name as the citing judgments write it, how many judgments cite it,
  * which ones, and the words they use about it ("relied on", "distinguished"…). No law-report text is copied.
@@ -22,6 +24,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { caseNameBefore, findCitations, treatmentNear } from '../src/lib/citations.ts';
+import { caseKey, matchCaseRefs } from './lib/caseRefs.mjs';
 
 const ROOT = path.join(process.cwd(), 'public', 'caselaw');
 const FOLDERS = ['sc', 'shc', 'lhc', 'ihc', 'phc', 'pakistancaselaw'];
@@ -43,6 +46,24 @@ for (const j of judgments) {
   if (!j.citation) continue;
   for (const c of findCitations(j.citation)) if (!ownCitations.has(c.cite)) ownCitations.set(c.cite, j.id);
 }
+
+// Each court's judgments by case number; a number two of ours share is too unclear to link.
+const byCaseNo = new Map(); // folder → Map(key → judgment)
+for (const folder of FOLDERS) {
+  const own = new Map();
+  const shared = new Set();
+  for (const j of judgments.filter((x) => x.folder === folder)) {
+    const k = caseKey(j.caseNo);
+    if (!k) continue;
+    if (own.has(k)) shared.add(k);
+    else own.set(k, j);
+  }
+  for (const k of shared) own.delete(k);
+  byCaseNo.set(folder, own);
+}
+/** citing id → [our id, the reference as written][] */
+const links = {};
+let linkCount = 0;
 
 // ---- scan every judgment ----
 /** @type {Map<string, { ids: string[], names: Map<string, { n: number, text: string }>, x: Record<string, number> }>} */
@@ -75,6 +96,17 @@ for (const j of judgments) {
     });
   }
   if (here.size) withCitations++;
+  // The judgments of ours it cites: by citation (any, even one cited only here), then by case number.
+  const mine = new Map();
+  for (const cite of here.keys()) {
+    const ours = ownCitations.get(cite);
+    if (ours && ours !== j.id && !mine.has(ours)) mine.set(ours, cite);
+  }
+  for (const { id, ref } of matchCaseRefs(j, body.join('\n'), byCaseNo.get(j.folder))) if (!mine.has(id)) mine.set(id, ref);
+  if (mine.size) {
+    links[j.id] = [...mine];
+    linkCount += mine.size;
+  }
   for (const [cite, e] of here) {
     mentions++;
     let row = cited.get(cite);
@@ -142,7 +174,9 @@ meta.generatedAt = unchanged ? previousAt : new Date().toISOString();
 const json = output(meta.generatedAt);
 fs.writeFileSync(path.join(ROOT, 'precedents.json'), json);
 fs.writeFileSync(path.join(ROOT, 'precedents-meta.json'), JSON.stringify(meta, null, 2) + '\n');
+fs.writeFileSync(path.join(ROOT, 'case-links.json'), JSON.stringify({ v: 1, l: Object.fromEntries(Object.entries(links).sort(([a], [b]) => a.localeCompare(b))) }));
 
 console.log(`${scanned} judgments scanned, ${withCitations} cite earlier cases; ${mentions} citations, ${rows.length} distinct; ${meta.listed} listed (${(Buffer.byteLength(json) / 1024).toFixed(0)} KB)`);
+console.log(`${linkCount} links to judgments of ours, from ${Object.keys(links).length} judgments (case-links.json)`);
 console.log('Most cited:');
 for (const r of p.slice(0, 15)) console.log(`  ${String(r.n).padStart(4)}  ${r.c}${r.t ? `  — ${r.t}` : ''}${r.h ? `  [${r.h}]` : ''}`);

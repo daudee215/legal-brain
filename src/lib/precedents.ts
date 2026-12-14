@@ -162,3 +162,36 @@ export function courtOfCitation(p: Pick<CitedPrecedent, 'journal' | 'court'>): s
 
 /** Link to a citation's entry in the "Most cited" list. */
 export const citedHref = (citation: string) => `/app/precedents/?tab=cited&q=${encodeURIComponent(citation)}`;
+
+/**
+ * The judgments of ours each judgment cites, by citation or by case number (public/caselaw/case-links.json,
+ * scripts/lib/caseRefs.mjs), in both directions.
+ */
+export interface CaseLinks {
+  /** citing id → [our id, the reference as the judgment writes it][] */
+  cites: Map<string, [string, string][]>;
+  /** our id → ids of the judgments that cite it */
+  citedBy: Map<string, string[]>;
+}
+
+export function decodeCaseLinks(raw: { v: number; l: Record<string, [string, string][]> }): CaseLinks {
+  const cites = new Map(Object.entries(raw.l));
+  const citedBy = new Map<string, string[]>();
+  for (const [from, list] of cites) for (const [to] of list) citedBy.set(to, [...(citedBy.get(to) ?? []), from]);
+  return { cites, citedBy };
+}
+
+let linksPromise: Promise<CaseLinks> | null = null;
+export function loadCaseLinks(): Promise<CaseLinks> {
+  linksPromise ??= fetch('/caselaw/case-links.json')
+    .then((r) => {
+      if (!r.ok) throw new Error(`case links ${r.status}`);
+      return r.json();
+    })
+    .then(decodeCaseLinks)
+    .catch((e) => {
+      linksPromise = null;
+      throw e;
+    });
+  return linksPromise;
+}
