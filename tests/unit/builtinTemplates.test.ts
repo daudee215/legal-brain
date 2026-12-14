@@ -4,8 +4,8 @@ import { fillTemplate, templateMatches } from '../../src/lib/templates';
 import { CASE_CATEGORIES } from '../../src/types';
 
 describe('built-in drafting templates', () => {
-  it('there are 40, each with its own id and a known area of law', () => {
-    expect(templates.length).toBe(40);
+  it('there are 52, each with its own id and a known area of law', () => {
+    expect(templates.length).toBe(52);
     expect(new Set(templates.map((t) => t.id)).size).toBe(templates.length);
     for (const t of templates) expect(CASE_CATEGORIES).toContain(t.category);
   });
@@ -26,8 +26,8 @@ describe('built-in drafting templates', () => {
     expect(titles('khula')).toEqual(['t-khula']);
     expect(titles('12(2)')).toEqual(['t-s12-2']);
     expect(titles('BANKING court')).toEqual(['t-firf-suit']);
-    expect(titles('', 'Family').length).toBe(4);
+    expect(titles('', 'Family').length).toBe(5);
     expect(titles('bail', 'Family')).toEqual([]);
-    expect(titles('  ')).toHaveLength(40);
+    expect(titles('  ')).toHaveLength(52);
   });
 });

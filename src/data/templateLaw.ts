@@ -125,4 +125,41 @@ export const TEMPLATE_LAW: Record<string, readonly TemplateProvision[]> = {
   't-ws': [
     ['cpc-1908', 'O. VIII', "Written Statement And Set-Off"],
   ],
+  't-partition-punjab': [
+    ['punjab-partition-2012', '4', "Suit for partition of immovable property"],
+    ['punjab-partition-2012', '7', "Mesne profits pending adjudication"],
+  ],
+  't-o9r9-restoration': [
+    ['cpc-1908', 'O. IX', "Appearance Of Parties And Consequence Of Non-Appearance"],
+  ],
+  't-o1r10-impleadment': [
+    ['cpc-1908', 'O. I', "Parties To Suits"],
+  ],
+  't-o6r17-amendment': [
+    ['cpc-1908', 'O. VI', "Pleadings Generally"],
+  ],
+  't-local-commission': [
+    ['cpc-1908', 'O. XXVI', "Commissions"],
+  ],
+  't-pauper-o33': [
+    ['cpc-1908', 'O. XXXIII', "Suits By Paupers"],
+  ],
+  't-transfer-24': [
+    ['cpc-1908', '24', "General power of transfer and withdrawal"],
+  ],
+  't-transfer-526': [
+    ['crpc-1898', '526', "High Court may transfer case or itself try it"],
+  ],
+  't-witness-540': [
+    ['crpc-1898', '540', "Power to summon material witness or examine person present"],
+  ],
+  't-documents-94': [
+    ['crpc-1898', '94', "Summons to produce document or other thing"],
+  ],
+  't-contempt-204': [
+    ['constitution-1973', '204', "Contempt of Court"],
+  ],
+  't-dower': [
+    ['family-courts-1964', '5', "Jurisdiction"],
+  ],
 };

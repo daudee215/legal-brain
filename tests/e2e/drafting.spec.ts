@@ -242,11 +242,11 @@ test('an app admin publishes a template to all users after confirming; other use
   await ctx.close();
 });
 
-test('the 40 built-in templates can be searched and narrowed by area of law', async ({ page }) => {
+test('the 52 built-in templates can be searched and narrowed by area of law', async ({ page }) => {
   await page.goto('/app/drafting/');
-  await expect(page.getByText('40 of 40 templates')).toBeVisible();
+  await expect(page.getByText('52 of 52 templates')).toBeVisible();
   await page.getByLabel('Search templates').fill('khula');
-  await expect(page.getByText('1 of 40 templates')).toBeVisible();
+  await expect(page.getByText('1 of 52 templates')).toBeVisible();
   await page.getByRole('link', { name: 'Suit for Dissolution of Marriage (including Khula)' }).click();
   await expect(page.getByRole('heading', { name: 'Suit for Dissolution of Marriage (including Khula)' })).toBeVisible();
   await page.getByLabel('Date of Nikah').fill('2020-03-01');
@@ -255,7 +255,16 @@ test('the 40 built-in templates can be searched and narrowed by area of law', as
 
   await page.goto('/app/drafting/');
   await page.getByLabel('Area of law').selectOption('Family');
-  await expect(page.getByText('4 of 40 templates')).toBeVisible();
+  await expect(page.getByText('5 of 52 templates')).toBeVisible();
   await page.getByLabel('Search templates').fill('bail');
   await expect(page.getByText('No template matches.', { exact: false })).toBeVisible();
+});
+
+test('a new template fills its blanks and links the rule it rests on', async ({ page }) => {
+  await page.goto('/app/drafting/');
+  await page.getByLabel('Search templates').fill('partition');
+  await page.getByRole('link', { name: /Suit for Partition of Immovable Property/ }).click();
+  await page.getByLabel('Who is in possession').fill('defendant No. 1');
+  await expect(page.locator('.legal-sheet')).toContainText('the property is in the possession of defendant No. 1');
+  await expect(page.getByRole('link', { name: /S\. 4/ }).first()).toHaveAttribute('href', '/app/laws/punjab-partition-2012/#s-4');
 });

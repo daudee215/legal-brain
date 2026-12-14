@@ -3,7 +3,7 @@
  *
  * Each one cites only provisions checked against the official text in public/statutes/full (CrPC, CPC,
  * Specific Relief, Succession, Guardians and Wards, Family Courts, Illegal Dispossession, FIRF, Punjab
- * Rented Premises, Limitation); the Punjab Service Tribunals Act is not in that set and is cited by section only.
+ * Rented Premises, Limitation, Constitution, Punjab Partition of Immovable Property); the Punjab Service Tribunals Act is not in that set and is cited by section only.
  * They are starting points for a lawyer to adapt, not finished pleadings: every fact, ground and prayer
  * is a blank to fill. Field keys match the ones "Fill from a case" knows (court, petitioner, plaintiff,
  * defendant, respondents, appellant, applicant, client, case_title, suit_no, advocate).
@@ -1039,5 +1039,346 @@ PRAYER
 It is, therefore, most respectfully prayed that the impugned order may kindly be set aside, and the appellant restored with all back benefits.
 
 ${SIGN}`,
+  },
+  // ── Added 14 Dec 2026 ───────────────────────────────────────────────────────
+  {
+    id: 't-partition-punjab', title: 'Suit for Partition of Immovable Property (Punjab Partition Act, 2012, s.4)', category: 'Civil', court: 'Civil Court',
+    fields: [COURT, text('plaintiff', 'Plaintiff (co-owner)'), area('defendants', 'Defendants (all other co-owners)'), area('property', 'Property (khasra / khewat / house no., area, location)'), area('shares', 'Shares of each co-owner and how they are held'), text('possession', 'Who is in possession'), area('documents', 'Documents attached'), ADVOCATE],
+    body: `IN THE COURT OF {{court}}
+
+Civil Suit No. ______ / 20__
+
+{{plaintiff}}  ......... Plaintiff
+VERSUS
+{{defendants}}  ......... Defendants
+
+SUIT FOR PARTITION OF IMMOVABLE PROPERTY UNDER SECTION 4 OF THE PUNJAB PARTITION OF IMMOVABLE PROPERTY ACT, 2012
+
+Respectfully Sheweth:
+
+1. That the plaintiff and the defendants are co-owners of the following immovable property:
+{{property}}
+
+2. That the shares of the co-owners are as under:
+{{shares}}
+
+3. That the property is in the possession of {{possession}}. The plaintiff wants his share separated, and the defendants have not agreed to a partition.
+
+4. That all other co-owners have been cited as defendants, and the following documents are attached:
+{{documents}}
+
+5. That the cause of action is continuing, the property lies within the jurisdiction of this Honourable Court, and the suit is valued for court fee and jurisdiction as stated at the foot of the plaint.
+
+PRAYER
+It is, therefore, most respectfully prayed that a decree for partition of the property may kindly be passed, the plaintiff's share separated and put in his possession, interim mesne profits directed under section 7 pending the suit, and any other relief granted that this Honourable Court deems fit.
+
+${SIGN}
+
+${VERIFY}`,
+  },
+  {
+    id: 't-o9r9-restoration', title: 'Application under Order IX Rule 9 CPC for Restoration of Suit Dismissed for Default', category: 'Civil', court: 'Civil Court',
+    fields: [COURT, text('case_title', 'Case title'), text('suit_no', 'Suit No.'), date('dismissal_date', 'Date of dismissal'), area('reason', 'Why the plaintiff or counsel could not appear (sufficient cause)'), ADVOCATE],
+    body: `IN THE COURT OF {{court}}
+
+In Civil Suit No. {{suit_no}}
+{{case_title}}
+
+APPLICATION UNDER ORDER IX RULE 9 C.P.C. FOR SETTING ASIDE THE ORDER OF DISMISSAL DATED {{dismissal_date}} AND RESTORATION OF THE SUIT
+
+Respectfully Sheweth:
+
+1. That the above suit was fixed for {{dismissal_date}} and was dismissed for non-appearance of the plaintiff.
+
+2. That the absence was neither intentional nor deliberate. The plaintiff was prevented by sufficient cause, as under:
+{{reason}}
+
+3. That this application is filed within thirty days of the dismissal (Limitation Act, First Schedule, Article 163).
+
+4. That the plaintiff has a good case on merits and will suffer irreparable loss if the suit is not restored.
+
+PRAYER
+It is, therefore, most respectfully prayed that the order of dismissal dated {{dismissal_date}} may kindly be set aside and the suit restored to its original number, to be decided on merits.
+
+${SIGN}
+
+${VERIFY}`,
+  },
+  {
+    id: 't-o1r10-impleadment', title: 'Application under Order I Rule 10 CPC for Impleadment of a Party', category: 'Civil', court: 'Civil Court',
+    fields: [COURT, text('case_title', 'Case title'), text('suit_no', 'Suit No.'), text('applicant', 'Applicant'), text('party_to_add', 'Person to be added (name, parentage, address)'), area('interest', 'Why that person is a necessary or proper party'), ADVOCATE],
+    body: `IN THE COURT OF {{court}}
+
+In Civil Suit No. {{suit_no}}
+{{case_title}}
+
+APPLICATION UNDER ORDER I RULE 10 C.P.C. FOR IMPLEADMENT OF {{party_to_add}} AS A PARTY
+
+Respectfully Sheweth:
+
+1. That the above suit is pending before this Honourable Court and is fixed for ______.
+
+2. That {{party_to_add}} is a necessary and proper party, whose presence is needed to enable the Court effectually and completely to adjudicate upon and settle all the questions involved in the suit, for the following reasons:
+{{interest}}
+
+3. That no prejudice will be caused to any party if the said person is added, and the amended memo of parties is attached.
+
+PRAYER
+It is, therefore, most respectfully prayed that {{party_to_add}} may kindly be impleaded as a party to the suit, and the applicant {{applicant}} permitted to file an amended title.
+
+${SIGN}
+
+${VERIFY}`,
+  },
+  {
+    id: 't-o6r17-amendment', title: 'Application under Order VI Rule 17 CPC for Amendment of Pleadings', category: 'Civil', court: 'Civil Court',
+    fields: [COURT, text('case_title', 'Case title'), text('suit_no', 'Suit No.'), text('applicant', 'Applicant (plaintiff / defendant)'), text('pleading', 'Pleading to amend (plaint / written statement)'), area('amendment', 'The amendment sought (paragraphs to add or change)'), area('reason', 'Why it is needed and why it was not made earlier'), ADVOCATE],
+    body: `IN THE COURT OF {{court}}
+
+In Civil Suit No. {{suit_no}}
+{{case_title}}
+
+APPLICATION UNDER ORDER VI RULE 17 C.P.C. FOR AMENDMENT OF THE {{pleading}}
+
+Respectfully Sheweth:
+
+1. That the applicant {{applicant}} filed the {{pleading}} in the above suit, which is pending.
+
+2. That the applicant seeks to amend the {{pleading}} as under:
+{{amendment}}
+
+3. That the amendment is necessary for determining the real questions in controversy between the parties, for the following reasons:
+{{reason}}
+
+4. That the amendment does not change the nature of the suit, does not take away any right accrued to the other side, and can be compensated by costs if the Court so directs. The amended {{pleading}} is attached.
+
+PRAYER
+It is, therefore, most respectfully prayed that the applicant may kindly be allowed to amend the {{pleading}} as proposed, and the amended {{pleading}} placed on record.
+
+${SIGN}
+
+${VERIFY}`,
+  },
+  {
+    id: 't-local-commission', title: 'Application under Order XXVI Rule 9 CPC for Appointment of Local Commission', category: 'Civil', court: 'Civil Court',
+    fields: [COURT, text('case_title', 'Case title'), text('suit_no', 'Suit No.'), text('applicant', 'Applicant'), area('property', 'Property or site to be inspected'), area('points', 'Points the commission should report on'), ADVOCATE],
+    body: `IN THE COURT OF {{court}}
+
+In Civil Suit No. {{suit_no}}
+{{case_title}}
+
+APPLICATION UNDER ORDER XXVI RULE 9 C.P.C. FOR APPOINTMENT OF A LOCAL COMMISSION
+
+Respectfully Sheweth:
+
+1. That the above suit concerns the following property / site:
+{{property}}
+
+2. That a local investigation is requisite and proper for elucidating the matter in dispute, and the commission may kindly report on:
+{{points}}
+
+3. That the applicant {{applicant}} undertakes to deposit the commission fee and expenses as the Court directs.
+
+PRAYER
+It is, therefore, most respectfully prayed that a local commission may kindly be appointed to visit the site and report on the above points.
+
+${SIGN}`,
+  },
+  {
+    id: 't-pauper-o33', title: 'Application under Order XXXIII CPC to Sue as a Pauper', category: 'Civil', court: 'Civil Court',
+    fields: [COURT, text('applicant', 'Applicant (intending plaintiff)'), area('defendants', 'Intending defendants'), area('claim', 'Claim in brief (the suit intended)'), area('means', 'Applicant\'s means: all moveable and immoveable property, with values'), ADVOCATE],
+    body: `IN THE COURT OF {{court}}
+
+{{applicant}}  ......... Applicant
+VERSUS
+{{defendants}}  ......... Respondents
+
+APPLICATION UNDER ORDER XXXIII C.P.C. FOR PERMISSION TO SUE AS A PAUPER
+
+Respectfully Sheweth:
+
+1. That the applicant intends to file a suit against the respondents, the particulars of which are set out in the plaint attached:
+{{claim}}
+
+2. That the applicant is not possessed of sufficient means to pay the court fee prescribed for the plaint. A schedule of all the applicant's property, with its estimated value, is as under:
+{{means}}
+
+3. That the applicant has not, within two months before this application, disposed of any property in order to be able to apply as a pauper.
+
+PRAYER
+It is, therefore, most respectfully prayed that the applicant may kindly be permitted to sue as a pauper and the plaint attached registered without payment of court fee.
+
+${SIGN}
+
+${VERIFY}`,
+  },
+  {
+    id: 't-transfer-24', title: 'Application u/s 24 CPC for Transfer of a Suit or Appeal', category: 'Civil', court: 'District Judge / High Court',
+    fields: [COURT, text('applicant', 'Applicant'), text('respondent', 'Respondent'), text('case_title', 'Case to transfer (title, number)'), text('from_court', 'Court where it is pending'), area('grounds', 'Grounds for transfer'), ADVOCATE],
+    body: `IN THE COURT OF {{court}}
+
+Transfer Application No. ______ / 20__
+
+{{applicant}}  ......... Applicant
+VERSUS
+{{respondent}}  ......... Respondent
+
+APPLICATION UNDER SECTION 24 C.P.C. FOR TRANSFER OF {{case_title}} FROM THE COURT OF {{from_court}}
+
+Respectfully Sheweth:
+
+1. That the above case is pending in the Court of {{from_court}}.
+
+2. That the case may kindly be transferred to another competent court on the following grounds:
+{{grounds}}
+
+3. That the applicant has no confidence that the case will be decided fairly where it is, and the transfer will cause no prejudice to the respondent.
+
+PRAYER
+It is, therefore, most respectfully prayed that the case may kindly be withdrawn from the Court of {{from_court}} and transferred to any other court of competent jurisdiction, and proceedings there stayed meanwhile.
+
+${SIGN}
+
+${VERIFY}`,
+  },
+  {
+    id: 't-transfer-526', title: 'Petition u/s 526 CrPC for Transfer of a Criminal Case', category: 'Criminal', court: 'High Court',
+    fields: [COURT, text('petitioner', 'Petitioner'), text('respondent', 'Respondents (State and complainant)'), text('case_title', 'Case to transfer (title, number)'), ...FIR, text('from_court', 'Court where it is pending'), area('grounds', 'Why a fair and impartial trial cannot be had there'), ADVOCATE],
+    body: `IN THE {{court}}
+
+Criminal Miscellaneous No. ______ / 20__
+
+{{petitioner}}  ......... Petitioner
+VERSUS
+{{respondent}}  ......... Respondents
+
+${FIR_LINE}
+
+PETITION UNDER SECTION 526 Cr.P.C. FOR TRANSFER OF {{case_title}} FROM THE COURT OF {{from_court}}
+
+Respectfully Sheweth:
+
+1. That the above case is pending trial before the Court of {{from_court}}.
+
+2. That a fair and impartial inquiry or trial cannot be had in that court, for the following reasons:
+{{grounds}}
+
+3. That the petitioner has informed the Public Prosecutor in writing of this petition, as section 526 requires.
+
+PRAYER
+It is, therefore, most respectfully prayed that the case may kindly be transferred to any other court of competent jurisdiction, and proceedings stayed till this petition is decided.
+
+${SIGN_HC}
+
+${VERIFY}`,
+  },
+  {
+    id: 't-witness-540', title: 'Application u/s 540 CrPC to Summon or Recall a Witness', category: 'Criminal', court: 'Any Criminal Court',
+    fields: [COURT, text('case_title', 'Case title'), ...FIR, text('applicant', 'Applicant'), text('witness', 'Witness (name, address)'), area('why', 'Why the evidence is essential to a just decision'), ADVOCATE],
+    body: `IN THE COURT OF {{court}}
+
+{{case_title}}
+${FIR_LINE}
+
+APPLICATION UNDER SECTION 540 Cr.P.C. TO SUMMON / RECALL {{witness}} AS A WITNESS
+
+Respectfully Sheweth:
+
+1. That the above case is pending before this Honourable Court.
+
+2. That the evidence of {{witness}} is essential to the just decision of the case, for the following reasons:
+{{why}}
+
+3. That the application is made in good faith and not to fill gaps or delay the trial.
+
+PRAYER
+It is, therefore, most respectfully prayed that {{witness}} may kindly be summoned and examined as a court witness, on behalf of the applicant {{applicant}}.
+
+${SIGN}`,
+  },
+  {
+    id: 't-documents-94', title: 'Application u/s 94 CrPC for Production of a Document', category: 'Criminal', court: 'Any Criminal Court',
+    fields: [COURT, text('case_title', 'Case title'), ...FIR, text('applicant', 'Applicant'), text('holder', 'Person or office holding the document'), area('document', 'Document or thing to be produced'), area('why', 'Why it is necessary for the trial'), ADVOCATE],
+    body: `IN THE COURT OF {{court}}
+
+{{case_title}}
+${FIR_LINE}
+
+APPLICATION UNDER SECTION 94 Cr.P.C. FOR A SUMMONS TO PRODUCE A DOCUMENT
+
+Respectfully Sheweth:
+
+1. That the following document / thing is in the possession or power of {{holder}}:
+{{document}}
+
+2. That its production is necessary and desirable for the purposes of the trial, as under:
+{{why}}
+
+PRAYER
+It is, therefore, most respectfully prayed that a summons may kindly be issued to {{holder}} to produce the said document / thing before this Honourable Court on the date fixed, on the application of {{applicant}}.
+
+${SIGN}`,
+  },
+  {
+    id: 't-contempt-204', title: 'Contempt Petition under Article 204 of the Constitution', category: 'Constitutional', court: 'High Court',
+    fields: [COURT, text('petitioner', 'Petitioner'), area('respondents', 'Respondents (alleged contemners)'), text('order', 'Order disobeyed (case no., date)'), area('direction', 'What the order directed'), area('disobedience', 'How it has been disobeyed, with dates'), ADVOCATE],
+    body: `IN THE {{court}}
+
+Contempt Petition No. ______ / 20__
+
+{{petitioner}}  ......... Petitioner
+VERSUS
+{{respondents}}  ......... Respondents
+
+PETITION UNDER ARTICLE 204 OF THE CONSTITUTION OF THE ISLAMIC REPUBLIC OF PAKISTAN, 1973 FOR INITIATING CONTEMPT PROCEEDINGS FOR DISOBEDIENCE OF THE ORDER {{order}}
+
+Respectfully Sheweth:
+
+1. That this Honourable Court, by its order {{order}}, directed as under:
+{{direction}}
+
+2. That the order was duly communicated to the respondents, who have wilfully disobeyed it:
+{{disobedience}}
+
+3. That the respondents' conduct amounts to contempt of this Honourable Court within the meaning of Article 204.
+
+PRAYER
+It is, therefore, most respectfully prayed that contempt proceedings may kindly be initiated against the respondents, they be punished in accordance with law, and directed to comply with the order forthwith.
+
+${SIGN_HC}
+
+${VERIFY}`,
+  },
+  {
+    id: 't-dower', title: 'Suit for Recovery of Dower', category: 'Family', court: 'Family Court',
+    fields: [COURT, text('plaintiff', 'Plaintiff (wife)'), text('defendant', 'Defendant (husband)'), date('nikah_date', 'Date of nikah'), area('dower', 'Dower fixed in the nikahnama (amount, gold, property; prompt or deferred)'), area('demand', 'Demand and refusal, or dissolution of marriage (dates)'), ADVOCATE],
+    body: `IN THE COURT OF {{court}}, FAMILY COURT
+
+Family Suit No. ______ / 20__
+
+{{plaintiff}}  ......... Plaintiff
+VERSUS
+{{defendant}}  ......... Defendant
+
+SUIT FOR RECOVERY OF DOWER
+
+Respectfully Sheweth:
+
+1. That the plaintiff was married to the defendant on {{nikah_date}} according to Muslim rites, and a nikahnama was registered.
+
+2. That the dower was fixed as under:
+{{dower}}
+
+3. That the dower has not been paid:
+{{demand}}
+
+4. That this Honourable Court has jurisdiction under section 5 of the Family Courts Act, 1964 and Part I of its Schedule (dower). A copy of the nikahnama is attached.
+
+PRAYER
+It is, therefore, most respectfully prayed that a decree for recovery of the dower set out above may kindly be passed in favour of the plaintiff against the defendant, with costs.
+
+${SIGN}
+
+${VERIFY}`,
   },
 ];
