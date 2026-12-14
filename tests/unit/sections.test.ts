@@ -22,7 +22,9 @@ describe('the sections a judgment cites', () => {
   it('does not take a section without its law, or another province’s Civil Servants Act', () => {
     expect(sectionsCited('under section 497 of the Act', valid)).toEqual([]);
     expect(sectionsCited('section 9 of the Punjab Civil Servants Act', valid)).toEqual(['punjab-civil-servants-1974:9']);
-    expect(sectionsCited('section 9 of the Sindh Civil Servants Act', valid)).toEqual([]);
+    expect(sectionsCited('section 9 of the Sindh Civil Servants Act', valid)).toEqual(['sindh-civil-servants-1973:9']);
+    expect(sectionsCited('section 9 of the Khyber Pakhtunkhwa Civil Servants Act', valid)).toEqual([]);
+    expect(sectionsCited('ejectment under section 15 of the Sindh Rented Premises Ordinance, 1979 and section 13 of the West Pakistan Urban Rent Restriction Ordinance', valid)).toEqual(['sindh-rent-1979:15', 'urban-rent-1959:13']);
     expect(sectionsCited('section 9 of the Civil Servants Act, 1973', valid)).toEqual(['civil-servants-1973:9']);
     expect(sectionsCited('section 20 of the Societies Registration Act', valid)).toEqual([]);
   });

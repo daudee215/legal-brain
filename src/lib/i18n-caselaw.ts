@@ -4,6 +4,11 @@ import type { Entry } from './i18n-dict';
 export const CASELAW = {
   'jl.inText': { en: 'In the text:', ur: 'متن میں:' },
   'jl.result': { en: 'Result:', ur: 'نتیجہ:' },
+  'jl.ocr': { en: 'Read from a scan', ur: 'اسکین سے پڑھا گیا' },
+  'jl.ocrNote': {
+    en: 'The court published this judgment as a scanned image. Its text was read by machine (OCR), so some words and numbers will be wrong. Check the original PDF before you quote or cite it.',
+    ur: 'عدالت نے یہ فیصلہ اسکین شدہ تصویر کی صورت میں شائع کیا ہے۔ اس کا متن مشین (او سی آر) سے پڑھا گیا ہے، اس لیے کچھ الفاظ اور اعداد غلط ہوں گے۔ حوالہ دینے سے پہلے اصل پی ڈی ایف دیکھ لیں۔',
+  },
   'jl.resultHint': { en: 'Read from the judgment’s last paragraph. Check the order itself before relying on it.', ur: 'فیصلے کے آخری پیراگراف سے لیا گیا۔ استعمال سے پہلے اصل حکم دیکھ لیں۔' },
   'jl.resultFilter': { en: 'Result', ur: 'نتیجہ' },
   'jl.anyResult': { en: 'Any result', ur: 'کوئی بھی نتیجہ' },

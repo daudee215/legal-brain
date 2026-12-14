@@ -30,7 +30,11 @@ function captionOf(label = '') {
   return clean === clean.toUpperCase() ? titleCase(clean) : clean;
 }
 
-function readable(text) {
+/** A Pakistani mobile number: 0300-1234567, 03001234567, +92 300 1234567. */
+const MOBILE = /(?:\+92[\s-]?|\b0)3\d{2}[\s-]?\d{7}\b/;
+export const redactPhones = (line) => line.replace(new RegExp(MOBILE.source, 'g'), '[number removed]');
+
+export function readable(text) {
   return text.length > 300
     && (text.match(/\p{L}/gu)?.length ?? 0) / text.length > 0.4
     && (text.match(/[\uFFFD\uE000-\uF8FF]/g)?.length ?? 0) / text.length < 0.015;
@@ -48,6 +52,7 @@ export async function importJudgments(court, dir = path.join('.cache', court), {
   const index = [];
   let unavailable = 0;
   let unreadable = 0;
+  let scans = 0;
   for (const row of listing) {
     if (typeof row.n !== 'string' || !/^\d+$/.test(row.n)) throw new Error('Invalid judgment id');
     const input = path.join(dir, 'pdf', `${row.n}.pdf`);
@@ -62,13 +67,26 @@ export async function importJudgments(court, dir = path.join('.cache', court), {
       }
       continue;
     }
-    const text = lines.join('\n');
+    let text = lines.join('\n');
+    // A scanned image: the text read by scripts/ocr-scans.mjs, when there is one.
+    let ocr = false;
     if (!readable(text)) {
-      unreadable++;
-      continue;
+      const read = await fs.readFile(path.join(dir, 'ocr', `${row.n}.txt`), 'utf8').catch(() => '');
+      if (!readable(read)) {
+        unreadable++;
+        continue;
+      }
+      lines = read.split('\n');
+      text = read;
+      ocr = true;
+      scans++;
     }
 
-    const { header, body } = splitJudgment(lines);
+    const split = splitJudgment(lines);
+    // Mobile numbers of parties and counsel: no legal value, so not republished.
+    const header = split.header.map(redactPhones);
+    const body = split.body.map(redactPhones);
+    const redacted = [...split.header, ...split.body].some((line) => MOBILE.test(line));
     const front = lines.slice(0, 55);
     const frontText = front.join('\n');
     const date = validDate(row.date)
@@ -98,7 +116,7 @@ export async function importJudgments(court, dir = path.join('.cache', court), {
       judges, summary: summary || openingSummary(body), courtSummary: !!courtSummary, tags,
       statutesCited: [...new Set(laws.map(([law]) => law).filter(Boolean))], words: text.split(/\s+/).length,
       source: row.source || row.pdf, file: decodeURIComponent(new URL(row.pdf).pathname.split('/').at(-1)),
-      citation: row.citation || '', seat: seat ? titleCase(seat) : '', outcome: judgmentOutcome(body), reported: !!row.reported, hasText: true,
+      citation: row.citation || '', seat: seat ? titleCase(seat) : '', outcome: judgmentOutcome(body), reported: !!row.reported, hasText: true, ...(ocr ? { ocr: true } : {}), ...(redacted ? { redacted: true } : {}),
     });
     await fs.writeFile(path.join(out, `${id}.json`), JSON.stringify({ id, header, body }));
   }
@@ -120,5 +138,5 @@ export async function importJudgments(court, dir = path.join('.cache', court), {
   await fs.writeFile(next, JSON.stringify(index));
   await fs.rename(next, path.join(out, 'index.json'));
   const missing = (predicate) => index.filter(predicate).length;
-  console.log(`${court}: imported ${index.length}, unavailable ${unavailable}, unreadable ${unreadable}; missing date ${missing((row) => !row.dateKnown)}, bench ${missing((row) => !row.judges.length)}, parties ${missing((row) => !/ v\. /i.test(row.title))}`);
+  console.log(`${court}: imported ${index.length} (${scans} read by OCR), unavailable ${unavailable}, unreadable ${unreadable}; missing date ${missing((row) => !row.dateKnown)}, bench ${missing((row) => !row.judges.length)}, parties ${missing((row) => !/ v\. /i.test(row.title))}`);
 }

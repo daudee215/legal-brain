@@ -126,6 +126,9 @@ export const statutes: Db['statutes'] = [
   { id: 'banking-companies-1962', title: 'Banking Companies Ordinance', year: 1962, jurisdiction: 'Federal', category: 'Banking', sourceUrl: 'https://pakistancode.gov.pk', sections: [] },
   { id: 'standing-orders-1968', title: 'Industrial and Commercial Employment (Standing Orders) Ordinance', year: 1968, jurisdiction: 'Federal', category: 'Labour', sourceUrl: 'https://pakistancode.gov.pk', sections: [] },
   { id: 'nadra-2000', title: 'National Database and Registration Authority Ordinance', year: 2000, jurisdiction: 'Federal', category: 'Civil', sourceUrl: 'https://pakistancode.gov.pk', sections: [] },
+  { id: 'sindh-rent-1979', title: 'Sindh Rented Premises Ordinance', year: 1979, jurisdiction: 'Sindh', category: 'Rent', sourceUrl: 'https://sindhlaws.gov.pk', sections: [] },
+  { id: 'sindh-civil-servants-1973', title: 'Sindh Civil Servants Act', year: 1973, jurisdiction: 'Sindh', category: 'Service', sourceUrl: 'https://sindhlaws.gov.pk', sections: [] },
+  { id: 'urban-rent-1959', title: 'West Pakistan Urban Rent Restriction Ordinance (Khyber Pakhtunkhwa)', year: 1959, jurisdiction: 'KP', category: 'Rent', sourceUrl: 'https://kpcode.kp.gov.pk', sections: [] },
   { id: 'income-tax-2001', title: 'Income Tax Ordinance', year: 2001, jurisdiction: 'Federal', category: 'Tax', sourceUrl: 'https://pakistancode.gov.pk', sections: [] },
 ];
 

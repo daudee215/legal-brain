@@ -1,6 +1,6 @@
 /**
  * Full official text, every section, of the key statutes the app links to (src/data/library.ts).
- * Source: the official Pakistan Code and Punjab Code PDFs, government publications of the law itself.
+ * Source: the official Pakistan Code, Punjab Code, Sindh Code and KP Code PDFs, government publications of the law itself.
  *
  *   node scripts/build-key-statutes.mjs            # download (cached in .cache/statutes-full) and build
  *
@@ -69,6 +69,9 @@ export const KEY_STATUTES = [
   { id: 'banking-companies-1962', title: 'Banking Companies Ordinance, 1962', pdf: 'https://pakistancode.gov.pk/pdffiles/administrator53b33d7c0ff80d13e0b8f5e4bd578970.pdf' },
   { id: 'standing-orders-1968', title: 'Industrial and Commercial Employment (Standing Orders) Ordinance, 1968', pdf: 'https://pakistancode.gov.pk/pdffiles/administrator5b5a573f3bc475ac52eaf06c3dba6c45.pdf' },
   { id: 'nadra-2000', title: 'National Database and Registration Authority Ordinance, 2000', pdf: 'https://pakistancode.gov.pk/pdffiles/administrator413b54beecc75f8df45c9a57fcea6d16.pdf' },
+  { id: 'sindh-rent-1979', title: 'Sindh Rented Premises Ordinance, 1979', pdf: 'https://sindhlaws.gov.pk/Setup/Publications_SindhCode/PUB-15-000484.pdf' },
+  { id: 'sindh-civil-servants-1973', title: 'Sindh Civil Servants Act, 1973', pdf: 'https://sindhlaws.gov.pk/Setup/Publications_SindhCode/PUB-15-000293.pdf' },
+  { id: 'urban-rent-1959', title: 'West Pakistan Urban Rent Restriction Ordinance, 1959 (as applied in Khyber Pakhtunkhwa)', pdf: 'https://kpcode.kp.gov.pk/uploads/1959_06_THE_WEST_PAKISTAN_URBAN_RENT_RESTRICTION_ORDINANCE_1959.pdf' },
   { id: 'income-tax-2001', title: 'Income Tax Ordinance, 2001', pdf: 'https://pakistancode.gov.pk/pdffiles/administratorc09ecd376211abe32a7e44510f3fd719.pdf' },
 ];
 
@@ -107,8 +110,11 @@ const isNoise = (line) => NOISE.some((re) => re.test(line.trim())) || NOTE.test(
 /** A running page header such as "Sales Tax Act, 1990", repeated on every page. */
 const runningHeaders = (lines) => {
   const n = new Map();
-  for (const l of lines) if (l.length < 60 && /\b(?:Act|Ordinance|Order),?\s+\d{4}\b/.test(l)) n.set(l, (n.get(l) ?? 0) + 1);
-  return new Set([...n].filter(([, c]) => c >= 10).map(([l]) => l));
+  for (const l of lines) if (l.length < 60 && /\b(?:Act|Ordinance|Order),?\s+(?:No\.?\s+[IVXLC]+\s+of\s+)?\d{4}\b/i.test(l)) n.set(l, (n.get(l) ?? 0) + 1);
+  // Ten times in a long law; in a short one (the Sindh Rented Premises Ordinance has eleven pages) a line in capitals
+  // naming the law, on most pages, is its page header too.
+  const capitals = (l) => { const u = l.replace(/\bNo\./, ''); return u === u.toUpperCase(); };
+  return new Set([...n].filter(([l, c]) => c >= 10 || (c >= 4 && capitals(l))).map(([l]) => l));
 };
 
 const num = (no) => {
@@ -178,7 +184,7 @@ function opens(line, next, entry) {
  * the longest run of candidates in contents order and page order together. A footnote quoting a section's old
  * wording further down (the Customs Act has many) cannot then pull the reading past the real sections.
  */
-function chain(toc, body) {
+function chain(toc, body, margin = false) {
   const byNo = new Map();
   for (const [i, line] of body.entries()) {
     const m = line.match(BODY_HEAD) ?? noDot(line);
@@ -187,7 +193,8 @@ function chain(toc, body) {
   const cands = [];
   for (const [k, entry] of toc.entries()) {
     for (const i of byNo.get(entry.no) ?? []) {
-      const m = opens(body[i], body[i + 1], entry);
+      // Margin notes: the number alone opens the section; contents and page order keep lists out.
+      const m = margin ? body[i].match(BODY_HEAD) : opens(body[i], body[i + 1], entry);
       if (m) cands.push({ k, entry, at: i, rest: m[2], len: 1, prev: -1 });
     }
   }
@@ -211,19 +218,54 @@ function chain(toc, body) {
 /** Cut the body into sections, finding each contents entry in the text. */
 export function splitSections(lines) {
   const strict = splitWith(lines, false);
-  // Also read contents entries printed without a dot ("29A Provision regarding consumer loans" in the Income Tax
+  // Also read contents entries printed without a dot ('29A Provision regarding consumer loans' in the Income Tax
   // Ordinance, among entries with one), and keep whichever reading finds more sections.
   const loose = splitWith(lines, true);
-  return loose.length > strict.length ? loose : strict;
+  const best = loose.length > strict.length ? loose : strict;
+  // The Sindh and KP codes print each heading as a margin note beside a bare number ('1. (1) This Ordinance may be
+  // called …' with 'Short title and' / 'commencement.' beside it). Read that way only when the headings were not found.
+  const toc = contents(lines).toc;
+  if (toc.length >= 5 && best.length < toc.length / 2) {
+    const margin = splitWith(lines, false, true);
+    if (margin.length > best.length) return margin;
+  }
+  return best;
 }
 
-function splitWith(lines, loose) {
+/** Letters only, the whole of it: to match a margin note split over lines against its contents title. */
+const letters = (t) => t.toLowerCase().replace(/[^a-z]/g, '');
+
+/**
+ * Blank the margin note of each section: the run of up to five lines, after its number, whose letters together are
+ * its contents title (or the start of it, when the note is shorter).
+ */
+function dropMarginNotes(body, found) {
+  for (const [k, { entry, at }] of found.entries()) {
+    const end = Math.min(k + 1 < found.length ? found[k + 1].at : body.length, at + 80);
+    const want = letters(entry.title);
+    if (want.length < 4) continue;
+    run: for (let i = at + 1; i < end; i++) {
+      let got = '';
+      for (let j = i; j < Math.min(i + 5, end); j++) {
+        got += letters(body[j]);
+        if (!want.startsWith(got)) break;
+        if (got === want || (got.length >= 12 && got.length >= want.length * 0.8)) {
+          for (let x = i; x <= j; x++) body[x] = '';
+          break run;
+        }
+      }
+    }
+  }
+}
+
+function splitWith(lines, loose, margin = false) {
   const { toc, start } = contents(lines, loose);
   if (start < 0 || toc.length < 3) return [];
   const trimmed = lines.slice(start).map((l) => l.trim());
   const headers = runningHeaders(trimmed);
   const body = trimmed.filter((l) => l && !isNoise(l) && !headers.has(l));
-  const found = chain(toc, body);
+  const found = chain(toc, body, margin);
+  if (margin) dropMarginNotes(body, found);
   // A section the contents call by a shorter name ("Offences and penalties" for "Offences, Penalties and
   // Punishment"): looked for only between its found neighbours, on the first word of its title. Failing that, a
   // heading worded differently in the contents ("Power to High Court" / "Power of High Court", "Issues of process" /

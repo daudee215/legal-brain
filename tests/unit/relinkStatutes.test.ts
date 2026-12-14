@@ -21,7 +21,8 @@ describe('linking stored judgments to newly added laws', () => {
   });
   it("links each Civil Servants Act to its own law: Punjab's to Punjab's, the federal one to the federal", () => {
     expect(relink({ id: 'x', statutesCited: [] }, 'section 9 of the Punjab Civil Servants Act, 1974').statutesCited).toEqual(['punjab-civil-servants-1974']);
-    expect(relink({ id: 'x', statutesCited: [] }, 'section 9 of the Sindh Civil Servants Act, 1973').statutesCited).toEqual([]);
+    expect(relink({ id: 'x', statutesCited: [] }, 'section 9 of the Sindh Civil Servants Act, 1973').statutesCited).toEqual(['sindh-civil-servants-1973']);
+    expect(relink({ id: 'x', statutesCited: [] }, 'section 9 of the Khyber Pakhtunkhwa Civil Servants Act, 1973').statutesCited).toEqual([]);
     expect(relink({ id: 'x', statutesCited: [] }, 'section 9 of the Civil Servants Act, 1973').statutesCited).toEqual(['civil-servants-1973']);
   });
   it('knows the Punjab land laws', () => {

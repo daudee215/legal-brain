@@ -162,6 +162,7 @@ export default function ReadJudgmentPage() {
           {j.caseNo && j.caseNo.toLowerCase() !== j.title.toLowerCase() && <span>{j.caseNo}</span>}
           {j.citation && <span className="font-medium text-ink">{j.citation}</span>}
           {j.reported && <Badge tone="bronze">Approved for reporting</Badge>}
+          {j.ocr && <Badge tone="ink">{t('jl.ocr', undefined, 'Read from a scan')}</Badge>}
           {j.sourceName && <Badge tone="ink">{j.sourceName}</Badge>}
         </div>
         <h1 className="text-2xl font-bold sm:text-3xl">{j.title}</h1>
@@ -206,6 +207,11 @@ export default function ReadJudgmentPage() {
             )}
           </div>
           <Card>
+            {j.ocr && (
+              <p className="mb-4 rounded-lg border-l-4 border-bronze/60 bg-bronze/5 px-3 py-2 text-sm" data-testid="ocr-note">
+                {t('jl.ocrNote', undefined, 'The court published this judgment as a scanned image. Its text was read by machine (OCR), so some words and numbers will be wrong. Check the original PDF before you quote or cite it.')}
+              </p>
+            )}
             {j.redacted && <p className="mb-4 text-xs text-ink-soft">Personal contact numbers have been redacted.</p>}
             <details className="group mb-5 border-b border-line pb-4" open={noBody || (!!needle && text.header.some((l) => l.toLowerCase().includes(needle))) ? true : undefined}>
               <summary className="cursor-pointer text-sm font-medium text-ink-soft hover:text-ink">Court heading, parties &amp; counsel</summary>
@@ -281,7 +287,7 @@ export default function ReadJudgmentPage() {
             </Card>
           )}
           <p className="text-xs text-ink-soft">
-            Text taken from the {court?.name}&rsquo;s published {j.file.endsWith('.doc') ? 'document' : 'PDF'} ({j.file.replace(/\.doc$/, '')}). Conversion can drop or join words — verify against the original before citing.
+            Text taken from the {court?.name}&rsquo;s published {j.file.endsWith('.doc') ? 'document' : 'PDF'} ({j.file.replace(/\.doc$/, '')}){j.ocr ? ', a scanned image read by OCR' : ''}. Conversion can drop or join words — verify against the original before citing.
           </p>
         </aside>
       </div>

@@ -1,0 +1,33 @@
+// @vitest-environment node
+import { describe, expect, it } from 'vitest';
+import { cleanLine } from '../../scripts/ocr-scans.mjs';
+
+const w = (spec: string) =>
+  spec.split(' ').map((part) => {
+    const [, text, confidence] = part.match(/^(.*)\((\d+)\)$/) ?? [];
+    return { text, confidence: Number(confidence) };
+  });
+
+describe('OCR lines from scanned judgments', () => {
+  it('trims stamp and margin marks from the ends of a line', () => {
+    expect(cleanLine(w('Co(11) Haroon(96) Ur(95) Rashid(95) and(97) others(96) oo(0)'))).toBe('Haroon Ur Rashid and others');
+    expect(cleanLine(w('|(2) |(85) Co(0) Mr,(93) Rahmat(92) Ullah(96) Khan,(96) Advocate(96) for(96) respondent.(96) :(63) :(53)'))).toBe('Mr, Rahmat Ullah Khan, Advocate for respondent.');
+    expect(cleanLine(w('EE(15) a(30) Swat,(96) whereby(96) his(94) appeal(94) was(79) dismissed(79) oo(0)'))).toBe('Swat, whereby his appeal was dismissed');
+  });
+  it('keeps real short words at the ends, and everything in the middle', () => {
+    expect(cleanLine(w('and(45) permanent/mandatory(91) injunction,(96) was(96) maintained.(96) |(85)'))).toBe('and permanent/mandatory injunction, was maintained.');
+    expect(cleanLine(w('the(96) suit(40) |(30) house(94) of(42)'))).toBe('the suit | house of');
+  });
+  it('drops lines with no real word, or read with little confidence', () => {
+    expect(cleanLine(w('Co(22) :(8) |(83) oo(4)'))).toBe('');
+    expect(cleanLine(w('Hon’ble(30) Mustice(25) Qazi(35)'))).toBe('');
+  });
+});
+
+describe('mobile numbers in judgments', () => {
+  it('are removed in every common form, and case numbers, years and sums are left alone', async () => {
+    const { redactPhones } = await import('../../scripts/high-court-import.mjs');
+    expect(redactPhones('Cell: 0300-1234567, 03338686248 and +92 345 1234567')).toBe('Cell: [number removed], [number removed] and [number removed]');
+    expect(redactPhones('W.P No. 3012-P of 2023 for Rs. 3,500,000 dated 03.12.2023')).toBe('W.P No. 3012-P of 2023 for Rs. 3,500,000 dated 03.12.2023');
+  });
+});

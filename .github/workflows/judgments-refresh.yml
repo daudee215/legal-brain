@@ -94,6 +94,9 @@ jobs:
             node "scripts/fetch-$court-judgments.mjs" "$dir" "$@" \
               || echo "::warning title=$court::the fetch did not finish cleanly; importing whatever arrived."
             if [ -f "$dir/listing.json" ]; then
+              # Scanned judgments (no text in the PDF) are read by OCR first; at most 40 a run, to keep the job short.
+              node scripts/ocr-scans.mjs "$court" --dir "$dir" --limit 40 --jobs 4 \
+                || echo "::warning title=$court::OCR of scanned judgments did not finish; they wait for the next run."
               if node "scripts/import-$court-judgments.mjs" "$dir" --merge; then
                 node scripts/ci/prune-judgment-cache.mjs "$court" "$dir"
               else

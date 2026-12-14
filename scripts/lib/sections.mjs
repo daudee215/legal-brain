@@ -55,6 +55,9 @@ export const LAW_NAMES = [
   ['banking-companies-1962', String.raw`Banking\s+Companies\s+Ordinance`],
   ['standing-orders-1968', String.raw`Standing\s+Orders\)?\s+Ordinance`],
   ['nadra-2000', String.raw`National\s+Database\s+and\s+Registration\s+Authority\s+Ordinance|NADRA\s+Ordinance`],
+  ['sindh-rent-1979', String.raw`Sindh?\s+Rented\s+Premises\s+Ordinance`],
+  ['sindh-civil-servants-1973', String.raw`Sindh?\s+Civil\s+Servants\s+Act`],
+  ['urban-rent-1959', String.raw`(?:West\s+Pakistan\s+)?Urban\s+Rent\s+Restriction\s+Ordinance`],
   ['income-tax-2001', String.raw`Income\s+Tax\s+Ordinance(?:,?\s+2001)?`],
 ];
 

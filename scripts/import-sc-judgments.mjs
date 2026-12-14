@@ -183,6 +183,9 @@ const LAWS = [
   ['banking-companies-1962', 'Banking Companies Ordinance', /Banking Companies Ordinance/i],
   ['standing-orders-1968', 'Standing Orders Ordinance', /Standing Orders\)? Ordinance/i],
   ['nadra-2000', 'NADRA Ordinance', /National Database and Registration Authority Ordinance|NADRA Ordinance/i],
+  ['sindh-rent-1979', 'Sindh Rented Premises Ordinance', /Sindh? Rented Premises Ordinance/i],
+  ['sindh-civil-servants-1973', 'Sindh Civil Servants Act', /Sindh? Civil Servants Act/i],
+  ['urban-rent-1959', 'Urban Rent Restriction Ordinance', /Urban Rent Restriction Ordinance/i],
   ['shariat-application-1962', 'Shariat Application Act', /West Pakistan Muslim Personal Law \(Shariat\) Application Act/i],
   ['companies-2017', 'Companies Act, 2017', /Companies Act,? 2017/i],
 ];

@@ -29,6 +29,8 @@ export interface OfficialJudgment extends Judgment {
   reported?: boolean;
   /** the summary was written by the court (not the opening lines of the judgment) */
   courtSummary?: boolean;
+  /** the court published a scanned image; the text was read by OCR (scripts/ocr-scans.mjs) and will have errors */
+  ocr?: boolean;
 }
 
 let sectionCounts: Promise<Record<string, number>> | null = null;

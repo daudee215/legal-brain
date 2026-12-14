@@ -51,7 +51,7 @@ describe('the full-text laws', () => {
       expect(law.sections.length, law.id).toBeGreaterThanOrEqual(6); // the DMMA has 6 sections
       // An omitted or repealed section has no text; any other empty one is a parsing miss.
       expect(law.sections.filter((s) => !s.text && !/omitted|repealed/i.test(s.title)).length, law.id).toBeLessThanOrEqual(3);
-      expect((law as FullLaw & { source: string }).source, law.id).toMatch(/^https:\/\/(pakistancode\.gov\.pk|punjabcode\.punjab\.gov\.pk)\//);
+      expect((law as FullLaw & { source: string }).source, law.id).toMatch(/^https:\/\/(pakistancode\.gov\.pk|punjabcode\.punjab\.gov\.pk|sindhlaws\.gov\.pk|kpcode\.kp\.gov\.pk)\//);
     }
   });
   it('finds the sections lawyers look up most in the new laws', () => {
@@ -63,8 +63,10 @@ describe('the full-text laws', () => {
     expect(first('succession certificate application')?.lawId).toBe('succession-1925');
     expect(first('firf leave to defend')).toMatchObject({ lawId: 'firf-2001', no: '10' });
   });
-  it('has 57 laws: the Registration Act, DMMA, NAB Ordinance, the three tax laws and eleven more read in full', () => {
-    expect(laws).toHaveLength(57);
+  it('has 60 laws: the Registration Act, DMMA, NAB Ordinance, the three tax laws and fourteen more read in full', () => {
+    expect(laws).toHaveLength(60);
+    expect(first('srpo 15')).toMatchObject({ lawId: 'sindh-rent-1979', title: 'Application to Controller' });
+    expect(first('urro 13')).toMatchObject({ lawId: 'urban-rent-1959', title: 'Eviction of tenant' });
     expect(first('lro 3')).toMatchObject({ lawId: 'law-reforms-1972', no: '3' });
     expect(first('tribunals 4')).toMatchObject({ lawId: 'service-tribunals-1973', no: '4' });
     expect(first('ira 33')).toMatchObject({ lawId: 'ira-2012', no: '33' });

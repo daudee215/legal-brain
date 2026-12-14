@@ -52,6 +52,9 @@ export const SHORT_NAMES: Record<string, string[]> = {
   'customs-1969': ['customs'],
   'sales-tax-1990': ['sales-tax', 'gst'],
   'income-tax-2001': ['income-tax', 'ito'],
+  'sindh-rent-1979': ['srpo', 'sindh-rent'],
+  'sindh-civil-servants-1973': ['sindh-servants'],
+  'urban-rent-1959': ['urro', 'urban-rent'],
   'law-reforms-1972': ['law-reforms', 'lro'],
   'elections-2017': ['elections', 'election'],
   'ira-2012': ['ira', 'industrial-relations'],
@@ -122,6 +125,9 @@ const SHORT_LABEL: Record<string, string> = {
   'banking-companies-1962': 'Banking Companies Ordinance',
   'standing-orders-1968': 'Standing Orders Ordinance',
   'nadra-2000': 'NADRA Ordinance',
+  'sindh-rent-1979': 'Sindh Rented Premises Ordinance',
+  'sindh-civil-servants-1973': 'Sindh Civil Servants Act',
+  'urban-rent-1959': 'Urban Rent Restriction Ordinance',
 };
 
 /** "CrPC", "Stamp Act": the short name shown beside a section number. */

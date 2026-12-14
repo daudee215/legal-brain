@@ -133,3 +133,10 @@ test('a judgment lists the sections it cites; each opens the law, and a section 
   await link.click();
   await expect(page).toHaveURL(/\/app\/case-law\/\?section=crpc-1898%3A497/);
 });
+
+test('a Peshawar judgment the court published as a scan reads in full, marked as read by OCR', async ({ page }) => {
+  await page.goto('/app/case-law/read/?id=phc-13498620948552179476');
+  await expect(page.getByText('Read from a scan')).toBeVisible();
+  await expect(page.getByTestId('ocr-note')).toContainText('read by machine (OCR)');
+  await expect(page.getByText(/called in question the/).first()).toBeVisible();
+});
