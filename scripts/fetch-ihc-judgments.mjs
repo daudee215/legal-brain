@@ -38,15 +38,19 @@ export function parseListing(payload) {
 
 async function discover(years = yearRange(2007, THIS_YEAR)) {
   const rows = [];
+  // PYEAR is the year the case was filed. PAFR 1 lists the judgments approved for reporting, PAFR 0 all the others
+  // (the two lists do not overlap), so both are asked for.
   for (const year of years) {
-    const body = JSON.stringify({
-      PCASENO: '0', PJUG: '0', PADV: '0', PYEAR: String(year), pPrty: '',
-      PDDATE: '01/01/1900', PLANDMARK: '1', PAFR: '1',
-    });
-    const payload = await listingText(base + '/ihc.asmx/srchDecisionClms', {
-      method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8' }, body,
-    });
-    rows.push(...parseListing(payload));
+    for (const afr of ['1', '0']) {
+      const body = JSON.stringify({
+        PCASENO: '0', PJUG: '0', PADV: '0', PYEAR: String(year), pPrty: '',
+        PDDATE: '01/01/1900', PLANDMARK: '1', PAFR: afr,
+      });
+      const payload = await listingText(base + '/ihc.asmx/srchDecisionClms', {
+        method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8' }, body,
+      });
+      rows.push(...parseListing(payload));
+    }
   }
   return rows;
 }

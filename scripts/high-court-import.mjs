@@ -25,8 +25,11 @@ function judgesOf(label = '') {
     .map((name) => `Justice ${name === name.toUpperCase() ? titleCase(name) : name}`);
 }
 
-function captionOf(label = '') {
-  const clean = label.replace(/\s*[-–—]*\s+(?:versus|v\/?s\.?|v\.)\s*[-–—]*\s+/i, ' v. ').trim();
+// Islamabad's listing sometimes names counsel in brackets after a party: "Dandot Cement (Mr. X Adv) v. SECP".
+const COUNSEL = /\s*\([^()]*\b(?:Adv(?:ocate)?s?|ASC|AAG|DAG)\b\.?[^()]*\)/gi;
+
+export function captionOf(label = '') {
+  const clean = label.replace(COUNSEL, '').replace(/\s+/g, ' ').replace(/\s*[-–—]*\s+(?:versus|v\/?s\.?|v\.)\s*[-–—]*\s+/i, ' v. ').trim();
   return clean === clean.toUpperCase() ? titleCase(clean) : clean;
 }
 

@@ -31,3 +31,12 @@ describe('mobile numbers in judgments', () => {
     expect(redactPhones('W.P No. 3012-P of 2023 for Rs. 3,500,000 dated 03.12.2023')).toBe('W.P No. 3012-P of 2023 for Rs. 3,500,000 dated 03.12.2023');
   });
 });
+
+describe('case titles from a court listing', () => {
+  it('leave out counsel named in brackets and stray spaces, and keep parties named "Advocate"', async () => {
+    const { captionOf } = await import('../../scripts/high-court-import.mjs');
+    expect(captionOf('Dandot Cement Co.Ltd. (Mr. Muhammd Shoaib Rashid Adv) v.   SECP          (Advocate Ch. Arshad)')).toBe('Dandot Cement Co.Ltd. v. SECP');
+    expect(captionOf('The State through Advocate General ICT v. Mustafa Iqbal')).toBe('The State through Advocate General ICT v. Mustafa Iqbal');
+    expect(captionOf('Ali (minor) vs. State')).toBe('Ali (minor) v. State');
+  });
+});
