@@ -58,6 +58,7 @@ export const TEMPLATE_UR: Record<string, string> = {
   't-documents-94': 'دستاویز پیش کروانے کی درخواست، زیرِ دفعہ 94 ض ف',
   't-contempt-204': 'توہینِ عدالت کی درخواست، زیرِ آرٹیکل 204 آئین',
   't-dower': 'دعویٰ وصولیِ حق مہر',
+  't-acquittal-appeal-417': 'بریت کے خلاف اپیل، زیرِ دفعہ 417(2-اے) ض ف',
 };
 
 export const REMEDY_UR: Record<string, string> = {
@@ -66,6 +67,9 @@ export const REMEDY_UR: Record<string, string> = {
   'civil-revision': 'دیوانی نگرانی',
   'crim-appeal-sessions': 'سیشن کورٹ میں فوجداری اپیل',
   'crim-appeal-hc': 'سزا کے خلاف ہائی کورٹ میں فوجداری اپیل',
+  'acquittal-appeal-aggrieved': 'بریت کے خلاف متاثرہ شخص کی اپیل',
+  'acquittal-leave-complainant': 'بریت کے خلاف اپیل کی خصوصی اجازت (مستغیث، استغاثہ کیس)',
+  'acquittal-appeal-government': 'بریت کے خلاف سرکاری اپیل (پبلک پراسیکیوٹر)',
   'cpla-sc': 'سپریم کورٹ میں اجازتِ اپیل کی درخواست',
   'appeal-hc-original': 'ہائی کورٹ کے ابتدائی اختیارِ سماعت کی ڈگری کے خلاف اپیل',
   review: 'نظرِ ثانی',

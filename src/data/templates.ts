@@ -227,6 +227,37 @@ It is, therefore, most respectfully prayed that the appeal may kindly be accepte
 ${SIGN_HC}`,
   },
   {
+    id: 't-acquittal-appeal-417', title: 'Criminal Appeal against Acquittal u/s 417(2A) CrPC', category: 'Criminal', court: 'High Court',
+    fields: [COURT, text('appellant', 'Appellant (person aggrieved)'), text('respondents', 'Respondents (accused acquitted, and the State)'), ...FIR, text('trial_court', 'Court that acquitted'), date('acquittal_date', 'Date of the order of acquittal'), area('grounds', 'Grounds (misreading or non-reading of evidence, etc.)'), ADVOCATE],
+    body: `IN THE {{court}}
+
+Criminal Appeal No. ______ / 20__
+
+{{appellant}}  ......... Appellant
+VERSUS
+{{respondents}}  ......... Respondents
+
+${FIR_LINE}
+
+APPEAL UNDER SECTION 417(2A) Cr.P.C. AGAINST THE ORDER OF ACQUITTAL DATED {{acquittal_date}} PASSED BY {{trial_court}}
+
+Respectfully Sheweth:
+
+1. That by the impugned order dated {{acquittal_date}}, the learned {{trial_court}} acquitted the respondents of the charge. A certified copy is attached.
+
+2. That the appellant is a person aggrieved by the order of acquittal, and this appeal is filed within thirty days of it, excluding the time taken to obtain the certified copy.
+
+3. GROUNDS:
+{{grounds}}
+
+4. That the impugned order is perverse, arbitrary and based on misreading and non-reading of the evidence on record, and has resulted in a miscarriage of justice.
+
+PRAYER
+It is, therefore, most respectfully prayed that this appeal may kindly be accepted, the impugned order of acquittal set aside, and the respondents convicted and sentenced in accordance with law.
+
+${SIGN_HC}`,
+  },
+  {
     id: 't-crl-revision', title: 'Criminal Revision u/ss 435/439 CrPC', category: 'Criminal', court: 'High Court',
     fields: [COURT, text('petitioner', 'Petitioner'), area('respondents', 'Respondents'), text('impugned', 'Impugned order (court, date)'), area('grounds', 'Grounds'), ADVOCATE],
     body: `IN THE {{court}}

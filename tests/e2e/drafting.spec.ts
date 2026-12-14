@@ -242,11 +242,11 @@ test('an app admin publishes a template to all users after confirming; other use
   await ctx.close();
 });
 
-test('the 52 built-in templates can be searched and narrowed by area of law', async ({ page }) => {
+test('the 53 built-in templates can be searched and narrowed by area of law', async ({ page }) => {
   await page.goto('/app/drafting/');
-  await expect(page.getByText('52 of 52 templates')).toBeVisible();
+  await expect(page.getByText('53 of 53 templates')).toBeVisible();
   await page.getByLabel('Search templates').fill('khula');
-  await expect(page.getByText('1 of 52 templates')).toBeVisible();
+  await expect(page.getByText('1 of 53 templates')).toBeVisible();
   await page.getByRole('link', { name: 'Suit for Dissolution of Marriage (including Khula)' }).click();
   await expect(page.getByRole('heading', { name: 'Suit for Dissolution of Marriage (including Khula)' })).toBeVisible();
   await page.getByLabel('Date of Nikah').fill('2020-03-01');
@@ -255,7 +255,7 @@ test('the 52 built-in templates can be searched and narrowed by area of law', as
 
   await page.goto('/app/drafting/');
   await page.getByLabel('Area of law').selectOption('Family');
-  await expect(page.getByText('5 of 52 templates')).toBeVisible();
+  await expect(page.getByText('5 of 53 templates')).toBeVisible();
   await page.getByLabel('Search templates').fill('bail');
   await expect(page.getByText('No template matches.', { exact: false })).toBeVisible();
 });

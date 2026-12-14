@@ -64,6 +64,6 @@ describe('more remedies from the First Schedule', () => {
       expect(r.basis.length, r.id).toBeGreaterThan(5);
       if (r.kind === 'suit') expect(r.copies, r.id).toBe(false);
     }
-    expect(REMEDIES.length).toBe(43);
+    expect(REMEDIES.length).toBe(46);
   });
 });

@@ -193,36 +193,54 @@ function splitWith(lines, loose) {
   const body = trimmed.filter((l) => l && !isNoise(l) && !headers.has(l));
   const found = chain(toc, body);
   // A section the contents call by a shorter name ("Offences and penalties" for "Offences, Penalties and
-  // Punishment"): looked for only between its found neighbours, on the first word of its title.
+  // Punishment"): looked for only between its found neighbours, on the first word of its title. Failing that, a
+  // heading worded differently in the contents ("Power to High Court" / "Power of High Court", "Issues of process" /
+  // "Issus of process") or with no title on its line ("195." in the CrPC): taken when it is the only line with that
+  // number between the neighbours. Two such lines (a footnote quoting old wording) and it is left out.
   for (const [k, entry] of toc.entries()) {
     if (found.some((x) => x.entry === entry)) continue;
     const prev = found.filter((x) => toc.indexOf(x.entry) < k).at(-1);
     const next = found.find((x) => toc.indexOf(x.entry) > k);
     if (!prev || !next) continue;
     const word = key(entry.title).slice(0, 6);
-    if (word.length < 5) continue;
+    const same = [];
     for (let i = prev.at + 1; i < next.at; i++) {
       const m = body[i].match(BODY_HEAD);
-      if (m?.[1] === entry.no && key(m[2] || body[i + 1] || '').startsWith(word)) {
-        found.push({ entry, at: i, rest: m[2] });
-        break;
-      }
+      if (m?.[1] === entry.no) same.push([i, m]);
     }
+    const byTitle = word.length >= 5 && same.find(([i, m]) => key(m[2] || body[i + 1] || '').startsWith(word));
+    const pick = byTitle || (same.length === 1 ? same[0] : null);
+    if (pick) found.push({ entry, at: pick[0], rest: pick[1][2], own: !byTitle && !!pick[1][2] });
   }
   found.sort((a, b) => a.at - b.at);
   // The schedules (the CPC's Orders and Rules, the Limitation Act's table of periods) follow the last section.
   const lastAt = found.at(-1)?.at ?? 0;
   const schedAt = body.findIndex((l, i) => i > lastAt && SCHEDULE.test(l) && !CONTD.test(l));
   const sectionsEnd = schedAt > 0 ? schedAt : body.length;
-  const sections = found.map(({ entry, at, rest }, k) => {
+  const sections = found.map(({ entry, at, rest, own }, k) => {
     const end = k + 1 < found.length ? found[k + 1].at : sectionsEnd;
     const title = entry.title.replace(/[.:\s]+$/, '');
     const t = title.toLowerCase();
     const first = rest.toLowerCase().startsWith(t) ? rest.slice(t.length).replace(/^[\s.:\-—–]+/, '') : rest;
-    const text = dropTitle(joinLines(dropHeadings([first, ...body.slice(at + 1, end)])).replace(LEAD, ''), title).replace(LEAD, '');
+    let text = dropTitle(joinLines(dropHeadings([first, ...body.slice(at + 1, end)])).replace(LEAD, ''), title).replace(LEAD, '');
+    // Found under its own wording: drop that heading ("Issus of process.", "Qatl-e-amd. Whoever"), but keep an
+    // omitted section's old heading, the only clue to what it was.
+    let heading = title;
+    if (own && !/omitted|repealed|deleted|void/i.test(title)) {
+      const h = text.match(/^\[?[A-Z][^.\n]{2,200}?\.(?:\s*[-–—]\s*|\s+)/);
+      if (h) {
+        text = text.slice(h[0].length);
+        // The contents page itself can be wrong (the Punjab Arms Ordinance lists 11A under 14A's title): when the
+        // body's heading shares no word with it, the body's heading is the title.
+        const own = h[0].replace(/[[\]]/g, '').replace(/[\s.:\-–—]+$/, '').replace(/\s+/g, ' ').trim();
+        const words = (x) => new Set(x.toLowerCase().match(/[a-z]{4,}/g) ?? []);
+        const tw = words(title);
+        if (![...words(own)].some((w) => tw.has(w))) heading = own;
+      }
+    }
     // A heading that wrapped onto the next line: "…within the jurisdiction" + "of Revenue Officers.– (1) …".
     const wrap = !first && text.match(WRAPPED);
-    return wrap ? { no: entry.no, title: `${title} ${wrap[1]}`, text: text.slice(wrap[0].length) } : { no: entry.no, title, text };
+    return wrap ? { no: entry.no, title: `${title} ${wrap[1]}`, text: text.slice(wrap[0].length) } : { no: entry.no, title: heading, text };
   });
   return schedAt > 0 ? [...sections, ...splitSchedules(body.slice(schedAt))] : sections;
 }
@@ -297,6 +315,15 @@ export function splitSchedules(lines) {
 }
 
 /** Re-flow PDF lines into paragraphs: a new paragraph at "(1)", "(a)", "1. " (a rule), "Explanation", "Illustration", "Provided". */
+/**
+ * A heading number the PDF prints with a lower-case "l" for a "1" ("[4l7. Appeal in case of acquittal" in the CrPC,
+ * "l31G." in the Negotiable Instruments Act). Only a number at the start of a line that also has a real digit and is
+ * followed by a heading dot; capital I and O stay as they are, since "175I" and "337O" are real section numbers.
+ */
+export function fixDigits(lines) {
+  return lines.map((l) => l.replace(/^(\s*\W{0,2})([\dl]*\d[\dl]*)(?=[A-Z]{0,4}\.\s)/, (_, pre, no) => pre + no.replace(/l/g, "1")));
+}
+
 export function joinLines(lines) {
   const paras = [];
   for (const line of lines) {
@@ -324,7 +351,7 @@ async function main() {
   for (const s of KEY_STATUTES) {
     const pdf = path.join(cache, `${s.id}.pdf`);
     await download(s.pdf, pdf);
-    const text = await pdfText(pdf, getDocument);
+    const text = fixDigits(await pdfText(pdf, getDocument));
     const sections = splitSections(text);
     const toc = [contents(text), contents(text, true)].sort((a, b) => b.toc.length - a.toc.length)[0].toc;
     // A short law (the Prevention of Corruption Act has 9 sections) passes when most of its contents were found.

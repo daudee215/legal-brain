@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { splitSections } from '../../scripts/build-key-statutes.mjs';
+import { fixDigits, splitSections } from '../../scripts/build-key-statutes.mjs';
 
 const pdf = [
   '1. Short title', '2. Definitions', '3. Bail', '4. [Repealed]',
@@ -35,5 +35,34 @@ describe('key statute section splitter', () => {
     const o = s.find((x) => x.no === 'O. I');
     expect(o?.title).toBe('Parties To Suits');
     expect(o?.text.split('\n')).toHaveLength(2);
+  });
+});
+
+describe('headings the contents page words differently, or the PDF misprints', () => {
+  const law = [
+    '1. Short title', '2. Power to High Court to confirm sentence', '3. Issues of process', '4. Cognizance and trial of offences', '5. Appeal in case of acquittal', '6. Saving',
+    '1. Short title. This Code may be called the Test Code.',
+    '2. Power of High Court to confirm sentence. In any case submitted, the High Court may confirm it.',
+    '3. Issus of process. (1) If there is sufficient ground, a summons shall issue.',
+    '[4. Power of the',
+    '[Secretary]].– (1) The Secretary may specify prohibited bores.',
+    '[5. Appeal in case of acquittal. The Provincial Government may direct an appeal.',
+    '6. Saving. Nothing here affects any other law.',
+  ];
+  const s = splitSections(fixDigits(law));
+  const get = (no: string) => s.find((x) => x.no === no);
+  it('reads "l" for "1" in a misprinted heading number, but leaves real letters alone', () => {
+    expect(fixDigits(['[4l7. Appeal in case of acquittal.', 'l31G. When presentment excused', '175I. Retiring age', '337O. Wali'])).toEqual([
+      '[417. Appeal in case of acquittal.', '131G. When presentment excused', '175I. Retiring age', '337O. Wali',
+    ]);
+  });
+  it('finds a section worded differently, between its neighbours, and drops the repeated heading', () => {
+    expect(s.map((x) => x.no)).toEqual(['1', '2', '3', '4', '5', '6']);
+    expect(get('2')).toMatchObject({ title: 'Power to High Court to confirm sentence', text: 'In any case submitted, the High Court may confirm it.' });
+    expect(get('3')?.text).toBe('(1) If there is sufficient ground, a summons shall issue.');
+  });
+  it('takes the body heading when the contents title is unrelated (a contents-page error)', () => {
+    expect(get('4')?.title).toBe('Power of the Secretary');
+    expect(get('4')?.text).toBe('(1) The Secretary may specify prohibited bores.');
   });
 });

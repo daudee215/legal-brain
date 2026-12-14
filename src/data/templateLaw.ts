@@ -162,4 +162,7 @@ export const TEMPLATE_LAW: Record<string, readonly TemplateProvision[]> = {
   't-dower': [
     ['family-courts-1964', '5', "Jurisdiction"],
   ],
+  't-acquittal-appeal-417': [
+    ['crpc-1898', '417', "Appeal in case of acquittal"],
+  ],
 };
