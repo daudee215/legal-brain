@@ -30,6 +30,26 @@ describe('the result of a judgment, from its last paragraph', () => {
     expect(ending('The case is remanded to the Family Court to decide afresh. Petition is allowed accordingly.')).toBe('Remanded');
   });
 
+  it('reads the other ways a Bench says it', () => {
+    expect(ending('11. For the reasons stated above, this petition is admitted and allowed and the respondents are directed to pay.')).toBe('Allowed');
+    expect(ending('10. For reasons recorded above, we allow both these petitions and set aside the impugned orders.')).toBe('Allowed');
+    expect(ending('11. For the foregoing reasons, we are thus inclined to partly allow this appeal.')).toBe('Partly allowed');
+    expect(ending('11. By allowing the instant writ petition, order dated 03.07.2017 is set aside.')).toBe('Allowed');
+    expect(ending('The decision in appeal is unexceptionable. 21. Dismissed.')).toBe('Dismissed');
+    expect(ending('Petition fails. Leave declined.')).toBe('Dismissed');
+    expect(ending('He is on bail and his sureties are discharged. HBT/434/P Appeal accepted.')).toBe('Allowed');
+    expect(ending('The record shall be sent back forthwith. H.B.T./372/P Case remanded.')).toBe('Remanded');
+  });
+
+  it('an argument before "therefore" does not hide the decision', () => {
+    expect(ending('14- No infirmity or want of jurisdiction could be pointed out, therefore, the instant writ petition is accordingly dismissed.')).toBe('Dismissed');
+  });
+
+  it('what only follows from the decision does not replace it', () => {
+    expect(ending('Consequently, the revision petition is accepted and the judgments below are set aside. Resultantly, suit of the plaintiff is dismissed with costs.')).toBe('Allowed');
+    expect(ending('For the reasons, the appeal is allowed and the appellant is acquitted of the charge. So far as the criminal revision for enhancement of sentence is concerned, the same is dismissed.')).toBe('Acquitted');
+  });
+
   it('leaves it blank rather than guess', () => {
     expect(ending('The observations made herein are tentative.')).toBe('');
     expect(ending('If the amount is not deposited, the suit shall be dismissed.')).toBe('');
