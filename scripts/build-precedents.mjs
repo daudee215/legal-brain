@@ -27,7 +27,7 @@ import { caseNameBefore, findCitations, treatmentNear } from '../src/lib/citatio
 import { caseKey, matchCaseRefs } from './lib/caseRefs.mjs';
 
 const ROOT = path.join(process.cwd(), 'public', 'caselaw');
-const FOLDERS = ['sc', 'shc', 'lhc', 'ihc', 'phc', 'pakistancaselaw'];
+const FOLDERS = ['sc', 'shc', 'lhc', 'ihc', 'phc', 'gbsac', 'pakistancaselaw'];
 const MAX_IDS = 200;
 const MAX_BYTES = 3 * 1024 * 1024;
 const TREAT_KEY = { relied: 'r', followed: 'f', distinguished: 'd', overruled: 'o', referred: 'rf' };

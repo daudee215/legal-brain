@@ -60,6 +60,7 @@ export const LIBRARY_COURTS = [
   { id: 'lhc', name: 'Lahore High Court', short: 'Lahore High Court', site: 'https://lhc.gov.pk/reported_judgments' },
   { id: 'ihc', name: 'Islamabad High Court', short: 'Islamabad High Court', site: 'https://mis.ihc.gov.pk/frmJgmnt?jgs=1' },
   { id: 'phc', name: 'Peshawar High Court', short: 'Peshawar High Court', site: 'https://www.peshawarhighcourt.gov.pk/PHCCMS/reportedJudgments.php' },
+  { id: 'gbsac', name: 'Supreme Appellate Court, Gilgit-Baltistan', short: 'GB Appellate Court', site: 'https://sacgb.gov.pk/Judgments.html' },
 ] as const;
 export type LibraryCourtId = (typeof LIBRARY_COURTS)[number]['id'];
 

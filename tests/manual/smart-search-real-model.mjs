@@ -67,7 +67,7 @@ const results = await page.evaluate(async ({ workerUrl, queries, hinted }) => {
 
 console.log(`second worker start (model from browser cache): ${results.warm} ms`);
 const titles = {};
-for (const court of ['sc', 'shc', 'lhc', 'ihc', 'phc', 'pakistancaselaw']) {
+for (const court of ['sc', 'shc', 'lhc', 'ihc', 'phc', 'gbsac', 'pakistancaselaw']) {
   for (const j of await (await page.request.get(`${base}/caselaw/${court}/index.json`)).json()) titles[j.id] = j.title;
 }
 const meta = await (await page.request.get(`${base}/statutes/meta.json`)).json();

@@ -45,7 +45,7 @@ describe('the sections a judgment cites', () => {
   it('the counts file agrees with the Case Law lists', () => {
     const counts = JSON.parse(readFileSync('public/caselaw/sections.json', 'utf8')) as Record<string, number>;
     const tally: Record<string, number> = {};
-    for (const court of ['ihc', 'lhc', 'pakistancaselaw', 'phc', 'sc', 'shc']) {
+    for (const court of ['gbsac', 'ihc', 'lhc', 'pakistancaselaw', 'phc', 'sc', 'shc']) {
       for (const row of JSON.parse(readFileSync(`public/caselaw/${court}/index.json`, 'utf8')) as { sections?: string[] }[]) {
         for (const s of row.sections ?? []) tally[s] = (tally[s] ?? 0) + 1;
       }

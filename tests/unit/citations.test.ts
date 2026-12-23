@@ -140,7 +140,7 @@ describe('precedents index', () => {
 
   it('only links citations to judgments that exist in the library', () => {
     const ids = new Set<string>();
-    for (const folder of ['sc', 'shc', 'lhc', 'ihc', 'phc', 'pakistancaselaw']) {
+    for (const folder of ['sc', 'shc', 'lhc', 'ihc', 'phc', 'gbsac', 'pakistancaselaw']) {
       for (const j of JSON.parse(readFileSync(`public/caselaw/${folder}/index.json`, 'utf8')) as { id: string }[]) ids.add(j.id);
     }
     for (const p of list) {

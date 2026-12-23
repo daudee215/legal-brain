@@ -106,7 +106,7 @@ async function scanned(court, dir) {
   const ids = [];
   for (const { n } of listing) {
     const file = path.join(dir, 'pdf', `${n}.pdf`);
-    if (typeof n !== 'string' || !/^\d+$/.test(n) || published.has(`${court}-${n}`) || !fs.existsSync(file)) continue;
+    if (typeof n !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(n) || published.has(`${court}-${n}`) || !fs.existsSync(file)) continue;
     const text = await pdfText(file, getDocument).then((lines) => lines.join('\n'), () => '');
     if (!readable(text)) ids.push(n);
   }
@@ -116,7 +116,7 @@ async function scanned(court, dir) {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [court, ...flags] = process.argv.slice(2);
   const flag = (name) => flags[flags.indexOf(name) + 1];
-  if (!/^[a-z]{2,4}$/.test(court ?? '')) {
+  if (!/^[a-z]{2,5}$/.test(court ?? '')) {
     console.error('usage: node scripts/ocr-scans.mjs <court> [--dir .cache/<court>] [--limit n] [--jobs n]');
     process.exit(1);
   }

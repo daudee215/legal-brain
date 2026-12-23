@@ -33,8 +33,8 @@ export function captionOf(label = '') {
   return clean === clean.toUpperCase() ? titleCase(clean) : clean;
 }
 
-/** A Pakistani mobile number: 0300-1234567, 03001234567, +92 300 1234567. */
-const MOBILE = /(?:\+92[\s-]?|\b0)3\d{2}[\s-]?\d{7}\b/;
+/** A Pakistani mobile number (0300-1234567, +92 300 1234567) or identity card number (71501-1234567-1). */
+const MOBILE = /(?:(?:\+92[\s-]?|\b0)3\d{2}[\s-]?\d{7}|\b\d{5}-\d{7}-\d)\b/;
 export const redactPhones = (line) => line.replace(new RegExp(MOBILE.source, 'g'), '[number removed]');
 
 export function readable(text) {
@@ -57,7 +57,7 @@ export async function importJudgments(court, dir = path.join('.cache', court), {
   let unreadable = 0;
   let scans = 0;
   for (const row of listing) {
-    if (typeof row.n !== 'string' || !/^\d+$/.test(row.n)) throw new Error('Invalid judgment id');
+    if (typeof row.n !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(row.n)) throw new Error('Invalid judgment id');
     const input = path.join(dir, 'pdf', `${row.n}.pdf`);
     let lines;
     try {

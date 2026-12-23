@@ -9,7 +9,7 @@ import path from 'node:path';
 import { benchFromText, makeRoster } from './lib/judges.mjs';
 
 const ROOT = path.join('public', 'caselaw');
-const COURTS = ['sc', 'lhc', 'shc', 'phc', 'ihc'];
+const COURTS = ['sc', 'lhc', 'shc', 'phc', 'ihc', 'gbsac'];
 
 export function fillJudges(index, readLines) {
   const roster = makeRoster(index);
