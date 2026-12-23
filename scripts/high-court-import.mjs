@@ -1,3 +1,4 @@
+import { redactLines } from './lib/redact.mjs';
 import { judgmentOutcome } from './lib/outcome.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -32,10 +33,6 @@ export function captionOf(label = '') {
   const clean = label.replace(COUNSEL, '').replace(/\s+/g, ' ').replace(/\s*[-–—]*\s+(?:versus|v\/?s\.?|v\.)\s*[-–—]*\s+/i, ' v. ').trim();
   return clean === clean.toUpperCase() ? titleCase(clean) : clean;
 }
-
-/** A Pakistani mobile number (0300-1234567, +92 300 1234567) or identity card number (71501-1234567-1). */
-const MOBILE = /(?:(?:\+92[\s-]?|\b0)3\d{2}[\s-]?\d{7}|\b\d{5}-\d{7}-\d)\b/;
-export const redactPhones = (line) => line.replace(new RegExp(MOBILE.source, 'g'), '[number removed]');
 
 export function readable(text) {
   return text.length > 300
@@ -86,10 +83,9 @@ export async function importJudgments(court, dir = path.join('.cache', court), {
     }
 
     const split = splitJudgment(lines);
-    // Mobile numbers of parties and counsel: no legal value, so not republished.
-    const header = split.header.map(redactPhones);
-    const body = split.body.map(redactPhones);
-    const redacted = [...split.header, ...split.body].some((line) => MOBILE.test(line));
+    const header = redactLines(split.header);
+    const body = redactLines(split.body);
+    const redacted = [...header, ...body].join('\n') !== [...split.header, ...split.body].join('\n');
     const front = lines.slice(0, 55);
     const frontText = front.join('\n');
     const date = validDate(row.date)

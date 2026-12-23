@@ -13,6 +13,7 @@
  */
 import { judgmentOutcome } from './lib/outcome.mjs';
 import fs from 'node:fs';
+import { redactLines } from './lib/redact.mjs';
 import path from 'node:path';
 import { fixSpaces, LAWS, openingSummary, parseDate, splitJudgment, subjects, THIS_YEAR } from './import-sc-judgments.mjs';
 
@@ -213,7 +214,7 @@ async function main() {
       reported: !!x.afr,
       hasText,
     });
-    fs.writeFileSync(path.join(OUT, `${id}.json`), JSON.stringify({ id, header, body }));
+    fs.writeFileSync(path.join(OUT, `${id}.json`), JSON.stringify({ id, header: redactLines(header), body: redactLines(body) }));
     if ((i + 1) % 250 === 0) console.log(`${i + 1}/${listing.length}`);
   }
   let rows = index;

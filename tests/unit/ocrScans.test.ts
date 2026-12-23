@@ -26,9 +26,9 @@ describe('OCR lines from scanned judgments', () => {
 
 describe('mobile numbers in judgments', () => {
   it('are removed in every common form, and case numbers, years and sums are left alone', async () => {
-    const { redactPhones } = await import('../../scripts/high-court-import.mjs');
-    expect(redactPhones('Cell: 0300-1234567, 03338686248 and +92 345 1234567')).toBe('Cell: [number removed], [number removed] and [number removed]');
-    expect(redactPhones('W.P No. 3012-P of 2023 for Rs. 3,500,000 dated 03.12.2023')).toBe('W.P No. 3012-P of 2023 for Rs. 3,500,000 dated 03.12.2023');
+    const { redactPersonal } = await import('../../scripts/lib/redact.mjs');
+    expect(redactPersonal('Cell: 0300-1234567, 03338686248 and +92 345 1234567')).toBe('Cell: [number removed], [number removed] and [number removed]');
+    expect(redactPersonal('W.P No. 3012-P of 2023 for Rs. 3,500,000 dated 03.12.2023')).toBe('W.P No. 3012-P of 2023 for Rs. 3,500,000 dated 03.12.2023');
   });
 });
 

@@ -12,6 +12,7 @@
  */
 import { judgmentOutcome } from './lib/outcome.mjs';
 import fs from 'node:fs';
+import { redactLines } from './lib/redact.mjs';
 import path from 'node:path';
 
 const OUT = path.join(process.cwd(), 'public', 'caselaw', 'sc');
@@ -308,7 +309,7 @@ async function main() {
       file,
       outcome: judgmentOutcome(body),
     });
-    fs.writeFileSync(path.join(OUT, `${id}.json`), JSON.stringify({ id, header, body }));
+    fs.writeFileSync(path.join(OUT, `${id}.json`), JSON.stringify({ id, header: redactLines(header), body: redactLines(body) }));
   }
   index.sort((a, b) => (a.date < b.date ? 1 : -1));
   fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(index));

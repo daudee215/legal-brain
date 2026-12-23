@@ -212,7 +212,7 @@ export default function ReadJudgmentPage() {
                 {t('jl.ocrNote', undefined, 'The court published this judgment as a scanned image. Its text was read by machine (OCR), so some words and numbers will be wrong. Check the original PDF before you quote or cite it.')}
               </p>
             )}
-            {j.redacted && <p className="mb-4 text-xs text-ink-soft">Personal contact numbers have been redacted.</p>}
+            {j.redacted && <p className="mb-4 text-xs text-ink-soft">Personal contact and identity card numbers have been redacted.</p>}
             <details className="group mb-5 border-b border-line pb-4" open={noBody || (!!needle && text.header.some((l) => l.toLowerCase().includes(needle))) ? true : undefined}>
               <summary className="cursor-pointer text-sm font-medium text-ink-soft hover:text-ink">Court heading, parties &amp; counsel</summary>
               <div className="mt-3 text-center text-xs leading-relaxed text-ink-soft">
