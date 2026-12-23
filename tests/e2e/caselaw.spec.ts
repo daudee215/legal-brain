@@ -91,7 +91,7 @@ test('a judgment from Pakistan Case Law retains its citation, court and source',
   await expect(page.getByRole('heading', { name: 'Nasira Ashfaq v. Director General Safe Cities Authority, Punjab' })).toBeVisible();
   await expect(page.getByText('Lahore High Court', { exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Read on Pakistan Case Law' })).toHaveAttribute('href', /pakistancaselaw\.com\/case\/235254\//);
-  await expect(page.getByText('Personal contact numbers have been redacted.')).toBeVisible();
+  await expect(page.getByText('Personal contact and identity card numbers have been redacted.')).toBeVisible();
   await expect(page.getByText('[contact number redacted]', { exact: false }).first()).toBeVisible();
 });
 
