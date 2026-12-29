@@ -125,8 +125,8 @@ export const CHAMBER = {
     ur: 'اس چیمبر کے مقدمے آپ کو ہر ڈیوائس پر نظر آنا بند ہو جائیں گے۔ سینئر بعد میں آپ کو دوبارہ بلا سکتا ہے۔',
   },
   'chamber.leavePrivate': {
-    en: 'You have {n} private item(s) here (cases, notes, books). They are not deleted. After you leave, the app lets you download them or bring them into your next chamber. Do it soon: if this chamber is ever deleted, they go with it.',
-    ur: 'یہاں آپ کی {n} نجی چیزیں ہیں (مقدمے، نوٹس، کتابیں)۔ یہ مٹائی نہیں جائیں گی۔ چیمبر چھوڑنے کے بعد ایپ میں آپ انہیں ڈاؤن لوڈ کر سکتے ہیں یا اپنے اگلے چیمبر میں لا سکتے ہیں۔ یہ جلد کر لیں: اگر یہ چیمبر کبھی حذف ہوا تو یہ بھی ساتھ مٹ جائیں گی۔',
+    en: 'You have {n} private item(s) here (cases, notes, books). They are not deleted. After you leave, the app lets you download them or bring them into your next chamber.',
+    ur: 'یہاں آپ کی {n} نجی چیزیں ہیں (مقدمے، نوٹس، کتابیں)۔ یہ مٹائی نہیں جائیں گی۔ چیمبر چھوڑنے کے بعد ایپ میں آپ انہیں ڈاؤن لوڈ کر سکتے ہیں یا اپنے اگلے چیمبر میں لا سکتے ہیں۔',
   },
   'chamber.yourRole': { en: 'Your role here: {role}', ur: 'یہاں آپ کا عہدہ: {role}' },
   'chamber.leaveLastMember': {

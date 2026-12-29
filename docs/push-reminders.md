@@ -23,7 +23,7 @@ Lawyers get a phone notification **the evening before** a hearing day (8 pm by d
 The service key never leaves Supabase. The scheduler authenticates with its own `PUSH_CRON_TOKEN`.
 
 A phone the push service refuses for a moment is tried again at the next run. Failures go on the Admin page's error
-list. Once `stage1-2026-12.sql` is applied, the database adds a line there (and emails the operators, when email is set
+list. The database adds a line there (and emails the operators, when email is set
 up) if there has been no good run for two hours: job `push-watch`, every hour at :22.
 
 ## Setup (operator, once)
@@ -44,5 +44,5 @@ anywhere else, the Account card says reminders "will be available soon".
 
 ## Turning it off
 
-`select cron.unschedule('push-reminders');` stops all reminders. Once `stage1-2026-12.sql` is applied, also run
+`select cron.unschedule('push-reminders');` stops all reminders. Also run
 `select cron.unschedule('push-watch');`, or it will report them as stopped. A person turns their own phone off in Account.

@@ -63,8 +63,7 @@ passphrase an artifact is noise. The workflow log prints only row counts and siz
      `scripts/backup/drill/restore-drill.sh`): `schema`, `storage`, `role-guard`, `reminders`, `safety`,
      `status-links`, `plans`, `admin`, `personal`, `templates`, `ai`, `contributions`, `caselaw-lock`,
      `referrals`, `payments`, `feedback`, `push`, `push-cron`, `backup-grants`, `security-2026-12`, `patch-saves`,
-     `hardening-2026-12`, `hardening-2026-12b`. `payments` does not work without `referrals` before it. If
-     `stage1-2026-12` has been run on the live project by then, run it last. Files that later ones replace stop with a
+     `hardening-2026-12`, `hardening-2026-12b`, `stage1-2026-12`. `payments` does not work without `referrals` before it. Files that later ones replace stop with a
      message if they are run again: put changes in a new file.
   2. Redeploy the Edge Functions, set the secrets again, and point the site's `NEXT_PUBLIC_SUPABASE_URL` (and its key)
      at the new project. Keep "Confirm email" on in Authentication: people get their chamber back by their email.

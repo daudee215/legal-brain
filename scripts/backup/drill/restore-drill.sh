@@ -10,9 +10,10 @@ set -u -o pipefail
 SRC=$1; WORK=$2; BIN=${3:-"/c/Program Files/PostgreSQL/18/bin"}
 REPO=$(cd "$(dirname "$0")/../../.." && pwd)
 # The setup files for a new project, in the order of docs/backups.md. payments.sql needs referrals.sql before it, and
-# backup-grants.sql needs every table it opens. Add stage1-2026-12 at the end once it has been run on the live project.
+# backup-grants.sql needs every table it opens. stage1-2026-12 comes last.
 FILES="schema storage role-guard reminders safety status-links plans admin personal templates ai contributions
-caselaw-lock referrals payments feedback push push-cron backup-grants security-2026-12 patch-saves hardening-2026-12 hardening-2026-12b"
+caselaw-lock referrals payments feedback push push-cron backup-grants security-2026-12 patch-saves hardening-2026-12 hardening-2026-12b
+stage1-2026-12"
 PSQL() { "$BIN/psql.exe" -h localhost -p 54329 -U postgres "$@"; }
 mkdir -p "$WORK"; rm -rf "$WORK/pg"
 "$BIN/initdb.exe" -D "$WORK/pg" -U postgres -A trust -E UTF8 --no-locale >/dev/null || exit 1
