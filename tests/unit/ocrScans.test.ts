@@ -1,6 +1,6 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest';
-import { cleanLine } from '../../scripts/ocr-scans.mjs';
+import { describe, expect, it, vi } from 'vitest';
+import { cleanLine, MAX_PAGES, pagesOf } from '../../scripts/ocr-scans.mjs';
 
 const w = (spec: string) =>
   spec.split(' ').map((part) => {
@@ -24,10 +24,31 @@ describe('OCR lines from scanned judgments', () => {
   });
 });
 
+describe('long scans', () => {
+  /** How many pages of a scan with this many are read. */
+  async function read(numPages: number) {
+    const page = { getViewport: () => ({ width: 10, height: 10 }), render: () => ({ promise: Promise.resolve() }), cleanup: () => {} };
+    const getDocument = () => ({ promise: Promise.resolve({ numPages, getPage: async () => page }), destroy: async () => {} });
+    const createCanvas = () => ({ width: 10, height: 10, getContext: () => ({ fillRect: () => {} }), toBuffer: () => 'png' });
+    let n = 0;
+    for await (const png of pagesOf('package.json', getDocument, createCanvas)) if (png) n++;
+    return n;
+  }
+
+  it('are read to the last page; one over the limit is cut, and the run says so', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(await read(173)).toBe(173); // the longest so far: phc-4230134927724241073
+    expect(warn).not.toHaveBeenCalled();
+    expect(await read(MAX_PAGES + 1)).toBe(MAX_PAGES);
+    expect(warn).toHaveBeenCalledWith(`package.json: only the first ${MAX_PAGES} of ${MAX_PAGES + 1} pages are read`);
+    warn.mockRestore();
+  });
+});
+
 describe('mobile numbers in judgments', () => {
   it('are removed in every common form, and case numbers, years and sums are left alone', async () => {
     const { redactPersonal } = await import('../../scripts/lib/redact.mjs');
-    expect(redactPersonal('Cell: 0300-1234567, 03338686248 and +92 345 1234567')).toBe('Cell: [number removed], [number removed] and [number removed]');
+    expect(redactPersonal('Cell: 0300-1234567, 03331234567 and +92 345 1234567')).toBe('Cell: [number removed], [number removed] and [number removed]');
     expect(redactPersonal('W.P No. 3012-P of 2023 for Rs. 3,500,000 dated 03.12.2023')).toBe('W.P No. 3012-P of 2023 for Rs. 3,500,000 dated 03.12.2023');
   });
 });

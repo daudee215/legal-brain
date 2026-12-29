@@ -19,11 +19,16 @@ describe('callFunction', () => {
     expect(JSON.parse(String(seen?.body))).toEqual({ action: 'ask' });
     expect(r).toEqual({ kind: 'ok', credits, answer: 'A [P1]', lang: 'ur', cached: true, truncated: false, refused: false });
   });
+  it('says which passages the answer was written from, when the function does', async () => {
+    const call = (body: unknown) => callFunction('u', 't', 'k', {}, reply(200, body) as unknown as typeof fetch);
+    expect(await call({ answer: 'A', credits, used: ['P1', 7] })).toMatchObject({ used: ['P1'] });
+    expect(await call({ answer: 'A', credits })).toMatchObject({ used: undefined });
+  });
   it('maps the not-set-up, out-of-credits, signed-out and failure replies', async () => {
     const call = (f: () => Promise<Response>) => callFunction('u', 't', 'k', {}, f as unknown as typeof fetch);
     expect(await call(reply(503, { error: 'not_configured' }))).toEqual({ kind: 'not_configured' });
     expect(await call(reply(404, { code: 'NOT_FOUND' }))).toEqual({ kind: 'not_configured' });
-    expect(await call(async () => Promise.reject(new TypeError('Failed to fetch')))).toEqual({ kind: 'not_configured' });
+    expect(await call(async () => Promise.reject(new TypeError('Failed to fetch')))).toEqual({ kind: 'unreachable' });
     expect(await call(reply(402, { error: 'no_credits', credits }))).toEqual({ kind: 'no_credits', credits });
     expect(await call(reply(401, { error: 'signed_out' }))).toEqual({ kind: 'signed_out' });
     expect(await call(reply(502, { error: 'model_failed', credits }))).toEqual({ kind: 'error', credits });
@@ -51,6 +56,10 @@ describe('the shared answer cache, client side', () => {
     expect(names).not.toContain('the state');
     expect(isCacheable('Can rashid mehmood get bail?', names)).toBe(false);
     expect(isCacheable('What is pre-arrest bail?', names)).toBe(true);
+  });
+  it('knows the two parties however the title is written, and leaves out the State', () => {
+    const cases = ['Imran Butt V/S Sadia Noor', 'Akram-vs-The State', 'محمد اسلم بنام سرکار', 'Nadia Khan v. Tariq Khan (Maintenance)'].map((title) => ({ title }));
+    expect(practiceNames({ clients: [], cases })).toEqual(['imran butt', 'sadia noor', 'akram', 'محمد اسلم', 'nadia khan', 'tariq khan']);
   });
 });
 

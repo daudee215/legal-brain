@@ -32,5 +32,35 @@ export function contentSecurityPolicy(supabaseUrl: string): string {
   ].join('; ');
 }
 
+/**
+ * On a weak signal a page can arrive without one of its scripts, and would stay a page of grey boxes for ever: say so, and
+ * offer to load it again. Only while the page first loads; after that the app shows its own message.
+ */
+export const LOAD_GUARD = `(function () {
+  function failed(e) {
+    var s = e.target;
+    if (!s || s.tagName !== 'SCRIPT' || String(s.src).indexOf('/_next/static/') < 0) return;
+    if (document.body) show();
+    else document.addEventListener('DOMContentLoaded', show);
+  }
+  function show() {
+    if (document.getElementById('load-failed')) return;
+    var bar = document.createElement('div');
+    bar.id = 'load-failed';
+    bar.setAttribute('role', 'alert');
+    bar.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:200;padding:16px;text-align:center;background:#3a2a1d;color:#f4eee4;font:15px/1.6 system-ui,sans-serif';
+    bar.innerHTML = '<div>This page did not load fully. Check the internet and try again.</div><div dir="rtl" lang="ur">یہ صفحہ پورا نہیں کھلا۔ انٹرنیٹ دیکھ کر دوبارہ کوشش کریں۔</div>';
+    var again = document.createElement('button');
+    again.type = 'button';
+    again.textContent = 'Try again · دوبارہ کوشش کریں';
+    again.style.cssText = 'margin-top:10px;min-height:44px;padding:8px 20px;border:0;border-radius:8px;background:#f4eee4;color:#3a2a1d;font:inherit';
+    again.onclick = function () { location.reload(); };
+    bar.appendChild(again);
+    document.body.appendChild(bar);
+  }
+  window.addEventListener('error', failed, true);
+  window.addEventListener('load', function () { window.removeEventListener('error', failed, true); });
+})();`;
+
 /** Runs first on every page: if another site has put this page in a frame, show nothing and break out. */
 export const FRAME_BUSTER = `if (window.top !== window.self) { document.documentElement.style.display = 'none'; try { window.top.location.replace(window.self.location.href); } catch (e) {} }`;

@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { applyPatch, canon, makePatch, patchFor } from '../../src/lib/cloud/patch';
+import { describe, expect, it, vi } from 'vitest';
+import { applyPatch, canon, makePatch, patchFor, same } from '../../src/lib/cloud/patch';
 import type { Half } from '../../src/lib/cloud/split';
 
 const item = (id: string, v = 0) => ({ id, title: `Case ${id}`, v, hearings: [{ date: '2026-12-14', note: 'x'.repeat(40) }] });
@@ -79,6 +79,13 @@ describe('patch saves: makePatch / applyPatch', () => {
   });
 });
 
+describe('same', () => {
+  it('gives the answer of comparing the text with sorted keys', () => {
+    const odd = [null, undefined, 0, -0, 1, NaN, '', 'a', true, false, [], {}, [1], [undefined], [null], [NaN], { a: 1 }, { a: undefined }, { a: null }, { b: undefined, a: 1 }, { a: 1, b: 2 }, { b: 2, a: 1 }, { a: [{ x: 1, y: 2 }] }, { a: [{ y: 2, x: 1 }] }, { a: { b: [] } }, { a: { b: {} } }];
+    for (const a of odd) for (const b of odd) expect(same(a, b), `${String(JSON.stringify(a))} / ${String(JSON.stringify(b))}`).toBe(canon(a) === canon(b));
+  });
+});
+
 describe('patchFor', () => {
   it('is null without a base, or when the patch would not be clearly smaller', () => {
     const next: Half = { cases: [item('a', 1)] };
@@ -86,6 +93,18 @@ describe('patchFor', () => {
     expect(patchFor({ cases: [item('a')] }, next)).toBeNull(); // the only case changed: a patch is no smaller
   });
 
+  it('does not write a big chamber out as text to send one case (that froze the page at every save)', () => {
+    const base: Half = { cases: big(400) };
+    const next = structuredClone(base) as { cases: { title: string }[] };
+    next.cases[200].title = 'Renamed';
+    const whole = JSON.stringify(base).length;
+    const spy = vi.spyOn(JSON, 'stringify');
+    const patch = patchFor(base, next);
+    const written = spy.mock.results.reduce((n, r) => n + String(r.value).length, 0);
+    spy.mockRestore();
+    expect(patch).toEqual({ cases: { put: [expect.objectContaining({ title: 'Renamed' })], del: [] } });
+    expect(written).toBeLessThan(whole / 10);
+  });
   it('gives the patch for a small change to a big chamber', () => {
     const base: Half = { cases: big(100) };
     const next: Half = { cases: [...base.cases, item('new')] };

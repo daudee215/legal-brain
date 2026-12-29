@@ -3,7 +3,7 @@
  * In a cloud chamber this is the cache: lib/cloud/storage.ts also keeps each file in Supabase Storage
  * and fills this cache when a file is first opened on another device.
  */
-import { clear, createStore, del, get, set } from 'idb-keyval';
+import { createStore, del, delMany, get, keys, set } from 'idb-keyval';
 import { uid } from './store';
 
 let store: ReturnType<typeof createStore> | null = null;
@@ -27,9 +27,9 @@ export async function getFile(key: string): Promise<Blob | undefined> {
   return get<Blob>(key, s());
 }
 
-/** Remove every file kept on this device (used by "forget this device"). */
-export async function clearAllFiles(): Promise<void> {
-  await clear(s());
+/** Remove the files on this device whose key `goes` picks (signing out, see lib/cloud/forgetOnSignOut.ts). */
+export async function deleteFilesWhere(goes: (key: string) => boolean): Promise<void> {
+  await delMany((await keys<string>(s())).filter(goes), s());
 }
 
 export async function deleteFile(key: string): Promise<void> {

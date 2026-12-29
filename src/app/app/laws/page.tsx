@@ -11,6 +11,7 @@ import { Badge, Card, EmptyState, inputCls, PageHeader } from '../../../componen
 import { searchItems } from '../../../lib/search';
 import { JURISDICTIONS, type Jurisdiction } from '../../../types';
 import { snapshot, type Snapshot } from '../../../lib/repo';
+import { cancelSmartSearch } from '../../../lib/semantic/client';
 import { useData } from '../../../lib/useData';
 import { Loading } from '../../../components/ui/Loading';
 
@@ -20,17 +21,12 @@ function LawsPageBody({ db }: { db: Snapshot }) {
   const [j, setJ] = useState<Jurisdiction | ''>('');
   const [smartOn, setSmartOn] = useSmartPref();
   const [searching, setSearching] = useState(false);
-  const [sectionCount, setSectionCount] = useState(0);
-  const keyIds = useMemo(() => db.statutes.filter((s) => !j || s.jurisdiction === j).map((s) => s.id), [j, db.statutes]);
-  const rows = useMemo(
-    () =>
-      searchItems(
-        db.statutes.filter((s) => !j || s.jurisdiction === j),
-        q,
-        (s) => [s.title, String(s.year), s.category, ...s.sections.flatMap((x) => [x.no, x.heading, x.text])],
-      ),
-    [q, j, db.statutes],
-  );
+  /** null while the search inside the laws is not complete */
+  const [sectionCount, setSectionCount] = useState<number | null>(0);
+  // Islamabad laws are federal laws on the Pakistan Code
+  const key = useMemo(() => db.statutes.filter((s) => !j || s.jurisdiction === (j === 'ICT' ? 'Federal' : j)), [j, db.statutes]);
+  const keyIds = useMemo(() => key.map((s) => s.id), [key]);
+  const rows = useMemo(() => searchItems(key, q, (s) => [s.title, String(s.year), s.category, ...s.sections.flatMap((x) => [x.no, x.heading, x.text])]), [q, key]);
 
   return (
     <>
@@ -42,7 +38,14 @@ function LawsPageBody({ db }: { db: Snapshot }) {
         value={q}
         onChange={(e) => setQ(e.target.value)}
       />
-      <SmartSearchToggle on={smartOn} onChange={setSmartOn} searching={searching} />
+      <SmartSearchToggle
+        on={smartOn}
+        onChange={(on) => {
+          setSmartOn(on);
+          if (!on) cancelSmartSearch();
+        }}
+        searching={searching}
+      />
       <div className="mb-6 flex flex-wrap gap-2">
         {(['', ...JURISDICTIONS] as const).map((x) => (
           <button

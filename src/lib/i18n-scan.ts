@@ -40,6 +40,10 @@ export const SCAN = {
   },
   'scan.saved': { en: '{name} saved ({n} page{s})', ur: '{name} محفوظ ہو گئی ({n} صفحات)' },
   'scan.savedShared': { en: '{name} shared with your chamber ({n} page{s})', ur: '{name} چیمبر کے ساتھ شیئر ہو گئی ({n} صفحات)' },
+  'scan.savedPrivate': {
+    en: '{name} saved ({n} page{s}). This case is private, so only you can see it.',
+    ur: '{name} محفوظ ہو گئی ({n} صفحات)۔ یہ مقدمہ نجی ہے، اس لیے فائل صرف آپ دیکھ سکتے ہیں۔',
+  },
   'scan.savedPending': {
     en: '{name} saved on this device · will upload when online',
     ur: '{name} اس ڈیوائس پر محفوظ ہے · انٹرنیٹ آنے پر اپ لوڈ ہو جائے گی',
@@ -72,5 +76,18 @@ export const SCAN = {
   'scan.ocr.set': { en: 'Set next hearing to {date}', ur: 'اگلی پیشی {date} مقرر کریں' },
   'scan.ocr.setEmpty': { en: 'Set next hearing', ur: 'اگلی پیشی مقرر کریں' },
   'scan.ocr.done': { en: 'Next hearing of {title} set to {date}', ur: '{title} کی اگلی پیشی {date} مقرر ہو گئی' },
+  'scan.ocr.now': { en: 'Next hearing now: {date}', ur: 'ابھی اگلی پیشی: {date}' },
+  'scan.ocr.askCase': { en: 'You picked {date}, but the next hearing of {title} has not been changed. Set it to {date}?', ur: 'آپ نے {date} منتخب کی، مگر {title} کی اگلی پیشی ابھی نہیں بدلی۔ کیا {date} مقرر کر دیں؟' },
+  'scan.ocr.askNoCase': {
+    en: 'You picked {date}, but no case is chosen, so it is not set as a next hearing. Choose the case above, or save the scan without it.',
+    ur: 'آپ نے {date} منتخب کی، مگر کوئی مقدمہ منتخب نہیں، اس لیے یہ اگلی پیشی کے طور پر نہیں لکھی گئی۔ اوپر مقدمہ منتخب کریں، یا اس کے بغیر اسکین محفوظ کریں۔',
+  },
+  'scan.ocr.setAndSave': { en: 'Set the date and save', ur: 'تاریخ مقرر کر کے محفوظ کریں' },
+  'scan.ocr.saveWithout': { en: 'Save without the date', ur: 'تاریخ کے بغیر محفوظ کریں' },
+  'scan.ocr.notYours': {
+    en: 'The next hearing cannot be set from a scan with your access rights. Write the next date in Munshi Mode, or ask the advocate.',
+    ur: 'آپ کے اختیارات کے ساتھ اسکین سے اگلی پیشی مقرر نہیں ہو سکتی۔ اگلی تاریخ منشی موڈ میں لکھیں، یا وکیل صاحب سے کہیں۔',
+  },
+  'scan.ocr.badDate': { en: 'Check the date. It is not a real day, or its year is wrong.', ur: 'تاریخ دیکھ لیں۔ ایسا کوئی دن نہیں، یا سال غلط ہے۔' },
   'scan.ocr.setFailed': { en: 'Could not find that case. Nothing was changed.', ur: 'یہ مقدمہ نہیں ملا۔ کچھ تبدیل نہیں ہوا۔' },
 } satisfies Record<string, Entry>;

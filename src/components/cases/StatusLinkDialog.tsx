@@ -2,11 +2,13 @@
 
 import { motion } from 'framer-motion';
 import { Copy, Link2, Loader2, MessageCircle, ShieldCheck, X } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createStatusLink, listStatusLinks, revokeStatusLink, statusLinkProblem, type StatusLink } from '../../lib/cloud/statusLinks';
 import { useLang } from '../../lib/i18n';
 import { EXPIRY_DAYS, expiryLabel, shareText, statusUrl } from '../../lib/statusLink';
 import { waLink } from '../../lib/whatsapp';
+import type { MsgLang } from '../../types';
+import { focusWhenShown, useDialogFocus } from '../outcome/useDialogFocus';
 import { btn, inputCls } from '../ui';
 
 interface Props {
@@ -15,12 +17,14 @@ interface Props {
   caseId: string;
   caseTitle: string;
   clientPhone?: string;
+  /** The client's message language: when it is Urdu alone, the page opens in Urdu too. */
+  clientLang?: MsgLang;
   notify: (msg: string) => void;
   onClose: () => void;
 }
 
 /** Make, share and revoke the private read-only status link for one case (cloud chambers only). */
-export function StatusLinkDialog({ chamberId, chamberName, caseId, caseTitle, clientPhone, notify, onClose }: Props) {
+export function StatusLinkDialog({ chamberId, chamberName, caseId, caseTitle, clientPhone, clientLang, notify, onClose }: Props) {
   const { t, lang } = useLang();
   const [days, setDays] = useState<number>(7);
   const [withNote, setWithNote] = useState(false);
@@ -30,6 +34,7 @@ export function StatusLinkDialog({ chamberId, chamberName, caseId, caseTitle, cl
   const [made, setMade] = useState<{ url: string; days: number } | null>(null);
   const [links, setLinks] = useState<StatusLink[] | null>(null);
 
+  const urlOf = (token: string) => statusUrl(token, window.location.origin, clientLang === 'ur' ? 'ur' : undefined);
   const problem = (e: unknown) => setErr(t(`status.link.${statusLinkProblem(e)}`));
 
   const refresh = useCallback(() => {
@@ -42,20 +47,15 @@ export function StatusLinkDialog({ chamberId, chamberName, caseId, caseTitle, cl
   }, [chamberId, caseId, t]);
   useEffect(refresh, [refresh]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  const box = useRef<HTMLDivElement>(null);
+  useDialogFocus(box, onClose);
 
   const create = async () => {
     setBusy(true);
     setErr('');
     try {
       const token = await createStatusLink(chamberId, caseId, { days, showLastNote: withNote, label });
-      setMade({ url: statusUrl(token, window.location.origin), days });
+      setMade({ url: urlOf(token), days });
       setLabel('');
       refresh();
     } catch (e) {
@@ -89,7 +89,7 @@ export function StatusLinkDialog({ chamberId, chamberName, caseId, caseTitle, cl
   const message = (url: string, d: number) => shareText({ chamberName, caseTitle, url, days: d }, lang);
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-end bg-night/50 p-0 sm:place-items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="status-link-title">
+    <div ref={box} tabIndex={-1} className="fixed inset-0 z-50 grid place-items-end bg-night/50 p-0 outline-none sm:place-items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="status-link-title">
       <motion.div
         initial={{ opacity: 0, y: 24 }}
         animate={{ opacity: 1, y: 0 }}
@@ -114,7 +114,7 @@ export function StatusLinkDialog({ chamberId, chamberName, caseId, caseTitle, cl
         </p>
 
         {made ? (
-          <div className="mt-5 space-y-3 rounded-2xl border border-bronze/30 bg-bronze/5 p-4">
+          <div ref={focusWhenShown} tabIndex={-1} className="mt-5 space-y-3 rounded-2xl border border-bronze/30 bg-bronze/5 p-4 outline-none">
             <p className="text-sm font-semibold">{t('status.link.ready')}</p>
             <p className="break-all rounded-lg bg-paper px-3 py-2 font-mono text-xs" dir="ltr">
               {made.url}
@@ -182,7 +182,7 @@ export function StatusLinkDialog({ chamberId, chamberName, caseId, caseTitle, cl
           ) : (
             <ul className="mt-2 divide-y divide-line rounded-xl border border-line">
               {links.map((l) => {
-                const url = statusUrl(l.token, window.location.origin);
+                const url = urlOf(l.token);
                 return (
                   <li key={l.token} className="flex flex-wrap items-center gap-2 p-3 text-sm">
                     <div className="min-w-0 flex-1">

@@ -14,12 +14,12 @@
  *           401 not signed in · 429 daily limit reached · 503 not set up
  */
 import { createClient } from 'npm:@supabase/supabase-js@2.119.2';
+import { JUDGMENT_ID } from './ids.ts';
 
 const admin = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', {
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
-const ID = /^(sc|shc|lhc|ihc|phc|pcl)-[a-z0-9-]{1,40}$/;
 const MAX_IDS = 25;
 const CORS = {
   'access-control-allow-origin': '*',
@@ -51,7 +51,7 @@ Deno.serve(async (req) => {
   if (authError || !who.user) return json(401, { error: 'signed_out' });
 
   const body = (await req.json().catch(() => null)) as { ids?: unknown } | null;
-  const ids = Array.isArray(body?.ids) ? [...new Set(body.ids.filter((x): x is string => typeof x === 'string' && ID.test(x)))] : [];
+  const ids = Array.isArray(body?.ids) ? [...new Set(body.ids.filter((x): x is string => typeof x === 'string' && JUDGMENT_ID.test(x)))] : [];
   if (ids.length === 0 || ids.length > MAX_IDS) return json(400, { error: 'ids' });
 
   const { data: take, error } = await admin.rpc('caselaw_take', { p_user: who.user.id, p_n: ids.length });

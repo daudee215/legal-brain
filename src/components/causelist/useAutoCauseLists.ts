@@ -1,7 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { analyse, download, findingKey, relevantCourts, type Analysis, type Downloaded, type Finding } from '../../lib/autoCauseList';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { analyse, complete, download, droppedKey, findingKey, relevantCourts, type Analysis, type Downloaded, type Dropped, type Finding } from '../../lib/autoCauseList';
 import { saveCauseListHits } from '../../lib/causeList';
 import { todayKey } from '../../lib/dates';
 import { can } from '../../lib/permissions';
@@ -13,27 +13,41 @@ import { useRole } from '../shell/RoleProvider';
 const LAST_SYNC = 'lb.causelists.lastSync';
 const DISMISSED = 'lb.causelists.dismissed';
 
-/** One download shared by every page in this tab. */
+/**
+ * One download shared by everything in this tab (the app layout checks quietly while a page checks too). All of them
+ * must read the same lists: with a copy each, an older and a newer one would keep overwriting each other's entries.
+ */
 let shared: { key: string; at: number; data: Downloaded } | null = null;
-let inflight: { key: string; p: Promise<Downloaded> } | null = null;
+let inflight: { key: string } | null = null;
+const watchers = new Set<() => void>();
+function watch(fn: () => void) {
+  watchers.add(fn);
+  return () => {
+    watchers.delete(fn);
+  };
+}
+/** Which entries the shared download has replaced, so nothing can make one list replace the same one over and over. */
+let savedFrom: { data: Downloaded | null; keys: Set<string> } = { data: null, keys: new Set() };
 
-function ensure(courts: string[], maxAgeMs: number, force = false): Promise<Downloaded> {
-  const today = todayKey();
-  const key = `${today}|${[...courts].sort().join(',')}`;
-  if (!force && shared && shared.key === key && Date.now() - shared.at < maxAgeMs) return Promise.resolve(shared.data);
-  if (inflight && inflight.key === key) return inflight.p;
-  const p = download(courts, today).then((data) => {
-    shared = { key, at: Date.now(), data };
+/** Check the lists, unless a complete check for the same day and courts is younger than `maxAgeMs`. */
+function ensure(key: string, courts: string[], maxAgeMs: number, force = false): void {
+  if (!force && shared && shared.key === key && complete(shared.data) && Date.now() - shared.at < maxAgeMs) return;
+  if (inflight?.key === key) return;
+  const mine = { key };
+  inflight = mine;
+  void download(courts, todayKey(), fetch, shared?.data ?? null).then((data) => {
+    if (inflight !== mine) return; // a check for another day or other courts has started since
     inflight = null;
-    try {
-      window.localStorage.setItem(LAST_SYNC, String(Date.now()));
-    } catch {
-      /* ignore */
+    shared = { key, at: Date.now(), data };
+    if (complete(data)) {
+      try {
+        window.localStorage.setItem(LAST_SYNC, String(Date.now()));
+      } catch {
+        /* ignore */
+      }
     }
-    return data;
+    watchers.forEach((fn) => fn());
   });
-  inflight = { key, p };
-  return p;
 }
 
 function readDismissed(): Set<string> {
@@ -45,7 +59,7 @@ function readDismissed(): Set<string> {
   }
 }
 
-/** Milliseconds since the last automatic check on this device (Infinity if never). */
+/** Milliseconds since the last complete automatic check on this device (Infinity if never). */
 export function sinceLastSync(): number {
   try {
     const at = Number(window.localStorage.getItem(LAST_SYNC));
@@ -67,6 +81,8 @@ export interface AutoCauseLists {
   /** Save a finding as confirmed: entry for its day + next date moved to that day. */
   accept: (f: Finding) => void;
   dismiss: (f: Finding) => void;
+  /** Hide the notice that a case is no longer on its list (it was checked with the court). */
+  dismissDropped: (d: Dropped) => void;
   refresh: () => void;
 }
 
@@ -78,26 +94,24 @@ export function useAutoCauseLists({ enabled = true, maxAgeMs = 10 * 60 * 1000 }:
   const { role } = useRole();
   const canEdit = can(role, 'cases.edit');
   const data = useData(async () => ({ cases: await listCases({}), causeList: await listCauseList(), courts: await listCourts() }));
-  const [dl, setDl] = useState<Downloaded | null>(null);
+  const latest = useSyncExternalStore(watch, () => shared, () => null);
   const [dismissed, setDismissed] = useState<Set<string>>(() => new Set());
-  const [tick, setTick] = useState(0);
 
   useEffect(() => setDismissed(readDismissed()), []);
 
   const relevant = useMemo(() => (data ? relevantCourts(data.cases) : []), [data]);
-  const courtsKey = relevant.join(',');
+  const key = `${todayKey()}|${[...relevant].sort().join(',')}`;
+  const dl = enabled && latest?.key === key ? latest.data : null;
 
   useEffect(() => {
     if (!enabled || !data) return;
-    let alive = true;
-    ensure(relevant, maxAgeMs, tick > 0).then((d) => {
-      if (alive) setDl(d);
-    });
-    return () => {
-      alive = false;
-    };
+    const check = () => ensure(key, relevant, maxAgeMs);
+    check();
+    // A failed check is never kept as fresh, so this repeats it as soon as the signal returns.
+    window.addEventListener('online', check);
+    return () => window.removeEventListener('online', check);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, courtsKey, maxAgeMs, tick, !!data]);
+  }, [enabled, key, maxAgeMs, !!data]);
 
   const analysis = useMemo(
     () => (dl && data ? analyse(dl.files, data.cases, data.causeList, todayKey(), dismissed) : null),
@@ -107,14 +121,22 @@ export function useAutoCauseLists({ enabled = true, maxAgeMs = 10 * 60 * 1000 }:
   // Same-day matches: add court room and serial number without asking (the date itself does not change).
   useEffect(() => {
     if (!analysis || !canEdit) return;
-    for (const g of analysis.toSave) saveCauseListHits(g.date, g.hits);
+    if (savedFrom.data !== dl) savedFrom = { data: dl, keys: new Set() };
+    for (const g of analysis.toSave) {
+      const hits = g.hits.filter((h) => {
+        const was = data?.causeList.find((e) => e.caseId === h.caseId && e.date === g.date);
+        const k = `${g.date}|${h.caseId}|${was ? `${was.courtRoom}|${was.srNo}|${was.bench}` : ''}`;
+        return !savedFrom.keys.has(k) && !!savedFrom.keys.add(k);
+      });
+      if (hits.length) saveCauseListHits(g.date, hits, 'place');
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [analysis, canEdit]);
 
-  const dismiss = useCallback((f: Finding) => {
+  const hide = useCallback((key: string) => {
     setDismissed((prev) => {
       const next = new Set(prev);
-      next.add(findingKey(f));
+      next.add(key);
       try {
         window.localStorage.setItem(DISMISSED, JSON.stringify([...next].slice(-300)));
       } catch {
@@ -141,7 +163,8 @@ export function useAutoCauseLists({ enabled = true, maxAgeMs = 10 * 60 * 1000 }:
     relevant,
     canEdit,
     accept,
-    dismiss,
-    refresh: () => setTick((t) => t + 1),
+    dismiss: (f) => hide(findingKey(f)),
+    dismissDropped: (d) => hide(droppedKey(d)),
+    refresh: () => ensure(key, relevant, maxAgeMs, true),
   };
 }

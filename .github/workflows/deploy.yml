@@ -4,12 +4,16 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-  # Refresh the published cause lists (times are UTC; Pakistan is UTC+5):
-  #   13:30 / 16:30 UTC = 18:30 / 21:30 PKT — the next court day's lists, once the courts publish them
-  #   02:00 UTC (Mon–Fri) = 07:00 PKT — same-day supplementary lists
+  # Refresh the published cause lists (times are UTC; Pakistan is UTC+5). GitHub starts these jobs 5 to 6½ hours late
+  # (measured every day, 22–26 Dec 2026), so each refresh has a slot that is on time when GitHub is late and one that is
+  # on time when it is not:
+  #   10:07 and 13:30, 16:30 UTC = 15:07, 18:30, 21:30 PKT (in practice about 21:00 to 02:30) — the next court day's lists
+  #   20:07 UTC (Sun–Thu) and 02:00 UTC (Mon–Fri) = 01:07 and 07:00 PKT (in practice about 07:00 and 13:30) — late additions
   schedule:
+    - cron: '7 10 * * *'
     - cron: '30 13 * * *'
     - cron: '30 16 * * *'
+    - cron: '7 20 * * 0-4'
     - cron: '0 2 * * 1-5'
   # Pick up Lahore / Punjab lists as soon as the Pakistan runner has fetched them, and the Karachi
   # district court lists when their own (long) job finishes.
@@ -23,9 +27,18 @@ permissions:
   id-token: write
   actions: read # to download the Pakistan runner's and Sindh district-courts job's cause-list artifacts
 
+# One deploy at a time. Only new code stops a deploy that is running: a list refresh waits its turn, so it can never cut
+# short the tests of a push. A run the `if` below is going to skip gets a group of its own (the same test, keep both
+# alike), or it would push a real deploy out of the queue and then do nothing.
 concurrency:
-  group: pages
-  cancel-in-progress: true
+  group: >-
+    ${{ (github.event_name != 'workflow_run' || (
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      contains(fromJSON('["schedule","workflow_dispatch"]'), github.event.workflow_run.event)))
+      && 'pages' || format('pages-skipped-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
 
 jobs:
   build:
@@ -38,13 +51,37 @@ jobs:
         github.event.workflow_run.head_repository.full_name == github.repository &&
         contains(fromJSON('["schedule","workflow_dispatch"]'), github.event.workflow_run.event))
     runs-on: ubuntu-latest
+    timeout-minutes: 45 # a run takes about 4 minutes; one that hangs must not hold up the next
+    outputs:
+      list_problems: ${{ steps.lists.outputs.problems }}
     env:
-      # Scheduled / cause-list-only runs rebuild the same commit that was already tested when it was pushed,
-      # so they skip the unit tests and only refresh the data.
+      # Scheduled / cause-list-only runs only refresh the data.
       DATA_ONLY: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_run' }}
     steps:
+      # A refresh rebuilds the last commit whose own deploy passed its tests and went live, not simply the newest one on
+      # main: a commit that failed its tests must not go out a few hours later, and the lists must not wait for its fix.
+      - name: Choose the commit to publish
+        id: commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          passed=""
+          if [ "$DATA_ONLY" = "true" ]; then
+            passed=$(for event in push workflow_dispatch; do
+              gh run list -R "$GITHUB_REPOSITORY" --workflow deploy.yml --branch main --status success --event "$event" --limit 1 \
+                --json createdAt,headSha -q '.[] | [.createdAt, .headSha] | @tsv' || true
+            done | sort | tail -n 1 | cut -f 2)
+            if [ -z "$passed" ]; then
+              echo "::warning::No deploy that passed was found: testing and publishing the newest commit instead."
+            elif [ "$passed" != "$GITHUB_SHA" ]; then
+              echo "::warning::The newest commit on main has not passed its own deploy. Publishing $passed, the last one that did."
+            fi
+          fi
+          echo "sha=${passed:-$GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+          echo "tested=${passed:+true}" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          ref: ${{ steps.commit.outputs.sha }}
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
@@ -52,7 +89,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-        if: env.DATA_ONLY != 'true'
+        if: steps.commit.outputs.tested != 'true'
       # Smart search model (~135 MB from Hugging Face, pinned + checksummed): downloaded once, then reused by every
       # deploy until scripts/search-model.mjs changes. `npm run build` (prebuild) copies it into public/search/.
       - name: Cache the Smart search model
@@ -92,17 +129,18 @@ jobs:
           fetch_artifact causelists-pk.yml causelists-pk .pk-causelists
           fetch_artifact causelists-sindh-district.yml causelists-sindh-district .sd-causelists
       - name: Fetch cause lists
+        id: lists
         continue-on-error: true
         timeout-minutes: 15
         env:
           SHC_ADVOCATE: ${{ secrets.SHC_ADVOCATE }}
-        run: node scripts/causelists/fetch.mjs --out public/cause-lists --merge-from .pk-causelists,.sd-causelists
+        run: node scripts/causelists/fetch.mjs --out public/cause-lists --merge-from .pk-causelists,.sd-causelists ${{ env.DATA_ONLY == 'true' && '--tell' || '' }}
 
       - run: npm run build
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
-          NEXT_PUBLIC_RELEASE: ${{ github.sha }}
+          NEXT_PUBLIC_RELEASE: ${{ steps.commit.outputs.sha }}
       # Lock judgment full texts so only signed-in lawyers can read them through the app (scripts/lock-caselaw.mjs).
       # Without the CASELAW_KEY secret this changes nothing.
       - name: Lock judgment texts
@@ -116,9 +154,26 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+
+  # A court's list that could not be read twice running (or a list job that has been silent for two days) turns this run
+  # red, so GitHub emails the owner: once for each court and day. The site is already published by then. Only refreshes
+  # do this: a push that passed its tests must stay green, or the step above would not count it as passed.
+  lists-to-check:
+    needs: [build, deploy]
+    if: needs.build.outputs.list_problems != ''
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Cause lists that could not be fetched
+        env:
+          PROBLEMS: ${{ needs.build.outputs.list_problems }}
+        run: |
+          echo "::error::$PROBLEMS"
+          exit 1

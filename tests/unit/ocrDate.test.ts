@@ -50,6 +50,17 @@ describe('findNextDates: keyword-led dates', () => {
   it('keyword date today is allowed', () => {
     expect(first('Adjourned to 24.11.2026')).toMatchObject({ date: '2026-11-24', strength: 'keyword' });
   });
+  it("today's hearing named on the sheet comes after the date it was adjourned to", () => {
+    const today = '2026-12-26';
+    for (const text of [
+      'Case fixed for 26-12-2026\nTo come up on 10-01-2027',
+      'Fixed for hearing on 26.12.2026. Counsel seeks time. Adjourned to 10.01.2027',
+      'Listed on 26.12.2026\nDate of hearing: 10.01.2027',
+    ])
+      expect(findNextDates(text, today).map((s) => `${s.date} ${s.strength}`), text).toEqual(['2027-01-10 keyword', '2026-12-26 keyword']);
+    // still ahead of a date with no phrase before it
+    expect(dates('Adjourned to 26.12.2026\nCause list 30.12.2026', today)).toEqual(['2026-12-26', '2026-12-30']);
+  });
   it('two-digit years only after a keyword', () => {
     expect(dates('Adjourned to 12.12.26')).toEqual(['2026-12-12']);
     expect(dates('Hearing note 12.12.26 for the file')).toEqual([]);

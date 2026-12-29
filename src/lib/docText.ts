@@ -6,11 +6,11 @@
  * - text pulled out of each PDF (one string per page) is kept in IndexedDB under `text:<blobKey>`.
  * pdfjs is loaded only inside the functions that need it, so nothing runs at build time.
  */
-import { clear, createStore, del, get, set } from 'idb-keyval';
+import { createStore, del, delMany, get, keys, set } from 'idb-keyval';
 import { getBlob, removeShared, shareDocument, tooBigMessage } from './cloud/storage';
 import { deleteFile, putFile } from './files';
 import { todayKey } from './dates';
-import { getDb, getMode, uid, updateDb } from './store';
+import { devicePractice, getDb, getMode, uid, updateDb } from './store';
 import type { DocFile } from '../types';
 
 let store: ReturnType<typeof createStore> | null = null;
@@ -26,9 +26,9 @@ export async function setDocText(blobKey: string, pages: string[]): Promise<void
 export async function getDocText(blobKey: string): Promise<string[] | undefined> {
   return get<string[]>(`text:${blobKey}`, s());
 }
-/** Remove every document's searchable text kept on this device. */
-export async function clearAllDocText(): Promise<void> {
-  await clear(s());
+/** Remove the searchable text of the files whose key `goes` picks (signing out). */
+export async function deleteDocTextWhere(goes: (blobKey: string) => boolean): Promise<void> {
+  await delMany((await keys<string>(s())).filter((k) => goes(k.slice('text:'.length))), s());
 }
 
 export async function deleteDocText(blobKey: string): Promise<void> {
@@ -102,20 +102,38 @@ export interface DocSearchHit extends TextHit {
   doc: DocFile;
 }
 
+export interface DocSearchProgress {
+  hits: DocSearchHit[];
+  /** Files fetched and read so far, of those that had to be. */
+  done: number;
+  total: number;
+}
+
 /**
- * Search the stored text of every uploaded PDF. With `fetchMissing` (cloud chambers), PDFs shared by
- * other members whose text is not on this device yet are downloaded and indexed first.
+ * Search the stored text of every uploaded PDF. What is on this device is searched first (`onUpdate` gets it at once).
+ * With `fetchMissing` (cloud chambers), PDFs shared by other members whose text is not on this device yet are then
+ * downloaded and read one by one, with an update after each; `signal` stops that when nobody is waiting any more.
  */
-export async function searchDocs(docs: DocFile[], q: string, opts: { fetchMissing?: boolean } = {}): Promise<DocSearchHit[]> {
-  if (opts.fetchMissing) await indexMissing(docs);
-  const out: DocSearchHit[] = [];
-  for (const doc of docs) {
-    if (!doc.blobKey) continue;
-    const pages = await getDocText(doc.blobKey);
-    if (!pages) continue;
-    for (const h of searchPages(pages, q)) out.push({ ...h, doc });
+export async function searchDocs(
+  docs: DocFile[],
+  q: string,
+  opts: { fetchMissing?: boolean; signal?: AbortSignal; onUpdate?: (p: DocSearchProgress) => void } = {},
+): Promise<DocSearchHit[]> {
+  const found = new Map<string, DocSearchHit[]>();
+  const look = async (doc: DocFile) => {
+    const pages = doc.blobKey ? await getDocText(doc.blobKey) : undefined;
+    if (pages) found.set(doc.id, searchPages(pages, q).map((h) => ({ ...h, doc })));
+  };
+  const hits = () => docs.flatMap((d) => found.get(d.id) ?? []);
+  for (const doc of docs) await look(doc);
+  const missing = opts.fetchMissing ? await unreadDocs(docs) : [];
+  for (let i = 0; !opts.signal?.aborted; i++) {
+    opts.onUpdate?.({ hits: hits(), done: i, total: missing.length });
+    if (i === missing.length) break;
+    await readDoc(missing[i]);
+    await look(missing[i]);
   }
-  return out;
+  return hits();
 }
 
 /** Law-book PDFs live in this folder; the general Documents page hides it so a shelf stays private. */
@@ -187,20 +205,37 @@ export async function docBlob(doc: DocFile): Promise<Blob | null> {
   return r.blob;
 }
 
-const tried = new Set<string>();
-/** Download and index shared PDFs whose text is not on this device yet (each tried once per session). */
-export async function indexMissing(docs: DocFile[]): Promise<void> {
+/** Files already read in this session: a scanned one has no text, and must not be fetched again for every search. */
+const read = new Set<string>();
+/** Files being fetched and read now: another search waits for them instead of taking them for empty. */
+const reading = new Map<string, Promise<void>>();
+
+/** Shared PDFs whose text is not on this device yet. */
+export async function unreadDocs(docs: DocFile[]): Promise<DocFile[]> {
+  const out: DocFile[] = [];
   for (const doc of docs) {
-    if (!doc.blobKey || !doc.storagePath || tried.has(doc.id) || !isPdf({ name: doc.name, type: doc.mime })) continue;
-    tried.add(doc.id);
-    if (await getDocText(doc.blobKey)) continue;
+    if (!doc.blobKey || !doc.storagePath || read.has(doc.id) || !isPdf({ name: doc.name, type: doc.mime })) continue;
+    if (!(await getDocText(doc.blobKey))) out.push(doc);
+  }
+  return out;
+}
+
+/** Download a shared PDF and index its text. Never fails: one that could not be fetched is tried again by the next search. */
+function readDoc(doc: DocFile): Promise<void> {
+  const busy = reading.get(doc.id);
+  if (busy) return busy;
+  const run = (async () => {
     try {
       const r = await getBlob(doc);
       if (r) await indexText(doc, r.blob);
-    } catch {
-      /* offline or gone — skip */
+      read.add(doc.id);
+    } catch (e) {
+      if ((e as { notFound?: boolean }).notFound) read.add(doc.id);
     }
-  }
+    reading.delete(doc.id);
+  })();
+  reading.set(doc.id, run);
+  return run;
 }
 
 /**
@@ -227,13 +262,15 @@ export async function uploadDocument(
   return { doc, pages, shared };
 }
 
-/** Remove the row, its bytes and its search text (and, in a cloud chamber, the file on the server). */
+/** Remove the row, its bytes and its search text (and, in a cloud chamber, the file on the server once that is saved). */
 export async function removeDocument(doc: DocFile): Promise<void> {
   updateDb((db) => {
     db.docs = db.docs.filter((d) => d.id !== doc.id);
   });
-  await removeShared(doc);
-  if (doc.blobKey) {
+  removeShared(doc);
+  // A practice that was copied into this chamber still lists its own files under the same key: that copy stays whole.
+  const own = devicePractice();
+  if (doc.blobKey && own !== null && !own?.docs.some((d) => d.blobKey === doc.blobKey)) {
     await deleteFile(doc.blobKey);
     await deleteDocText(doc.blobKey);
   }

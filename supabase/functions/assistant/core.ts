@@ -4,7 +4,8 @@
  *
  * Request (POST, Authorization: Bearer <user access token>):
  *   { action: "status" }                                   -> 200 { credits }
- *   { action: "ask", question, passages, cacheable }       -> 200 { answer, lang, cached, truncated, refused, credits }
+ *   { action: "ask", question, passages, cacheable }       -> 200 { answer, lang, cached, truncated, refused, used, credits }
+ *     used: the tags of the passages the answer was written from; the page should list only those as its sources
  * Errors: 503 { error: "not_configured" } · 401 { error: "signed_out" } · 402 { error: "no_credits", credits }
  *         400 { error: "bad_request" } · 502 { error: "model_failed", credits }
  */
@@ -87,7 +88,8 @@ const clip = (s: unknown, n: number) => (typeof s === 'string' ? s.replace(/\s+/
 /** Angle brackets would let quoted text pose as our own tags. */
 const defang = (s: string) => s.replace(/</g, '‹').replace(/>/g, '›');
 
-const JUDGMENT_ID = /^[a-z]{2,4}-[a-z0-9-]+$/;
+/** Any court's letters, a dash, the number (the same shape as ../caselaw-key/ids.ts). */
+const JUDGMENT_ID = /^[a-z]{2,8}-[a-z0-9-]+$/;
 const STATUTE_ID = /^[a-z0-9-]+#[\w .()-]+$/i;
 
 /** Validate and cap an "ask" body. Passages beyond the caps are dropped. */
@@ -140,9 +142,10 @@ export function normaliseQuestion(q: string): string {
 /**
  * What a shared answer is filed under. The passages are taken whole (not just their ids): the app sends them, so
  * an answer built on altered or invented passage text is filed apart and never reaches anyone using the real library.
+ * Their tags count too, because the answer cites by tag.
  */
-export function cacheKeyText(question: string, lang: Lang, model: string, passages: Pick<Passage, 'id' | 'kind' | 'citation' | 'href' | 'text'>[]): string {
-  return JSON.stringify(['v2', model, lang, normaliseQuestion(question), passages.map((p) => [p.id, p.kind, p.citation, p.href, p.text])]);
+export function cacheKeyText(question: string, lang: Lang, model: string, passages: Passage[]): string {
+  return JSON.stringify(['v3', model, lang, normaliseQuestion(question), passages.map((p) => [p.tag, p.id, p.kind, p.citation, p.href, p.text])]);
 }
 
 export const DISCLAIMER: Record<Lang, string> = {
@@ -246,18 +249,20 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   // Shared answer cache: only for short, impersonal questions grounded purely on library passages.
   const cacheable = mayCache(ask.question, ask.cacheable);
   const key = cacheable ? await deps.sha256(cacheKeyText(ask.question, lang, model, ask.passages)) : '';
+  const used = ask.passages.map((p) => p.tag);
   let reserved = 0;
+  let before: Awaited<ReturnType<typeof spend>>;
   try {
     if (cacheable) {
       const hit = await deps.rpc('ai_cache_get', { p_key: key });
       const answer = (hit.data as { answer?: string } | null)?.answer;
       if (!hit.error && answer) {
-        await spend(0); // make sure the person has a credits row and the month is current
-        const credits = await settle(0, 0, 0, 0, true);
-        return json(200, { answer, lang, cached: true, truncated: false, refused: false, credits: publicCredits(credits) });
+        const now = await spend(0); // make sure the person has a credits row and the month is current
+        const credits = await settle(0, 0, 0, 0, true).catch(() => now);
+        return json(200, { answer, lang, cached: true, truncated: false, refused: false, used, credits: publicCredits(credits) });
       }
     }
-    const before = await spend(1);
+    before = await spend(1);
     if (!before.ok) return json(402, { error: 'no_credits', credits: publicCredits(before) });
     reserved = 1;
   } catch {
@@ -272,12 +277,13 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     return json(502, { error: 'model_failed', credits: credits ? publicCredits(credits) : null });
   }
 
+  // The answer is ready: it is given even when the credit record cannot be updated, with the credits as spend(1) left them.
   if (result.stopReason === 'refusal' || !result.text.trim()) {
-    const credits = await settle(reserved, 0, result.inputTokens, result.outputTokens);
-    return json(200, { answer: '', lang, cached: false, truncated: false, refused: true, credits: publicCredits(credits) });
+    const credits = await settle(reserved, 0, result.inputTokens, result.outputTokens).catch(() => before);
+    return json(200, { answer: '', lang, cached: false, truncated: false, refused: true, used, credits: publicCredits(credits) });
   }
-  const credits = await settle(reserved, creditsFor(result.outputTokens), result.inputTokens, result.outputTokens);
+  const credits = await settle(reserved, creditsFor(result.outputTokens), result.inputTokens, result.outputTokens).catch(() => before);
   const truncated = result.stopReason === 'max_tokens';
   if (cacheable && !truncated) await deps.rpc('ai_cache_put', { p_key: key, p_answer: result.text, p_lang: lang, p_model: model }).catch(() => null);
-  return json(200, { answer: result.text, lang, cached: false, truncated, refused: false, credits: publicCredits(credits) });
+  return json(200, { answer: result.text, lang, cached: false, truncated, refused: false, used, credits: publicCredits(credits) });
 }

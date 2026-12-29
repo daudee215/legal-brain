@@ -57,12 +57,11 @@ test('the senior can give one clerk their own rights, and the change can be undo
   await expect(row.getByText('Follows role')).toBeVisible();
 });
 
-test('the reminders tab can switch morning emails on', async ({ page }) => {
+test('the reminders tab says morning emails need an account', async ({ page }) => {
   await page.goto('/app/settings/');
   await page.getByRole('tab', { name: 'Reminders' }).click();
-  const box = page.getByRole('checkbox', { name: 'Send morning hearing emails' });
-  await box.check();
-  await expect(box).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: 'Send morning hearing emails' })).toBeDisabled();
+  await expect(page.getByText(/Available once you are signed in/)).toBeVisible();
 });
 
 test('the Safety tab explains it needs a shared chamber when not signed in', async ({ page }) => {

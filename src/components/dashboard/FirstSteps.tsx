@@ -9,6 +9,7 @@ import { cloudEnabled } from '../../lib/cloud/client';
 import { firstSteps, type Step } from '../../lib/firstSteps';
 import { useLang } from '../../lib/i18n';
 import { setHidden, usePersonal } from '../../lib/personal';
+import { currentSubscription, savedPrefs } from '../../lib/push';
 import { listMembers } from '../../lib/repo';
 import { getDb, getMode } from '../../lib/store';
 import { useData } from '../../lib/useData';
@@ -19,17 +20,23 @@ export function FirstSteps() {
   const { role, plan } = useRole();
   const personal = usePersonal();
   const [remindersOn, setRemindersOn] = useState(false);
+  const online = cloudEnabled && getMode() === 'cloud';
+  const shown = role === 'senior' && !personal.hidden.includes('firstSteps');
   useEffect(() => {
-    try {
-      setRemindersOn(typeof Notification !== 'undefined' && Notification.permission === 'granted');
-    } catch {
-      /* no notifications on this browser */
-    }
-  }, []);
-  const team = cloudEnabled && getMode() === 'cloud' && plan !== 'solo';
+    if (!online || !shown) return;
+    // On means the server has this phone, as on the reminders card; the browser's permission stays given after they are
+    // switched off. When the server cannot be asked, the phone's own subscription answers.
+    savedPrefs()
+      .catch(() => currentSubscription())
+      .then((on) => setRemindersOn(!!on))
+      .catch(() => {
+        /* no notifications on this browser */
+      });
+  }, [online, shown]);
+  const team = online && plan !== 'solo';
   const steps = useData(async () => firstSteps({ ...getDb(), members: await listMembers() }, { team, remindersOn }), [team, remindersOn]);
 
-  if (role !== 'senior' || !steps || personal.hidden.includes('firstSteps')) return null;
+  if (!shown || !steps) return null;
   const done = steps.filter((s) => s.done).length;
   if (done === steps.length) return null;
   const label = (s: Step) => t(`fs.${s.id}`);

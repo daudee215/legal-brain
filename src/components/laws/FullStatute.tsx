@@ -4,6 +4,8 @@ import { ExternalLink, Search } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { loadSectionCounts } from '../../lib/caselaw';
+import { useLang } from '../../lib/i18n';
+import { findSection } from '../../lib/keySections';
 import { Card, inputCls } from '../ui';
 
 /** Full official text of a key statute, built by scripts/build-key-statutes.mjs from the Pakistan Code PDF. */
@@ -24,11 +26,19 @@ export async function loadFullStatute(id: string): Promise<FullStatuteText | nul
   }
 }
 
+/** The official code a text was taken from, by its address. */
+export const codeName = (source: string) =>
+  source.includes('punjabcode') ? 'Punjab Code' : source.includes('sindhlaws') ? 'Sindh Code' : source.includes('kpcode') ? 'Khyber Pakhtunkhwa Code' : 'Pakistan Code';
+
+/** Its schedules still hold notes of what each Finance Act replaced; scripts/build-key-statutes.mjs leaves those out of the sections only. */
+const OLD_WORDING = 'income-tax-2001';
+
 const SHOW = 60;
 const label = (no: string, constitutional: boolean) => (/^\d/.test(no) ? `${constitutional ? 'Art.' : 'S.'} ${no}` : no);
 
 /** Every section, searchable by number or words; each opens to its full text. #s-497 opens section 497. */
 export function FullStatute({ data, constitutional }: { data: FullStatuteText; constitutional: boolean }) {
+  const { lang } = useLang();
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<string | null>(null);
   const [limit, setLimit] = useState(SHOW);
@@ -44,12 +54,12 @@ export function FullStatute({ data, constitutional }: { data: FullStatuteText; c
 
   useEffect(() => {
     const fromHash = () => {
-      const no = decodeURIComponent(window.location.hash.replace(/^#s-/, ''));
-      if (no && data.sections.some((s) => s.no === no)) {
-        setOpen(no);
+      const hit = findSection(data.id, data.sections, decodeURIComponent(window.location.hash.replace(/^#s-/, '')));
+      if (hit) {
+        setOpen(hit.no);
         setQ('');
         setLimit(Infinity);
-        setJump(no);
+        setJump(hit.no);
       }
     };
     fromHash();
@@ -67,10 +77,9 @@ export function FullStatute({ data, constitutional }: { data: FullStatuteText; c
   const shown = useMemo(() => {
     const term = q.trim().toLowerCase();
     if (!term) return data.sections;
-    const bare = term.replace(/^(?:s|sec|section|art|article|o|order)\.?\s*/, '');
-    return data.sections.filter(
-      (s) => s.no.toLowerCase() === bare || s.no.toLowerCase() === term || s.title.toLowerCase().includes(term) || s.text.toLowerCase().includes(term),
-    );
+    const hit = findSection(data.id, data.sections, term);
+    const byWords = data.sections.filter((s) => s !== hit && (s.title.toLowerCase().includes(term) || s.text.toLowerCase().includes(term)));
+    return hit ? [hit, ...byWords] : byWords;
   }, [q, data]);
   const term = q.trim().toLowerCase();
 
@@ -79,13 +88,18 @@ export function FullStatute({ data, constitutional }: { data: FullStatuteText; c
       <Card>
         <p className="text-sm">
           <span className="font-semibold">Full official text</span>, {data.sections.length.toLocaleString()}{' '}
-          {constitutional ? 'articles and schedules' : 'sections, orders and schedules'}, taken from the official {data.source.includes('punjabcode') ? 'Punjab Code' : 'Pakistan Code'} PDF on {data.fetchedAt}. Amendment
-          footnotes are left out; check the{' '}
+          {constitutional ? 'articles and schedules' : 'sections, orders and schedules'}, taken from the official {codeName(data.source)} PDF on {data.fetchedAt}.{' '}
+          {data.id === OLD_WORDING
+            ? 'Amendment footnotes are left out of the sections; the schedules may still show some older wording. Check the'
+            : 'Amendment footnotes are left out; check the'}{' '}
           <a href={data.source} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 text-bronze hover:underline">
             official PDF <ExternalLink className="h-3 w-3" aria-hidden />
           </a>{' '}
           before relying on a provision.
         </p>
+        {data.id === OLD_WORDING && lang === 'ur' && (
+          <p className="mt-1 text-sm">ترامیم کے حاشیے دفعات سے نکال دیے گئے ہیں؛ شیڈولز میں کچھ پرانے الفاظ ابھی باقی ہو سکتے ہیں۔</p>
+        )}
         <label className="relative mt-3 block">
           <span className="sr-only">Search this law</span>
           <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-ink-soft" aria-hidden />

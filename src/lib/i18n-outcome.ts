@@ -51,6 +51,19 @@ export const OUTCOME = {
     ur: 'نتیجہ ایک سطر میں لکھیں (مثلاً “دعویٰ مع خرچہ ڈگری ہوا”)۔',
   },
   'out.err.save': { en: 'Could not save', ur: 'محفوظ نہیں ہو سکا' },
+  'out.hearingDate': { en: 'Hearing date', ur: 'پیشی کی تاریخ' },
+  'out.err.hearing': { en: 'Pick the hearing date, today or earlier.', ur: 'پیشی کی تاریخ چنیں، آج یا اس سے پہلے کی۔' },
+  'out.err.nextDay': { en: 'Pick a next date from today onwards.', ur: 'اگلی تاریخ آج یا اس کے بعد کی چنیں۔' },
+  'out.sunday': { en: 'This is a Sunday. Check the date.', ur: 'یہ اتوار ہے۔ تاریخ دیکھ لیں۔' },
+
+  /* Munshi Mode (app/app/munshi): a case already recorded today, and a person without the right to record. */
+  'out.munshi.recorded': { en: 'Saved today', ur: 'آج درج ہو گیا' },
+  'out.munshi.recordedNext': { en: 'Saved · next date {n}', ur: 'درج ہو گیا · اگلی تاریخ {n}' },
+  'out.munshi.again': { en: 'Today’s hearing is already saved. Save again only to correct it.', ur: 'آج کی کارروائی درج ہو چکی ہے۔ صرف درستی کے لیے دوبارہ درج کریں۔' },
+  'out.munshi.same': { en: 'This is already saved.', ur: 'یہ پہلے ہی درج ہے۔' },
+  'out.munshi.clears': { en: 'This removes the next date {n}. Was judgment reserved?', ur: 'اس سے اگلی تاریخ {n} ہٹ جائے گی۔ کیا فیصلہ محفوظ ہوا؟' },
+  'out.munshi.correction': { en: 'Correction', ur: 'درستی' },
+  'out.munshi.noRight': { en: 'Your senior has not given you the right to record hearings or notes.', ur: 'سینئر نے آپ کو کارروائی یا نوٹ درج کرنے کی اجازت نہیں دی۔' },
 } satisfies Record<string, Entry>;
 
 /** English and Urdu strings for News & Notifications. Keys are prefixed `news.`. */
@@ -64,7 +77,6 @@ export const NEWS = {
   'news.unread': { en: '{n} unread', ur: '{n} نہ پڑھی گئیں' },
   'news.allRead': { en: 'All read', ur: 'سب پڑھ لی گئیں' },
   'news.markAll': { en: 'Mark all read', ur: 'سب کو پڑھا ہوا کریں' },
-  'news.none': { en: 'No notifications', ur: 'کوئی اطلاع نہیں' },
   'news.new': { en: 'New', ur: 'نئی' },
   'news.kind.hearing': { en: 'hearing', ur: 'پیشی' },
   'news.kind.judgment': { en: 'judgment', ur: 'فیصلہ' },

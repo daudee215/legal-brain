@@ -39,18 +39,25 @@ export function fccTitleInfo(title) {
   const kind = /SUPPLEMENTARY/i.test(t) ? 'supp' : 'final';
   const number = /NO\.?\s*([0-9]+(?:-[A-Z])?)/i.exec(t)?.[1]?.toUpperCase() ?? t;
   const range = /(\d{1,2}\.\d{1,2}\.\d{4})\s*TO\s*(\d{1,2}\.\d{1,2}\.\d{4})/i.exec(t);
-  if (range) return { kind, number, from: dotted(range[1]), to: dotted(range[2]) };
+  if (range) {
+    const from = dotted(range[1]);
+    let to = dotted(range[2]);
+    // A week over New Year printed with the old year twice: "30.12.2026 TO 01.01.2026".
+    if (to < from && from.slice(5, 7) === '12' && to.slice(5, 7) === '01') to = `${Number(to.slice(0, 4)) + 1}${to.slice(4)}`;
+    return { kind, number, from, to };
+  }
   const days = [...t.matchAll(/\b(\d{1,2}\.\d{1,2}\.\d{4})\b/g)].map((m) => dotted(m[1])).sort();
   return days.length ? { kind, number, from: days[0], to: days.at(-1) } : null;
 }
 
 /**
  * The PDFs worth reading for `date`: every list whose title covers that day; when a list was re-issued
- * ("REVISED") only the newest issue of it is kept.
+ * ("REVISED") only the newest issue of it is kept. An answer that cannot be read throws: it is not "no list".
  * @returns {{ url: string, title: string, station: string }[]}
  */
 export function fccPdfsFor(listing, date) {
-  const items = (typeof listing === 'string' ? JSON.parse(listing) : listing)?.items ?? [];
+  const items = (typeof listing === 'string' ? JSON.parse(listing) : listing)?.items;
+  if (!Array.isArray(items) || (items.length && !items.some((it) => fccTitleInfo(it?.body?.title)))) throw new Error('the list of publications could not be read');
   const best = new Map();
   for (const it of items) {
     const info = fccTitleInfo(it?.body?.title);
@@ -68,7 +75,8 @@ export function fccPdfsFor(listing, date) {
 const SERIAL = /^\d{1,4}$/;
 const CLUBBED = /^and\s*\(\d{1,3}\)$/i;
 const DAY = /^[A-Z][a-z]+day,\s*(\d{1,2})-([A-Za-z]{3})-(\d{4})$/;
-const BENCH = /^(?:SPECIAL\s+)?BENCH(?:\s*-\s*[IVXL]+)?$/i;
+// "BENCH - I" …; a registry with one bench prints just "BENCH -".
+const BENCH = /^(?:SPECIAL\s+)?BENCH(?:\s*-\s*[IVXL]*)?$/i;
 /** A case-column line that is only a case number: "C.P.L.A.421-L/2021", "M.A.5014/2026 IN", "& C.M.A.4682/2012". */
 const CASE_LINE = /^(?:&\s*)?((?:[A-Za-z]{1,8}\.?\s?){1,6}?)\s*(\d{1,6}(?:\s*-\s*[A-Za-z]{1,2})?)\s*\/\s*((?:19|20)\d{2})(?:\s+in)?$/i;
 const SERIAL_COL_MAX = 60;
@@ -111,7 +119,7 @@ export function parseFccPages(pages, { station = 'Islamabad' } = {}) {
     // Page header (top right): bench label and the day.
     const headLabel = items.find((i) => i.x >= RIGHT_X && i.y >= 860 && BENCH.test(txt(i)));
     const headDay = items.map((i) => (i.x >= RIGHT_X && i.y >= 860 ? DAY.exec(txt(i)) : null)).find(Boolean);
-    const label = headLabel ? txt(headLabel).toUpperCase().replace(/\s*-\s*/, ' - ') : undefined;
+    const label = headLabel ? txt(headLabel).toUpperCase().replace(/\s*-\s*$/, '').replace(/\s*-\s*/, ' - ') : undefined;
 
     // A bench block ("BENCH - I   JUSTICE …, CHIEF JUSTICE / JUSTICE …") names the judges for that label.
     const leftLabels = items.filter((i) => i.x < SERIAL_COL_MAX && BENCH.test(txt(i)));
@@ -135,7 +143,8 @@ export function parseFccPages(pages, { station = 'Islamabad' } = {}) {
     const bench = label
       ? [label.replace(' - ', ' ').replace(/^SPECIAL BENCH/, 'Special Bench').replace(/^BENCH/, 'Bench'), (judges.get(label) ?? []).join(', ')].filter(Boolean).join(': ')
       : undefined;
-    const benchName = bench && station !== 'Islamabad' ? `${station} Registry — ${bench}` : bench;
+    // The app files this court under Islamabad, so a list heard at another station must always say where.
+    const benchName = station !== 'Islamabad' ? [`${station} Registry`, bench].filter(Boolean).join(' — ') : bench;
 
     for (const a of anchors) {
       if (SERIAL.test(txt(a))) srNo = Number(txt(a));
@@ -197,6 +206,7 @@ export async function fetchFcc(date) {
     }
   }
   if (!entries.length) {
+    if (!pdfs.some((p) => parsedCache.get(p.url).length)) throw new Error('a list is published, but no case in it could be read');
     log('fcc', `nothing listed for ${date}`);
     return null;
   }

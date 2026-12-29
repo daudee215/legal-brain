@@ -56,14 +56,14 @@ export function ConflictCheck() {
                     <Badge tone="bronze">{t('cc.existing')}</Badge>
                     <span className="text-ink-soft">
                       {cases.length === 1 ? t('cc.cases1') : t('cc.casesN', { n: cases.length })}
-                      {client.phone ? ` · ${client.phone}` : ''}
+                      {client.phone && <> · <bdi dir="ltr">{client.phone}</bdi></>}
                     </span>
                   </li>
                 ))}
                 {res.parties.map((p) => (
                   <li key={`${p.case.id}-${p.side}`} className="flex flex-wrap items-center gap-2 rounded-xl border border-line px-3 py-2">
                     <span className="font-medium">{p.party}</span>
-                    <Badge tone={p.side === 'petitioner' ? 'neutral' : 'ink'}>{p.side === 'petitioner' ? t('cc.petitioner') : t('cc.respondent')}</Badge>
+                    <Badge tone={p.side === 'respondent' ? 'ink' : 'neutral'}>{p.side === 'petitioner' ? t('cc.petitioner') : p.side === 'respondent' ? t('cc.respondent') : t('conflict.sideUnknown')}</Badge>
                     {p.opposing ? <Badge tone="danger">{t('cc.opposing')}</Badge> : p.ourClient ? <Badge tone="ok">{t('cc.sameSide')}</Badge> : null}
                     <span className="w-full text-ink-soft sm:w-auto">
                       {t('cc.in')}{' '}

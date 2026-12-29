@@ -137,7 +137,8 @@ function lineOf(text: string, from: number, to: number): string {
 
 /**
  * Up to 3 candidate next-hearing dates in `text`, strongest first.
- * Keyword-led dates ("Adjourned to 12.12.2026", "NDOH 12 Dec 2026") come before plain future dates.
+ * Keyword-led dates ("Adjourned to 12.12.2026", "NDOH 12 Dec 2026") come before plain future dates; among them,
+ * today comes last: "fixed for" today is the hearing being recorded when the sheet also names a later one.
  * Past dates are never returned; two-digit years are accepted only after a keyword.
  */
 export function findNextDates(text: string, today: string): DateSuggestion[] {
@@ -177,8 +178,9 @@ export function findNextDates(text: string, today: string): DateSuggestion[] {
     if (!prev || rank < prev.rank) best.set(f.date, { date: f.date, line, strength, rank });
   }
 
+  const place = (s: { date: string; rank: number }) => (s.date === today ? 1.5 : s.rank);
   return [...best.values()]
-    .sort((a, b) => a.rank - b.rank || (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+    .sort((a, b) => place(a) - place(b) || (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
     .slice(0, MAX_SUGGESTIONS)
     .map(({ date, line, strength }) => ({ date, line, strength }));
 }

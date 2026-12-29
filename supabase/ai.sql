@@ -1,5 +1,6 @@
 -- Wakeel Pro: AI assistant credits, usage counts and the shared answer cache.
--- Run in the Supabase SQL editor AFTER schema.sql, plans.sql and admin.sql. Safe to run more than once.
+-- Run once, on a new project, in the Supabase SQL editor AFTER schema.sql, plans.sql and admin.sql. Later files replace
+-- parts of it: hardening-2026-12b.sql (ai_allowance_for) and stage1-2026-12.sql (ai_spend).
 --
 -- SETUP (operator, once):
 --   1. Run this file in the SQL editor.
@@ -18,6 +19,14 @@
 -- LONG_ANSWER_TOKENS in supabase/functions/assistant/core.ts). A cached answer costs 0 credits. Monthly credits reset to
 -- the plan allowance on the 1st of each month (Pakistan time); they do not carry over. Bonus credits granted by an
 -- operator are spent after the monthly credits and do not expire.
+
+-- All or nothing, and never over a newer version: stop if later files have already replaced parts of this one.
+begin;
+do $$ begin
+  if to_regprocedure('public.mfa_ok()') is not null then
+    raise exception 'Not run: later files have replaced parts of this one, and running it again would undo them. To change something, put the new version in a new file and run that.';
+  end if;
+end $$;
 
 -- ── Allowances: THE one place to change them ────────────────────────────────
 -- Credits per person per month, by the plan of the practice they belong to.
@@ -218,3 +227,5 @@ begin
 end $$;
 revoke all on function public.ai_admin_grant(text, int) from public, anon;
 grant execute on function public.ai_admin_grant(text, int) to authenticated;
+
+commit;

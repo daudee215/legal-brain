@@ -76,8 +76,8 @@ export function Statement() {
 /* ---------- Stats ---------- */
 export function Stats() {
   const stats: [number, string, string][] = [
-    [6000, '+', 'Free judgments from official court websites'],
-    [5, '', 'Superior courts in the case-law library'],
+    [24000, '+', 'Free judgments from official court websites'],
+    [6, '', 'Superior courts in the case-law library'],
     [3, '', 'Chamber roles built in'],
     [2, '', 'Languages: English and Urdu'],
   ];
@@ -284,12 +284,12 @@ export function WhoWeServe() {
 /* ---------- Feature bento ---------- */
 const FEATURES = [
   { icon: CalendarDays, title: 'Daily cause lists', body: 'Which of your cases are fixed today — court, bench, room and serial number — without checking each court website. Courts are being added one by one.', span: 'lg:col-span-2', img: IMG.justiceTexture },
-  { icon: Sparkles, title: 'AI research assistant', body: 'Ask in English or Urdu. Answers are drawn from the judgments and statutes in the library and cite them, so you can check every point. Monthly credits for each person, private to them.', span: '' },
+  { icon: Sparkles, title: 'AI research assistant (coming soon)', body: 'You will be able to ask in English or Urdu and get answers drawn from the judgments and statutes in the library, with the sources named so you can check every point.', span: '' },
   { icon: Briefcase, title: 'Case & client management', body: 'Every matter, hearing, order and fee in one timeline — table or board view.', span: '' },
   { icon: FilePen, title: 'Drafting in minutes', body: 'Bail petitions, plaints, writs, vakalatnamas — fill once, print a court-ready draft.', span: 'lg:col-span-2', img: IMG.signing },
-  { icon: Gavel, title: 'Case law, free', body: 'Over 6,000 judgments of the Supreme Court and High Courts from the courts’ own websites — search by party, subject or case number. No extra subscription.', span: '' },
-  { icon: Bell, title: 'Hearing reminders', body: 'Your next dates in one place, with reminders, so a hearing is never missed.', span: '' },
-  { icon: NotebookPen, title: 'Digital diary', body: 'Your court diary, notes and follow-ups — never lose a date again.', span: '' },
+  { icon: Gavel, title: 'Case law, free', body: 'Over 24,000 judgments of the Supreme Court and High Courts from the courts’ own websites — search by party, subject or case number. No extra subscription.', span: '' },
+  { icon: Bell, title: 'Hearing reminders', body: 'Your next dates in one place. Switch on phone reminders for the evening before and the morning of each hearing.', span: '' },
+  { icon: NotebookPen, title: 'Digital diary', body: 'Your court dates, notes and follow-ups in one place, day by day.', span: '' },
   { icon: Library, title: 'Law Books Library', body: 'Upload the law books you own and search inside them from court.', span: '' },
   { icon: FolderLock, title: 'Secure documents', body: 'Pleadings, orders and evidence — private to your chamber, encrypted in transit and at rest. Build an indexed paper book in minutes.', span: 'lg:col-span-2' },
 ];
@@ -366,8 +366,8 @@ export function Chambers() {
           <Users className="h-9 w-9 text-bronze-soft" />
           <h2 className="mt-4 text-4xl font-bold text-ivory sm:text-5xl">Made for chambers, not just individuals</h2>
           <p className="mt-4 max-w-lg text-ivory/70">
-            Invite your juniors and clerk. Everyone sees the same cases and dates with exactly the access their role needs — and your
-            clients&apos; data never leaves your chamber.
+            Invite your juniors and clerk. Everyone sees the same cases and dates with exactly the access their role needs — and
+            other chambers cannot see any of it.
           </p>
           <ul className="mt-6 space-y-2 text-sm text-ivory/80">
             {['Private per chamber', 'Optional two-step login', 'Encrypted document storage', 'Activity history'].map((t) => (
@@ -478,12 +478,12 @@ export function Pricing() {
 }
 
 /* ---------- FAQ ---------- */
-const FAQS = [
-  ['Is my clients’ data safe?', 'Every chamber’s data is private to that chamber, protected by database row-level security, encrypted storage and optional two-step login. Nobody outside your chamber — including other lawyers on Wakeel Pro — can see it.'],
+const FAQS: [question: string, answer: string, more?: { href: string; label: string }][] = [
+  ['Is my clients’ data safe?', 'Every chamber’s data is private to that chamber, protected by database row-level security, encrypted storage and optional two-step login. Other chambers cannot see it. Our staff open it only when needed to run the service, fix a problem you report, keep it secure, or when Pakistani law requires it. Encrypted backup copies are kept off-site for 90 days. A client sees only what you choose to share with a status link.', { href: '/privacy/', label: 'Read the Privacy Policy' }],
   ['Does it connect to the court websites?', 'Each case links straight to the official case-status page. Automatic syncing of published cause lists is rolling out court by court, starting with the High Courts.'],
   ['Can I use it on my phone in court?', 'Yes. Wakeel Pro works on any phone browser and can be installed on your home screen like an app.'],
   ['Can I upload my own law books?', 'Yes. Books you upload go on a private shelf that only you can see, and their text becomes searchable.'],
-  ['Does the AI give legal advice?', 'No. The AI assistant helps you research: it answers from the judgments and statutes in Wakeel Pro and cites them so you can check them. AI answers can be wrong, so verify against the official text. The judgment is always yours.'],
+  ['Does the AI give legal advice?', 'No. The AI assistant is not switched on yet. When it is, it will help you research: it will answer from the judgments and statutes in Wakeel Pro and cite them so you can check them. AI answers can be wrong, so verify against the official text. The judgment is always yours.'],
   ['Will it support Urdu?', 'Yes. The whole app can be switched to Urdu. Urdu drafting templates are being added.'],
 ];
 
@@ -496,7 +496,7 @@ export function FAQ() {
         <h2 className="mt-3 text-4xl font-bold sm:text-5xl">Questions advocates ask</h2>
       </Reveal>
       <div className="mt-12 divide-y divide-line border-y border-line">
-        {FAQS.map(([q, a], i) => (
+        {FAQS.map(([q, a, more], i) => (
           <div key={q}>
             <button className="flex w-full items-center justify-between gap-4 py-5 text-left" onClick={() => setOpen(open === i ? null : i)} aria-expanded={open === i}>
               <span className="font-serif text-lg font-semibold">{q}</span>
@@ -507,7 +507,17 @@ export function FAQ() {
             <AnimatePresence initial={false}>
               {open === i && (
                 <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.3 }} className="overflow-hidden">
-                  <p className="pb-5 text-ink-soft">{a}</p>
+                  <p className="pb-5 text-ink-soft">
+                    {a}
+                    {more && (
+                      <>
+                        {' '}
+                        <Link href={more.href} className="font-medium text-bronze hover:underline">
+                          {more.label}
+                        </Link>
+                      </>
+                    )}
+                  </p>
                 </motion.div>
               )}
             </AnimatePresence>

@@ -4,6 +4,8 @@
  * citing judgments write it, and who cites it.
  */
 import { compactCitation, normaliseCitation, parseCitation } from './citations';
+import { listUrl } from './listVersion';
+import { searchTokens } from './search';
 
 export interface PrecedentsMeta {
   /** judgments scanned */
@@ -67,6 +69,9 @@ export interface CitedIndex {
 }
 
 export function decodePrecedents(raw: RawPrecedents): CitedIndex {
+  // Version 1 files counted "overruled" wherever the word stood near a citation, so most of those counts sit on the
+  // case that did the overruling, or on an objection. They are left out until the list is built again (version 2).
+  const overruledChecked = raw.v >= 2;
   const list = raw.p.map((r): CitedPrecedent => {
     const { journal, year, court } = parseCitation(r.c);
     const x = r.x ?? {};
@@ -75,7 +80,7 @@ export function decodePrecedents(raw: RawPrecedents): CitedIndex {
       title: r.t,
       count: r.n,
       citedBy: r.i.map((k) => raw.j[k]).filter(Boolean),
-      treatment: { relied: x.r ?? 0, followed: x.f ?? 0, distinguished: x.d ?? 0, overruled: x.o ?? 0, referred: x.rf ?? 0 },
+      treatment: { relied: x.r ?? 0, followed: x.f ?? 0, distinguished: x.d ?? 0, overruled: overruledChecked ? (x.o ?? 0) : 0, referred: x.rf ?? 0 },
       ourId: r.h,
       journal,
       year,
@@ -91,7 +96,7 @@ let promise: Promise<CitedIndex> | null = null;
 /** The whole index (about 2 MB), fetched once per page load. */
 export function loadCitedPrecedents(): Promise<CitedIndex> {
   if (!promise) {
-    promise = fetch('/caselaw/precedents.json')
+    promise = fetch(listUrl('/caselaw/precedents.json'))
       .then((r) => {
         if (!r.ok) throw new Error(`precedents ${r.status}`);
         return r.json() as Promise<RawPrecedents>;
@@ -119,8 +124,14 @@ export function searchCited(list: CitedPrecedent[], query: string, journal = '')
     if (hit.length) return hit;
   }
   const compact = compactCitation(q);
-  const tokens = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const tokens = searchTokens(q);
   return byJournal.filter((p) => (compact.length >= 6 && p.hay.includes(compact)) || tokens.every((t) => p.hay.includes(t)));
+}
+
+/** The citation a person typed in full, when the list doesn't have it: whatever searchCited returns is then a different case. */
+export function unlistedCitation(list: CitedPrecedent[], query: string): string | null {
+  const cite = normaliseCitation(query);
+  return cite && !list.some((p) => p.citation === cite) ? cite : null;
 }
 
 /** Journals present, most used first. */
@@ -132,6 +143,7 @@ export function journalsOf(list: CitedPrecedent[]): [string, number][] {
 
 const COURT_NAMES: Record<string, string> = {
   SC: 'Supreme Court',
+  FCC: 'Federal Constitutional Court',
   'SC (AJK)': 'Supreme Court (AJK)',
   FSC: 'Federal Shariat Court',
   FC: 'Federal Court',
@@ -183,7 +195,7 @@ export function decodeCaseLinks(raw: { v: number; l: Record<string, [string, str
 
 let linksPromise: Promise<CaseLinks> | null = null;
 export function loadCaseLinks(): Promise<CaseLinks> {
-  linksPromise ??= fetch('/caselaw/case-links.json')
+  linksPromise ??= fetch(listUrl('/caselaw/case-links.json'))
     .then((r) => {
       if (!r.ok) throw new Error(`case links ${r.status}`);
       return r.json();

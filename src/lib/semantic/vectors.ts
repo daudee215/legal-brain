@@ -124,3 +124,13 @@ export function fuseRanks(lists: string[][], k = 60): string[] {
   }
   return [...score.keys()].sort((a, b) => score.get(b)! - score.get(a)! || first.get(a)! - first.get(b)!);
 }
+
+/**
+ * The list Smart search shows: the best of both rankings first (`top` of each), then every other word match in its
+ * own order, so switching Smart search on never hides a judgment or law that the words find.
+ */
+export function blendResults(byMeaning: string[], byWords: string[], top: number): string[] {
+  const best = fuseRanks([byMeaning.slice(0, top), byWords.slice(0, top)]);
+  const shown = new Set(best);
+  return [...best, ...byWords.filter((id) => !shown.has(id))];
+}

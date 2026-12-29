@@ -1,4 +1,5 @@
-import { redactLines } from './lib/redact.mjs';
+import { dateDecided, endsOf, filingYear } from './lib/decision-date.mjs';
+import { redactLines, redactRow } from './lib/redact.mjs';
 import { judgmentOutcome } from './lib/outcome.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -19,9 +20,13 @@ function validDate(label = '') {
   return date;
 }
 
-function judgesOf(label = '') {
+/** In running text the name ends at the first word without a capital ("Chief Justice while dismissing"). A scan's "lqbal" for "Iqbal" still counts. */
+const LOWER = /\s*(?<![^\s])(?!(?:ul|ud|ur|uz|us|e|bin)\b|l[^aeiou\s])[a-z].*$/;
+
+export function judgesOf(label = '', running = false) {
   return [...label.matchAll(/\b(?:Chief\s+)?Justice\s+(.+?)(?=\s*(?:[,;&]|$)|\s+(?:(?:Hon(?:ourable|['’]?ble)|Mr\.|Mrs\.|Ms\.|Miss)\s+)*Justice\b)/gi)]
     .map((match) => match[1].replace(/^(?:(?:Mr\.|Mrs\.|Ms\.|Miss|\(R\))\s+)*/i, '').replace(/\s+\(.*$/, '').replace(/[.@]+$/, '').trim())
+    .map((name) => (running ? name.replace(LOWER, '').trim() : name))
     .filter((name) => name.length >= 4 && name.length <= 65 && !/\bHigh Court\b/i.test(name))
     .map((name) => `Justice ${name === name.toUpperCase() ? titleCase(name) : name}`);
 }
@@ -88,7 +93,9 @@ export async function importJudgments(court, dir = path.join('.cache', court), {
     const redacted = [...header, ...body].join('\n') !== [...split.header, ...split.body].join('\n');
     const front = lines.slice(0, 55);
     const frontText = front.join('\n');
-    const date = validDate(row.date)
+    // The Supreme Court's own list can have the year wrong (C.P. 2551/2025, listed as 2026): the date it is signed with comes first.
+    const signedOn = court === 'sc' ? dateDecided(...endsOf(header, body), filingYear({ file: row.pdf })) : null;
+    const date = (signedOn?.dateKnown && signedOn.date) || validDate(row.date)
       || [...frontText.matchAll(decisionDate)].map((match) => validDate(match[1])).find(Boolean);
     const year = row.citation?.match(/^(19[4-9]\d|20[0-2]\d)\b/)?.[1];
     const knownYear = year && Number(year) >= 1947 && Number(year) <= THIS_YEAR ? year : '';
@@ -99,8 +106,8 @@ export async function importJudgments(court, dir = path.join('.cache', court), {
       .match(/^([\p{L}][\p{L} .’'-]{3,59})[,.]\s*(?:H?CJ|ACJ|J)[.,\s]*[-–—‐‑:]/u)?.[1]).find(Boolean);
     const signed = lines.slice(-14).filter((line) => /\bHon(?:ourable|['’]?ble)\b.*\bJustice\b/i.test(line));
     const names = [
-      ...judgesOf(row.bench), ...bench(front), ...front.slice(0, 16).flatMap((line) => judgesOf(line)),
-      ...signed.flatMap((line) => judgesOf(line)), ...judgesOf(author ? `Justice ${author}` : ''),
+      ...judgesOf(row.bench), ...bench(front), ...front.slice(0, 16).flatMap((line) => judgesOf(line, true)),
+      ...signed.flatMap((line) => judgesOf(line, true)), ...judgesOf(author ? `Justice ${author}` : '', true),
     ];
     const judges = [...new Map(names.map((name) => [name.toLowerCase(), name])).values()];
     const seat = row.seat || front.slice(0, 12).join(' ')
@@ -110,13 +117,13 @@ export async function importJudgments(court, dir = path.join('.cache', court), {
     const courtSummary = row.summary?.length > 30 ? row.summary : '';
     const summary = courtSummary.length > 360 ? courtSummary.slice(0, 360).replace(/\s\S*$/, '') + '…' : courtSummary;
     const id = `${court}-${row.n}`;
-    index.push({
+    index.push(redactRow({
       id, courtId: court, title, caseNo, date: date || (knownYear ? `${knownYear}-01-01` : ''), dateKnown: !!date,
       judges, summary: summary || openingSummary(body), courtSummary: !!courtSummary, tags,
       statutesCited: [...new Set(laws.map(([law]) => law).filter(Boolean))], words: text.split(/\s+/).length,
       source: row.source || row.pdf, file: decodeURIComponent(new URL(row.pdf).pathname.split('/').at(-1)),
-      citation: row.citation || '', seat: seat ? titleCase(seat) : '', outcome: judgmentOutcome(body), reported: !!row.reported, hasText: true, ...(ocr ? { ocr: true } : {}), ...(redacted ? { redacted: true } : {}),
-    });
+      citation: row.citation || '', seat: seat ? titleCase(seat) : '', outcome: judgmentOutcome(body, caseNo, court), reported: !!row.reported, hasText: true, ...(ocr ? { ocr: true } : {}),
+    }, redacted));
     await fs.writeFile(path.join(out, `${id}.json`), JSON.stringify({ id, header, body }));
   }
   if (merge) {

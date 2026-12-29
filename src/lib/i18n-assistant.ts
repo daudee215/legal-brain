@@ -8,9 +8,10 @@ export const ASSISTANT = {
     ur: 'انگریزی یا اردو میں پوچھیں۔ جواب Wakeel Pro میں موجود فیصلوں اور قوانین سے دیا جاتا ہے، ایسے حوالوں کے ساتھ جنہیں آپ کھول سکتے ہیں۔',
   },
   'assistant.signIn.title': { en: 'Sign in to use the AI assistant', ur: 'اے آئی معاون استعمال کرنے کے لیے سائن اِن کریں' },
+  // Whether the assistant works can only be asked with an account, so a signed-out visitor is told here. Take this out when the AI key is set.
   'assistant.signIn.body': {
-    en: 'The assistant works with your own account, so your credits and questions stay private to you. The practice on this device is not affected.',
-    ur: 'معاون آپ کے اپنے اکاؤنٹ سے چلتا ہے، تاکہ آپ کے کریڈٹ اور سوالات صرف آپ تک رہیں۔ اس آلے پر موجود پریکٹس پر کوئی اثر نہیں پڑتا۔',
+    en: 'The assistant is not switched on yet. When it is, it will work with your own account, so your credits and questions stay private to you. The practice on this device is not affected.',
+    ur: 'معاون ابھی شروع نہیں ہوا۔ شروع ہونے پر یہ آپ کے اپنے اکاؤنٹ سے چلے گا، تاکہ آپ کے کریڈٹ اور سوالات صرف آپ تک رہیں۔ اس آلے پر موجود پریکٹس پر کوئی اثر نہیں پڑتا۔',
   },
   'assistant.signIn.button': { en: 'Sign in', ur: 'سائن اِن کریں' },
   'assistant.setup.title': { en: 'AI is being set up', ur: 'اے آئی ابھی تیار کیا جا رہا ہے' },
@@ -49,6 +50,11 @@ export const ASSISTANT = {
     en: 'No matching passages were found in the library, so this answer is not grounded on a source.',
     ur: 'لائبریری میں کوئی متعلقہ اقتباس نہیں ملا، اس لیے یہ جواب کسی حوالے پر مبنی نہیں۔',
   },
+  'assistant.notCited': {
+    en: 'This answer does not cite any passage from the library, so it is not grounded on a source.',
+    ur: 'اس جواب میں لائبریری کے کسی اقتباس کا حوالہ نہیں، اس لیے یہ کسی حوالے پر مبنی نہیں۔',
+  },
+  'assistant.unusedSources': { en: 'Also found, not used in this answer', ur: 'یہ بھی ملے، مگر اس جواب میں استعمال نہیں ہوئے' },
   'assistant.disclaimer': {
     en: 'Not legal advice. AI answers can be wrong: verify against the official text before relying on it.',
     ur: 'یہ قانونی مشورہ نہیں۔ اے آئی کا جواب غلط ہو سکتا ہے: انحصار سے پہلے سرکاری متن سے تصدیق کریں۔',
@@ -59,6 +65,10 @@ export const ASSISTANT = {
   'assistant.error': {
     en: 'Something went wrong and the answer did not come through. No credit was used. Please try again.',
     ur: 'کچھ خرابی ہوئی اور جواب نہیں آیا۔ کوئی کریڈٹ استعمال نہیں ہوا۔ دوبارہ کوشش کریں۔',
+  },
+  'assistant.lost': {
+    en: 'The connection dropped before the answer arrived. A credit may have been used. Check your connection, then ask again.',
+    ur: 'جواب آنے سے پہلے کنکشن ٹوٹ گیا۔ ہو سکتا ہے ایک کریڈٹ استعمال ہو گیا ہو۔ اپنا کنکشن دیکھیں، پھر دوبارہ پوچھیں۔',
   },
   'assistant.offline': { en: 'You are offline. Connect to the internet to ask the assistant.', ur: 'آپ آف لائن ہیں۔ معاون سے پوچھنے کے لیے انٹرنیٹ سے جڑیں۔' },
   'assistant.signedOut': { en: 'Your sign-in has expired. Please sign in again.', ur: 'آپ کا سائن اِن ختم ہو گیا۔ دوبارہ سائن اِن کریں۔' },
@@ -78,5 +88,6 @@ export const ASSISTANT = {
   'admin.ai.grant': { en: 'Give bonus credits', ur: 'اضافی کریڈٹ دیں' },
   'admin.ai.email': { en: 'Their sign-in email', ur: 'ان کی سائن اِن ای میل' },
   'admin.ai.amount': { en: 'Credits', ur: 'کریڈٹ' },
+  'admin.ai.granting': { en: 'Giving…', ur: 'دیے جا رہے ہیں…' },
   'admin.ai.granted': { en: '{email} now has {n} bonus credits.', ur: '{email} کے پاس اب {n} اضافی کریڈٹ ہیں۔' },
 } satisfies Record<string, Entry>;

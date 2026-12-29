@@ -118,7 +118,10 @@ export interface Subscription {
   auth: string;
 }
 
-/** Send one message. Returns the push service's HTTP status (201 sent; 404 or 410: the subscription is gone). */
+/**
+ * Send one message. Returns the push service's HTTP status (201 sent; 404 or 410: the subscription is gone), or 0 when
+ * it gave no answer within 15 seconds. Throws only when the message cannot be made, e.g. from a bad subscription key.
+ */
 export async function sendPush(
   sub: Subscription,
   payload: string,
@@ -126,16 +129,16 @@ export async function sendPush(
   opts: { ttl?: number; urgency?: 'normal' | 'high'; fetchImpl?: typeof fetch } = {},
 ): Promise<number> {
   const body = await encryptPush(enc.encode(payload), fromB64url(sub.p256dh), fromB64url(sub.auth));
-  const res = await (opts.fetchImpl ?? fetch)(sub.endpoint, {
-    method: 'POST',
-    headers: {
-      Authorization: await vapidAuth(sub.endpoint, vapid.subject, vapid.keys),
-      'Content-Encoding': 'aes128gcm',
-      'Content-Type': 'application/octet-stream',
-      TTL: String(opts.ttl ?? 6 * 3600),
-      Urgency: opts.urgency ?? 'high',
-    },
-    body: buf(body),
-  });
-  return res.status;
+  const headers = {
+    Authorization: await vapidAuth(sub.endpoint, vapid.subject, vapid.keys),
+    'Content-Encoding': 'aes128gcm',
+    'Content-Type': 'application/octet-stream',
+    TTL: String(opts.ttl ?? 6 * 3600),
+    Urgency: opts.urgency ?? 'high',
+  };
+  try {
+    return (await (opts.fetchImpl ?? fetch)(sub.endpoint, { method: 'POST', headers, body: buf(body), signal: AbortSignal.timeout(15_000) })).status;
+  } catch {
+    return 0;
+  }
 }

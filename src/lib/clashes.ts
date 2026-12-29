@@ -16,13 +16,37 @@ export interface ClashGroup {
   cases: Case[];
   /** Everyone assigned to any case in the group. */
   members: string[];
-  /** Members assigned to more than one case in the group — they cannot be in both places. */
+  /** Members with two cases of their own that clash with each other — they cannot be in both places. */
   doubleBooked: string[];
+  /** True when the people already assigned can attend every case between them, so nobody else has to be sent. */
+  covered: boolean;
   /** 'city' when the courts are in different cities (can't attend both that day), else 'time'. */
   reason: 'time' | 'city';
 }
 
 const isOpen = (c: Case) => !CLOSED.includes(c.status);
+
+/** Give up looking for a way to cover a very crowded day after this many tries; the alert then stays. */
+const MAX_TRIES = 20_000;
+
+/** Can each case be given one of its assigned members so that nobody holds two cases that clash with each other? */
+function canCover(cases: Case[], clash: (a: Case, b: Case) => boolean): boolean {
+  const order = [...cases].sort((a, b) => a.assignedTo.length - b.assignedTo.length);
+  const held: [Case, string][] = [];
+  let tries = 0;
+  const place = (i: number): boolean => {
+    if (i === order.length) return true;
+    for (const m of order[i].assignedTo) {
+      if (++tries > MAX_TRIES) return false;
+      if (held.some(([o, who]) => who === m && clash(o, order[i]))) continue;
+      held.push([order[i], m]);
+      if (place(i + 1)) return true;
+      held.pop();
+    }
+    return false;
+  };
+  return place(0);
+}
 
 /** Groups of ≥2 open cases listed on `dayKey` (PKT) in different courts, within 2 hours or in different cities. */
 export function findClashes(cases: Case[], courts: Court[], dayKey: string): ClashGroup[] {
@@ -30,6 +54,8 @@ export function findClashes(cases: Case[], courts: Court[], dayKey: string): Cla
     .filter((c) => isOpen(c) && c.nextHearing && pktDateKey(c.nextHearing) === dayKey)
     .sort((a, b) => Date.parse(a.nextHearing!) - Date.parse(b.nextHearing!));
   const city = (c: Case) => courts.find((x) => x.id === c.courtId)?.city ?? '';
+  const otherCity = (a: Case, b: Case) => a.courtId !== b.courtId && city(a) !== city(b);
+  const clash = (a: Case, b: Case) => a.courtId !== b.courtId && (otherCity(a, b) || Math.abs(Date.parse(a.nextHearing!) - Date.parse(b.nextHearing!)) <= TWO_HOURS);
 
   // union–find over the day's cases
   const parent = day.map((_, i) => i);
@@ -39,13 +65,10 @@ export function findClashes(cases: Case[], courts: Court[], dayKey: string): Cla
     for (let j = i + 1; j < day.length; j++) {
       const a = day[i];
       const b = day[j];
-      if (a.courtId === b.courtId) continue;
-      const otherCity = city(a) !== city(b);
-      const close = Math.abs(Date.parse(a.nextHearing!) - Date.parse(b.nextHearing!)) <= TWO_HOURS;
-      if (!otherCity && !close) continue;
+      if (!clash(a, b)) continue;
       const root = find(j);
       parent[root] = find(i);
-      if (otherCity) {
+      if (otherCity(a, b)) {
         cityClash.add(i);
         cityClash.add(j);
       }
@@ -61,13 +84,13 @@ export function findClashes(cases: Case[], courts: Court[], dayKey: string): Cla
   for (const idx of groups.values()) {
     if (idx.length < 2) continue;
     const gc = idx.map((i) => day[i]);
-    const count = new Map<string, number>();
-    for (const c of gc) for (const m of new Set(c.assignedTo)) count.set(m, (count.get(m) ?? 0) + 1);
+    const members = [...new Set(gc.flatMap((c) => c.assignedTo))];
     out.push({
       dayKey,
       cases: gc,
-      members: [...count.keys()],
-      doubleBooked: [...count.entries()].filter(([, n]) => n > 1).map(([m]) => m),
+      members,
+      doubleBooked: members.filter((m) => gc.some((a, i) => a.assignedTo.includes(m) && gc.slice(i + 1).some((b) => b.assignedTo.includes(m) && clash(a, b)))),
+      covered: canCover(gc, clash),
       reason: idx.some((i) => cityClash.has(i)) ? 'city' : 'time',
     });
   }

@@ -14,7 +14,7 @@ describe('start guide', () => {
   it('names menus and buttons the way the app labels them', () => {
     const text = (l: 'en' | 'ur') => JSON.stringify(START_GUIDE[l]);
     for (const l of ['en', 'ur'] as const) {
-      for (const key of ['nav./app/cases/', 'cases.add', 'case.recordOutcome', 'out.tellClient', 'nav./app/cause-list/', 'acct.menu', 'push.title', 'chamber.sendInvite', 'fb.menu']) {
+      for (const key of ['nav./app/cases/', 'cases.add', 'case.recordOutcome', 'out.tellClient', 'nav./app/cause-list/', 'acct.menu', 'push.title', 'chamber.sendInvite', 'fb.menu', 'studio.tab.profile', 'studio.tab.look']) {
         expect(text(l), `${key} (${l})`).toContain(say(key, l));
       }
     }

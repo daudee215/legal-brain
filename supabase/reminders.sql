@@ -1,6 +1,15 @@
 -- Morning hearing emails, sent through Resend.
 -- Needs: Resend API key stored once in Vault (see the bottom of this file), and the pg_cron + pg_net extensions.
--- Safe to run more than once. Run in the Supabase SQL editor.
+-- Run once, on a new project, in the Supabase SQL editor. Later files replace parts of it: hardening-2026-12b.sql
+-- (send_my_digest) and stage1-2026-12.sql.
+
+-- All or nothing, and never over a newer version: stop if later files have already replaced parts of this one.
+begin;
+do $$ begin
+  if to_regprocedure('public.mfa_ok()') is not null then
+    raise exception 'Not run: later files have replaced parts of this one, and running it again would undo them. To change something, put the new version in a new file and run that.';
+  end if;
+end $$;
 
 create extension if not exists pg_net;
 create extension if not exists pg_cron;
@@ -116,3 +125,5 @@ select cron.schedule('legal-brain-morning-digest', '30 2 * * *', 'select public.
 -- ONE-TIME SETUP (do this yourself in the SQL editor; never commit the key):
 --   select vault.create_secret('re_xxxxxxxx', 'resend_api_key');
 -- To change it later:  select vault.update_secret((select id from vault.secrets where name = 'resend_api_key'), 're_new');
+
+commit;

@@ -5,9 +5,11 @@
 //   node scripts/ocr-scans.mjs phc --limit 5       a trial on the first five
 //   node scripts/ocr-scans.mjs phc --jobs 12       twelve processes side by side
 //   node scripts/ocr-scans.mjs phc --dir .cache/judgments/phc    another cache (the weekly refresh)
+//   node scripts/ocr-scans.mjs ihc --ids 1448,178   only these, read again even if they were read or published before
 //
-// Writes .cache/<court>/ocr/<n>.txt (one line per OCR line). Files already there are skipped, so a run can be stopped
-// and started again. high-court-import.mjs uses these when the PDF itself has no text, and marks the judgment `ocr`.
+// Writes .cache/<court>/ocr/<n>.txt (one line per OCR line). Files already there are skipped (except with --ids), so a
+// run can be stopped and started again. high-court-import.mjs uses these when the PDF itself has no text, and marks the
+// judgment `ocr`.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -18,7 +20,10 @@ const WASM_DIR = `${path.join(root, 'node_modules', 'pdfjs-dist', 'wasm').replac
 const MODEL_DIR = path.join(root, 'public', 'ocr', 'lang');
 /** Pages are drawn about 2,200 pixels wide (around 260 dpi for A4): enough for the engine, not so large it slows. */
 const TARGET_WIDTH = 2200;
-const MAX_PAGES = 60;
+/** The longest scan so far has 173 pages. A longer one than this is cut, and the run says so. */
+export const MAX_PAGES = 300;
+/** A judgment's number as the listings give it; it becomes a file name. */
+const NUMBER = /^[a-z0-9][a-z0-9-]*$/;
 
 /**
  * One OCR line tidied for reading. Stamps, margin shadows and speckle come out as short low-confidence marks at
@@ -40,10 +45,11 @@ export function cleanLine(words) {
 }
 
 /** The pages of a PDF drawn one at a time (each yields its picture), so a long judgment never holds every page in memory. */
-async function* pagesOf(file, getDocument, createCanvas) {
+export async function* pagesOf(file, getDocument, createCanvas) {
   // wasmUrl: the JBIG2 and JPEG 2000 decoders, which most scanner PDFs need; without them the pages draw blank.
   const task = getDocument({ data: new Uint8Array(fs.readFileSync(file)), verbosity: 0, isEvalSupported: false, wasmUrl: WASM_DIR });
   const doc = await task.promise;
+  if (doc.numPages > MAX_PAGES) console.warn(`${path.basename(file)}: only the first ${MAX_PAGES} of ${doc.numPages} pages are read`);
   for (let p = 1; p <= Math.min(doc.numPages, MAX_PAGES); p++) {
     const page = await doc.getPage(p);
     const base = page.getViewport({ scale: 1 });
@@ -106,7 +112,7 @@ async function scanned(court, dir) {
   const ids = [];
   for (const { n } of listing) {
     const file = path.join(dir, 'pdf', `${n}.pdf`);
-    if (typeof n !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(n) || published.has(`${court}-${n}`) || !fs.existsSync(file)) continue;
+    if (typeof n !== 'string' || !NUMBER.test(n) || published.has(`${court}-${n}`) || !fs.existsSync(file)) continue;
     const text = await pdfText(file, getDocument).then((lines) => lines.join('\n'), () => '');
     if (!readable(text)) ids.push(n);
   }
@@ -115,9 +121,9 @@ async function scanned(court, dir) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [court, ...flags] = process.argv.slice(2);
-  const flag = (name) => flags[flags.indexOf(name) + 1];
+  const flag = (name) => (flags.includes(name) ? flags[flags.indexOf(name) + 1] : undefined);
   if (!/^[a-z]{2,5}$/.test(court ?? '')) {
-    console.error('usage: node scripts/ocr-scans.mjs <court> [--dir .cache/<court>] [--limit n] [--jobs n]');
+    console.error('usage: node scripts/ocr-scans.mjs <court> [--dir .cache/<court>] [--limit n] [--jobs n] [--ids n,n]');
     process.exit(1);
   }
   const dir = path.resolve(flags.includes('--dir') ? flag('--dir') : path.join(root, '.cache', court));
@@ -126,7 +132,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const [k, of] = flag('--shard').split('/').map(Number);
     await run(court, dir, JSON.parse(fs.readFileSync(listFile, 'utf8')).filter((_, i) => i % of === k));
   } else {
-    let ids = await scanned(court, dir);
+    const again = flag('--ids')?.split(',').filter((n) => NUMBER.test(n));
+    for (const n of again ?? []) fs.rmSync(path.join(dir, 'ocr', `${n}.txt`), { force: true });
+    let ids = again ?? (await scanned(court, dir));
     // The limit counts only scans not yet read, so each run moves on to new ones.
     if (flags.includes('--limit')) ids = ids.filter((n) => !fs.existsSync(path.join(dir, 'ocr', `${n}.txt`))).slice(0, Number(flag('--limit')));
     fs.writeFileSync(listFile, JSON.stringify(ids));

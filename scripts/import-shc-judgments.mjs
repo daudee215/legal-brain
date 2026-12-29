@@ -11,9 +11,9 @@
  *   public/caselaw/shc/index.json   — light list for search
  *   public/caselaw/shc/<id>.json    — one judgment's cleaned text
  */
-import { judgmentOutcome } from './lib/outcome.mjs';
+import { judgmentOutcome, normaliseDisposal } from './lib/outcome.mjs';
 import fs from 'node:fs';
-import { redactLines } from './lib/redact.mjs';
+import { redactLines, redactRow } from './lib/redact.mjs';
 import path from 'node:path';
 import { fixSpaces, LAWS, openingSummary, parseDate, splitJudgment, subjects, THIS_YEAR } from './import-sc-judgments.mjs';
 
@@ -89,7 +89,8 @@ function judgesOf(bench) {
     .map((x) => (x.startsWith('Justice') ? x : `Justice ${x}`));
 }
 
-export async function pdfText(file, getDocument) {
+/** A PDF's lines of text; with `sized`, each as [text, type size (of most of the line), page], to tell footnotes from law. */
+export async function pdfText(file, getDocument, { sized = false } = {}) {
   const data = new Uint8Array(fs.readFileSync(file));
   const doc = await getDocument({ data, useSystemFonts: true, verbosity: 0, isEvalSupported: false }).promise;
   const lines = [];
@@ -98,24 +99,30 @@ export async function pdfText(file, getDocument) {
     const tc = await page.getTextContent();
     let cur = '';
     let lastY = null;
+    let sizes = new Map();
+    const push = () => {
+      const text = fixSpaces(cur);
+      if (text) lines.push(sized ? [text, [...sizes].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0, p] : text);
+      cur = '';
+      sizes = new Map();
+    };
     for (const it of tc.items) {
       const y = it.transform?.[5];
-      if (lastY !== null && y !== undefined && Math.abs(y - lastY) > 2) {
-        lines.push(cur);
-        cur = '';
-      }
+      if (lastY !== null && y !== undefined && Math.abs(y - lastY) > 2) push();
       cur += it.str;
-      if (it.hasEOL) {
-        lines.push(cur);
-        cur = '';
+      const letters = it.str.trim().length;
+      if (letters) {
+        const size = Math.round(Math.abs(it.transform?.[3] || it.height) * 2) / 2;
+        sizes.set(size, (sizes.get(size) ?? 0) + letters);
       }
+      if (it.hasEOL) push();
       if (y !== undefined) lastY = y;
     }
-    if (cur) lines.push(cur);
+    push();
     page.cleanup();
   }
   await (doc.cleanup?.() ?? undefined);
-  return lines.map(fixSpaces).filter(Boolean);
+  return lines;
 }
 
 const CP1252 = { 145: '‘', 146: '’', 147: '“', 148: '”', 150: '–', 151: '—', 133: '…', 160: ' ' };
@@ -173,7 +180,10 @@ async function main() {
     const hasText = text.length > 300;
     if (!hasText) scanned++;
     const { caseNo, title } = parseLabel(x.label, types);
-    const { header, body } = hasText ? splitJudgment(lines, { paragraphs: isHtml }) : { header: [], body: [] };
+    const split = hasText ? splitJudgment(lines, { paragraphs: isHtml }) : { header: [], body: [] };
+    const header = redactLines(split.header);
+    const body = redactLines(split.body);
+    const redacted = [...header, ...body].join('\n') !== [...split.header, ...split.body].join('\n');
     const citation = x.citation
       .split(/,\s*/)
       .map((c) => c.replace(/\s+/g, ' ').trim())
@@ -193,7 +203,7 @@ async function main() {
     const topic = rawTopic && rawTopic === rawTopic.toUpperCase() ? rawTopic[0] + rawTopic.slice(1).toLowerCase() : rawTopic;
     const tags = [...new Set([topic, ...subjects(caseNo, text), ...laws.map(([, label]) => label)].filter(Boolean))].slice(0, 8);
     const id = `shc-${x.n}`;
-    index.push({
+    index.push(redactRow({
       id,
       courtId: 'shc',
       title,
@@ -210,11 +220,12 @@ async function main() {
       file: `${x.n}.${isHtml ? 'doc' : 'pdf'}`,
       citation,
       seat: seatOf(x.station || x.label, x.citation),
-      outcome: x.disposal || (hasText ? judgmentOutcome(body) : ''),
+      // In our own words ("Dismissed Merit" is "Dismissed"), which are what the Result filter offers.
+      outcome: normaliseDisposal(x.disposal) || x.disposal || (hasText ? judgmentOutcome(body, caseNo, 'shc') : ''),
       reported: !!x.afr,
       hasText,
-    });
-    fs.writeFileSync(path.join(OUT, `${id}.json`), JSON.stringify({ id, header: redactLines(header), body: redactLines(body) }));
+    }, redacted));
+    fs.writeFileSync(path.join(OUT, `${id}.json`), JSON.stringify({ id, header, body }));
     if ((i + 1) % 250 === 0) console.log(`${i + 1}/${listing.length}`);
   }
   let rows = index;

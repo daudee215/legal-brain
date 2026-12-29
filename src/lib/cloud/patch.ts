@@ -31,7 +31,25 @@ export function canon(x: unknown): string {
     v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, (v as Item)[k]])) : v,
   );
 }
-const same = (a: unknown, b: unknown) => canon(a) === canon(b);
+/** The same answer as comparing `canon` of both, without writing a whole practice out as text (that froze a large one for a second at each save). */
+export function same(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || !a || !b) return asSaved(a) === asSaved(b);
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => same(x ?? null, b[i] ?? null));
+  }
+  const [x, y] = [a as Item, b as Item];
+  let n = 0;
+  for (const k of Object.keys(x)) {
+    if (x[k] === undefined) continue; // JSON leaves these out
+    if (!same(x[k], y[k])) return false;
+    n++;
+  }
+  for (const k of Object.keys(y)) if (y[k] !== undefined) n--;
+  return n === 0;
+}
+/** JSON writes a number it cannot hold (NaN) as null. */
+const asSaved = (x: unknown) => (typeof x === 'number' && !Number.isFinite(x) ? null : x);
 
 /** Every item's id, or null when an item has none or two share one. */
 function idList(a: unknown[]): string[] | null {
@@ -110,6 +128,19 @@ export function makePatch(base: Half, next: Half): HalfPatch {
   return out;
 }
 
+/** True when `size` is at most 80% of what `half` takes as text. Stops counting as soon as that is certain. */
+function muchSmaller(size: number, half: Half): boolean {
+  let n = 0;
+  for (const [k, list] of Object.entries(half)) {
+    n += k.length + 5; // "key":[],
+    for (const x of arr(list)) {
+      n += JSON.stringify(x).length + 1;
+      if (size <= n * 0.8) return true;
+    }
+  }
+  return size <= n * 0.8;
+}
+
 /**
  * The patch to send instead of `next`, or null when a full save is the better (or only safe) choice:
  * the patch must rebuild `next` exactly, and be clearly smaller.
@@ -119,8 +150,7 @@ export function patchFor(base: Half | null | undefined, next: Half): HalfPatch |
   try {
     const patch = makePatch(base, next);
     if (!same(applyPatch(base, patch), next)) return null;
-    if (JSON.stringify(patch).length > JSON.stringify(next).length * 0.8) return null;
-    return patch;
+    return muchSmaller(JSON.stringify(patch).length, next) ? patch : null;
   } catch {
     return null;
   }

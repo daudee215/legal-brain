@@ -91,7 +91,7 @@ test('a judgment from Pakistan Case Law retains its citation, court and source',
   await expect(page.getByRole('heading', { name: 'Nasira Ashfaq v. Director General Safe Cities Authority, Punjab' })).toBeVisible();
   await expect(page.getByText('Lahore High Court', { exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Read on Pakistan Case Law' })).toHaveAttribute('href', /pakistancaselaw\.com\/case\/235254\//);
-  await expect(page.getByText('Personal contact and identity card numbers have been redacted.')).toBeVisible();
+  await expect(page.getByText('Personal contact, identity card and passport numbers have been redacted.')).toBeVisible();
   await expect(page.getByText('[contact number redacted]', { exact: false }).first()).toBeVisible();
 });
 
@@ -148,4 +148,53 @@ test('a judgment named only by its case number links to our copy, and that copy 
   await cited.click();
   await expect(page).toHaveURL(/id=ihc-14533/);
   await expect(page.getByText(/judgments? in this library cites? this judgment/)).toBeVisible();
+});
+
+test('opening a cited judgment changes the page, and Back returns to the first one', async ({ page }) => {
+  await page.goto('/app/case-law/read/?id=ihc-42368');
+  const first = page.getByRole('heading', { level: 1, name: 'Abdul majid Yousfani v. Establishment Division etc' });
+  await expect(first).toBeVisible();
+  await page.getByRole('link', { name: 'Writ Petition No. 8 of 2020' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Sikandar Hayat Maken v. FOP etc' })).toBeVisible();
+  await page.goBack();
+  await expect(first).toBeVisible();
+});
+
+test('a printed judgment has its name and its text on the paper', async ({ page }) => {
+  await page.goto('/app/case-law/read/?id=sc-crl-p-l-a-1290-2021');
+  const name = page.getByRole('heading', { level: 1, name: 'Muhammad Shoaib v. The State & another' });
+  await expect(name).toBeVisible();
+  await page.emulateMedia({ media: 'print' });
+  await expect(name).toBeVisible();
+  await expect(page.locator('.font-reading p').first()).toBeVisible();
+  await expect(page.getByPlaceholder(/Find in this judgment/)).toBeHidden();
+});
+
+test('a judgment loads the list of its own court, and of the courts its links need, no others', async ({ page }) => {
+  const lists = new Set<string>();
+  page.on('request', (r) => {
+    const m = /\/caselaw\/([a-z]+)\/index\.json/.exec(r.url());
+    if (m) lists.add(m[1]);
+  });
+  await page.goto('/app/case-law/read/?id=sc-crl-p-l-a-1290-2021', { waitUntil: 'networkidle' });
+  await expect(page.getByRole('heading', { name: /^Cases this judgment cites/ })).toBeVisible();
+  expect([...lists]).toEqual(['sc']);
+
+  // Cited in a Lahore judgment, whose name comes from the Lahore list.
+  lists.clear();
+  await page.goto('/app/case-law/read/?id=pcl-235254', { waitUntil: 'networkidle' });
+  const citing = page.locator('a[href="/app/case-law/read/?id=lhc-2025825"]');
+  await expect(citing).toBeVisible();
+  await expect(citing).not.toContainText('lhc-2025825');
+  expect([...lists].sort()).toEqual(['lhc', 'pakistancaselaw']);
+});
+
+test('changing court keeps the chosen subject, and its box still shows it', async ({ page }) => {
+  await page.goto('/app/case-law/?subject=Customs%20Act');
+  const subject = page.getByLabel('Subject');
+  await expect(subject).toHaveValue('Customs Act');
+  // This court has no judgment on the subject, so it is not among the court's own choices.
+  await page.getByRole('tab', { name: /^GB Appellate Court/ }).click();
+  await expect(page.getByText('No judgments match')).toBeVisible();
+  await expect(subject).toHaveValue('Customs Act');
 });

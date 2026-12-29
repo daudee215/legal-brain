@@ -1,6 +1,6 @@
 -- Wakeel Pro: referral credits. A chamber that brings in another chamber gets up to one free month, once the new
--- chamber's first payment is approved. Run before payments.sql (its admin_decide_payment calls credit_referral).
--- Safe to re-run.
+-- chamber's first payment is approved. Run before payments.sql (its admin_decide_payment calls credit_referral),
+-- or on its own at any time once stage1-2026-12.sql has been run. Safe to re-run.
 --
 -- Rules that make faking it never pay:
 --  - only after the new chamber's first real payment (sign-ups alone earn nothing);

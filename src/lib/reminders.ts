@@ -4,6 +4,7 @@
  * for which date, so a chamber never double-messages a client and nobody is forgotten.
  */
 import { addDays, formatPk, formatPkIn, formatTimeIn, weekday, weekdayIn } from './dates';
+import { isClosed } from './nextHearing';
 import type { HearingRow } from './repo';
 import { updateDb } from './store';
 import { toWaNumber } from './whatsapp';
@@ -78,8 +79,9 @@ export interface ReminderRow {
   phoneOk: boolean;
 }
 
+/** One row per hearing of the day. A decided or disposed case has none: its client must not be told to come. */
 export function remindersFor(dayKey: string, rows: HearingRow[], clients: Client[]): ReminderRow[] {
-  return rows.map(({ case: c, court, entry }) => {
+  return rows.filter((r) => !isClosed(r.case)).map(({ case: c, court, entry }) => {
     const client = clients.find((x) => x.id === c.clientId);
     return {
       case: c,

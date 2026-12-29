@@ -4,6 +4,7 @@ import { CheckCircle2, CircleDashed, Pencil, Plus, Receipt, Trash2 } from 'lucid
 import { useState } from 'react';
 import { formatDate, todayKey } from '../../lib/dates';
 import { useLang } from '../../lib/i18n';
+import { moneyError, pkr } from '../../lib/money';
 import { addExpense, deleteExpense, EXPENSE_KINDS, setExpenseReimbursed, updateExpense } from '../../lib/mutations';
 import { attempt, Field, FormModal, iconBtnCls } from '../ui/Modal';
 import { getDb } from '../../lib/store';
@@ -13,12 +14,12 @@ import { btn, Card, CardTitle, EmptyState, inputCls } from '../ui';
 import { useToast } from '../ui/Toast';
 
 const KINDS = EXPENSE_KINDS;
-const rs = (n: number) => `Rs ${n.toLocaleString('en-PK')}`;
 
 /** Out-of-pocket costs on one case, and how much the client still owes back. */
 export function ExpensesPanel({ caseId }: { caseId: string }) {
   const toast = useToast();
   const { t } = useLang();
+  const kindName = (k: Expense['kind']) => t(`money.kind.${k}`, undefined, k);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Expense | null>(null);
   const [form, setForm] = useState({ kind: KINDS[0], amount: '', date: '', note: '' });
@@ -35,9 +36,9 @@ export function ExpensesPanel({ caseId }: { caseId: string }) {
       setForm({ kind: form.kind, amount: '', date: '', note: '' });
       setErr('');
       setAdding(false);
-      toast.show('Expense added');
+      toast.show(t('money.exp.added'));
     } catch (x) {
-      setErr((x as Error).message);
+      setErr(moneyError(t, (x as Error).message));
     }
   };
 
@@ -46,57 +47,57 @@ export function ExpensesPanel({ caseId }: { caseId: string }) {
       <CardTitle
         action={
           <button className={btn.ghost} onClick={() => setAdding((v) => !v)}>
-            <Plus className="h-4 w-4" aria-hidden /> {adding ? 'Close' : 'Add expense'}
+            <Plus className="h-4 w-4" aria-hidden /> {adding ? t('edit.close') : t('money.exp.add')}
           </button>
         }
       >
-        Expenses
+        {t('money.exp.title')}
       </CardTitle>
 
       <div className="mb-4 grid grid-cols-2 gap-3">
         <div className="rounded-xl border border-line bg-cream/50 p-3">
-          <p className="text-xs uppercase tracking-wide text-ink-soft">To recover</p>
-          <p className={`font-serif text-2xl font-bold ${owed ? 'text-danger' : 'text-ok'}`}>{rs(owed)}</p>
+          <p className="text-xs uppercase tracking-wide text-ink-soft">{t('money.exp.owed')}</p>
+          <p className={`font-serif text-2xl font-bold ${owed ? 'text-danger' : 'text-ok'}`}>{pkr(owed)}</p>
         </div>
         <div className="rounded-xl border border-line bg-cream/50 p-3">
-          <p className="text-xs uppercase tracking-wide text-ink-soft">Spent in total</p>
-          <p className="font-serif text-2xl font-bold">{rs(spent)}</p>
+          <p className="text-xs uppercase tracking-wide text-ink-soft">{t('money.exp.spent')}</p>
+          <p className="font-serif text-2xl font-bold">{pkr(spent)}</p>
         </div>
       </div>
 
       {adding && (
         <form onSubmit={submit} className="mb-4 grid gap-3 rounded-xl border border-line bg-cream/40 p-4 sm:grid-cols-2">
           <label className="text-xs text-ink-soft">
-            Kind
+            {t('edit.expense.kind')}
             <select className={`${inputCls} mt-1`} value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as Expense['kind'] })}>
               {KINDS.map((k) => (
-                <option key={k}>{k}</option>
+                <option key={k} value={k}>{kindName(k)}</option>
               ))}
             </select>
           </label>
           <label className="text-xs text-ink-soft">
-            Amount (Rs)
+            {t('edit.expense.amount')}
             <input type="number" min="1" inputMode="numeric" className={`${inputCls} mt-1`} value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} required />
           </label>
           <label className="text-xs text-ink-soft">
-            Date
+            {t('edit.expense.date')}
             <input type="date" className={`${inputCls} mt-1`} value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
           </label>
           <label className="text-xs text-ink-soft">
-            Note
-            <input className={`${inputCls} mt-1`} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} placeholder="optional" />
+            {t('edit.expense.note')}
+            <input className={`${inputCls} mt-1`} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} placeholder={t('money.exp.optional')} />
           </label>
           {err && <p className="text-sm text-danger sm:col-span-2">{err}</p>}
           <div className="sm:col-span-2">
             <button type="submit" className={btn.primary}>
-              Save expense
+              {t('money.exp.save')}
             </button>
           </div>
         </form>
       )}
 
       {rows && rows.length === 0 ? (
-        <EmptyState title="No expenses yet" body="Record court fee, stamp paper, photocopies and the like to recover them from the client." />
+        <EmptyState title={t('money.exp.none')} body={t('money.exp.noneBody')} />
       ) : (
         <ul className="divide-y divide-line">
           {rows?.map((e) => (
@@ -104,15 +105,15 @@ export function ExpensesPanel({ caseId }: { caseId: string }) {
               <Receipt className="h-4 w-4 shrink-0 text-bronze" aria-hidden />
               <div className="min-w-0 flex-1">
                 <p className="font-medium">
-                  {e.kind} <span className="font-normal text-ink-soft">· {formatDate(e.date)}</span>
+                  {kindName(e.kind)} <span className="font-normal text-ink-soft">· {formatDate(e.date)}</span>
                 </p>
                 {e.note && <p className="truncate text-xs text-ink-soft">{e.note}</p>}
               </div>
-              <span className="font-semibold tabular-nums">{rs(e.amount)}</span>
+              <span className="font-semibold tabular-nums">{pkr(e.amount)}</span>
               <button
                 type="button"
                 className={iconBtnCls}
-                aria-label={t('edit.expense.editAria', { kind: e.kind, date: formatDate(e.date) }, `Edit expense ${e.kind} of ${formatDate(e.date)}`)}
+                aria-label={t('edit.expense.editAria', { kind: kindName(e.kind), date: formatDate(e.date) }, `Edit expense ${e.kind} of ${formatDate(e.date)}`)}
                 title={t('edit.edit', undefined, 'Edit')}
                 onClick={() => setEditing(e)}
               >
@@ -121,11 +122,11 @@ export function ExpensesPanel({ caseId }: { caseId: string }) {
               <button
                 className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium transition ${e.reimbursed ? 'bg-ok/15 text-ok' : 'bg-line/70 text-ink hover:bg-bronze/15'}`}
                 aria-pressed={e.reimbursed}
-                title={e.reimbursed ? 'Mark as not reimbursed' : 'Mark as reimbursed'}
+                title={e.reimbursed ? t('money.exp.markUnpaid') : t('money.exp.markPaid')}
                 onClick={() => setExpenseReimbursed(e.id, !e.reimbursed)}
               >
                 {e.reimbursed ? <CheckCircle2 className="h-3.5 w-3.5" aria-hidden /> : <CircleDashed className="h-3.5 w-3.5" aria-hidden />}
-                {e.reimbursed ? 'Reimbursed' : 'Unpaid'}
+                {e.reimbursed ? t('money.exp.paid') : t('money.exp.unpaid')}
               </button>
             </li>
           ))}
@@ -160,7 +161,7 @@ function ExpenseEditModal({ expense, onClose, onDone }: { expense: Expense; onCl
       onSubmit={() =>
         attempt(
           () => updateExpense(expense.id, { kind: form.kind, amount: Number(form.amount), date: form.date, note: form.note }),
-          setErr,
+          (m) => setErr(moneyError(t, m)),
           () => onDone(t('edit.expense.saved', undefined, 'Expense updated')),
         )
       }
@@ -190,7 +191,7 @@ function ExpenseEditModal({ expense, onClose, onDone }: { expense: Expense; onCl
         <Field label={t('edit.expense.kind', undefined, 'Kind')}>
           <select className={inputCls} value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as Expense['kind'] })}>
             {KINDS.map((k) => (
-              <option key={k}>{k}</option>
+              <option key={k} value={k}>{t(`money.kind.${k}`, undefined, k)}</option>
             ))}
           </select>
         </Field>

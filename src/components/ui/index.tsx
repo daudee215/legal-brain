@@ -1,6 +1,7 @@
 import { Info, type LucideIcon } from 'lucide-react';
 import { useLang } from '../../lib/i18n';
 import type { CaseStatus } from '../../types';
+import { useWide } from './useWide';
 
 export function Card({ className = '', children }: { className?: string; children: React.ReactNode }) {
   return <section className={`card-fx rounded-2xl border border-line bg-paper p-5 ${className}`}>{children}</section>;
@@ -103,7 +104,7 @@ export const btn = {
   primary:
     'inline-flex items-center justify-center gap-2 btn-ink rounded-lg bg-ink px-4 py-2 text-sm font-medium text-cream transition hover:-translate-y-px hover:bg-ink/90 active:translate-y-0 disabled:opacity-50',
   bronze:
-    'inline-flex items-center justify-center gap-2 btn-bronze rounded-lg bg-bronze px-4 py-2 text-sm font-medium text-ivory transition hover:-translate-y-px active:translate-y-0 disabled:opacity-50',
+    'inline-flex items-center justify-center gap-2 btn-bronze rounded-lg bg-bronze px-4 py-2 text-sm font-medium text-ivory dark:text-paper transition hover:-translate-y-px active:translate-y-0 disabled:opacity-50',
   ghost:
     'inline-flex items-center justify-center gap-2 rounded-lg border border-line bg-paper px-4 py-2 text-sm font-medium text-ink shadow-[var(--elev-1)] transition hover:-translate-y-px hover:border-bronze/40 hover:bg-line/40 active:translate-y-0 disabled:opacity-50',
 };
@@ -117,49 +118,54 @@ export interface Column<T> {
   className?: string;
 }
 
-/** Table on ≥768px, stacked cards below. */
+/** Table on ≥768px, stacked cards below. Only the one that fits is drawn: with many rows, drawing both is what makes the page slow. */
 export function DataTable<T>({ rows, columns, rowKey, empty }: { rows: T[]; columns: Column<T>[]; rowKey: (r: T) => string; empty?: React.ReactNode }) {
+  const wide = useWide();
   if (rows.length === 0) return <>{empty ?? <EmptyState title="Nothing here yet" />}</>;
   return (
     <>
-      <div className="card-fx hidden overflow-hidden rounded-2xl border border-line bg-paper md:block">
-        <table className="w-full text-start text-sm">
-          <thead className="bg-cream/70 text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-soft">
-            <tr>
-              {columns.map((c) => (
-                <th key={c.header} className={`px-4 py-3 font-medium ${c.className ?? ''}`}>
-                  {c.header}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={rowKey(r)} className="border-t border-line align-top transition-colors hover:bg-bronze/[0.04]">
+      {wide !== false && (
+        <div className={`card-fx overflow-hidden rounded-2xl border border-line bg-paper ${wide === null ? 'hidden md:block' : ''}`}>
+          <table className="w-full text-start text-sm">
+            <thead className="bg-cream/70 text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-soft">
+              <tr>
                 {columns.map((c) => (
-                  <td key={c.header} className={`px-4 py-3 ${c.className ?? ''}`}>
-                    {c.cell(r)}
-                  </td>
+                  <th key={c.header} className={`px-4 py-3 font-medium ${c.className ?? ''}`}>
+                    {c.header}
+                  </th>
                 ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <ul className="space-y-3 md:hidden">
-        {rows.map((r) => (
-          <li key={rowKey(r)} className="rounded-xl border border-line bg-paper p-4 shadow-sm">
-            <dl className="space-y-1.5 text-sm">
-              {columns.map((c) => (
-                <div key={c.header} className="flex gap-3">
-                  <dt className="w-24 shrink-0 text-xs uppercase tracking-wide text-ink-soft">{c.header}</dt>
-                  <dd className="min-w-0 flex-1 break-words">{c.cell(r)}</dd>
-                </div>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={rowKey(r)} className="border-t border-line align-top transition-colors hover:bg-bronze/[0.04]">
+                  {columns.map((c) => (
+                    <td key={c.header} className={`px-4 py-3 ${c.className ?? ''}`}>
+                      {c.cell(r)}
+                    </td>
+                  ))}
+                </tr>
               ))}
-            </dl>
-          </li>
-        ))}
-      </ul>
+            </tbody>
+          </table>
+        </div>
+      )}
+      {!wide && (
+        <ul className={`space-y-3 ${wide === null ? 'md:hidden' : ''}`}>
+          {rows.map((r) => (
+            <li key={rowKey(r)} className="rounded-xl border border-line bg-paper p-4 shadow-sm">
+              <dl className="space-y-1.5 text-sm">
+                {columns.map((c) => (
+                  <div key={c.header} className="flex gap-3">
+                    <dt className="w-24 shrink-0 text-xs uppercase tracking-wide text-ink-soft">{c.header}</dt>
+                    <dd className="min-w-0 flex-1 break-words">{c.cell(r)}</dd>
+                  </div>
+                ))}
+              </dl>
+            </li>
+          ))}
+        </ul>
+      )}
     </>
   );
 }

@@ -13,7 +13,8 @@ const when = (iso: string) => new Date(iso).toLocaleString('en-PK', { day: 'nume
 export function AdminFeedbackCard() {
   const [items, setItems] = useState<AdminFeedback[]>([]);
   const [show, setShow] = useState<'open' | 'all'>('open');
-  const [replies, setReplies] = useState<Record<number, string>>({});
+  /** Only what was typed here and not saved yet; everything else shows the saved reply. */
+  const [drafts, setDrafts] = useState<Record<number, string>>({});
   const [missing, setMissing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -24,7 +25,6 @@ export function AdminFeedbackCard() {
     try {
       const list = await adminFeedback(show);
       setItems(list);
-      setReplies(Object.fromEntries(list.map((f) => [f.id, f.reply])));
       setMissing(false);
     } catch (e) {
       const m = friendlyError(e);
@@ -42,7 +42,10 @@ export function AdminFeedbackCard() {
   const set = async (f: AdminFeedback, status: FeedbackStatus) => {
     setErr('');
     try {
-      await adminSetFeedback(f.id, status, replies[f.id] ?? '');
+      const sent = drafts[f.id] ?? f.reply;
+      await adminSetFeedback(f.id, status, sent);
+      setDrafts(({ [f.id]: typed, ...rest }) => (typed === undefined || typed === sent ? rest : { ...rest, [f.id]: typed }));
+      setItems((all) => all.map((x) => (x.id === f.id ? { ...x, reply: sent } : x)));
       await load();
     } catch (e) {
       setErr(friendlyError(e));
@@ -90,8 +93,8 @@ export function AdminFeedbackCard() {
                 rows={2}
                 className={`${inputCls} mt-2`}
                 placeholder="Reply (the lawyer sees it next time they open the form)"
-                value={replies[f.id] ?? ''}
-                onChange={(e) => setReplies({ ...replies, [f.id]: e.target.value })}
+                value={drafts[f.id] ?? f.reply}
+                onChange={(e) => setDrafts((d) => ({ ...d, [f.id]: e.target.value }))}
                 aria-label={`Reply to message ${f.id}`}
               />
               <div className="mt-2 flex flex-wrap gap-2">

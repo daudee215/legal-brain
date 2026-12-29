@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { briefingMessage, outcomeMessage, toWaNumber, waLink } from '../../src/lib/whatsapp';
 
 describe('toWaNumber', () => {
@@ -11,8 +11,31 @@ describe('toWaNumber', () => {
     expect(toWaNumber('0092-300-1234567')).toBe('923001234567');
     expect(toWaNumber('923001234567')).toBe('923001234567');
   });
+  it('reads Urdu and Arabic digits', () => {
+    expect(toWaNumber('۰۳۰۰-۱۲۳۴۵۶۷')).toBe('923001234567');
+    expect(toWaNumber('+٩٢ ٣٠٠ ١٢٣٤٥٦٧')).toBe('923001234567');
+  });
   it('accepts a bare 10-digit mobile', () => {
     expect(toWaNumber('3001234567')).toBe('923001234567');
+  });
+  it('drops the extra 0 people write after the country code', () => {
+    expect(toWaNumber('+92 (0)300 1234567')).toBe('923001234567');
+    expect(toWaNumber('+92-0300-1234567')).toBe('923001234567');
+    expect(toWaNumber('0092 0300 1234567')).toBe('923001234567');
+    expect(toWaNumber('+44 (0)7700 900123')).toBe('447700900123');
+  });
+  it('keeps a number from another country when its code is given', () => {
+    expect(toWaNumber('+971 50 123 4567')).toBe('971501234567');
+    expect(toWaNumber('00971501234567')).toBe('971501234567');
+    expect(toWaNumber('+44 7700 900123')).toBe('447700900123');
+    expect(toWaNumber('+1 416 555 0199')).toBe('14165550199');
+    expect(toWaNumber('971501234567')).toBeNull(); // no + or 00: it could be anything
+    expect(toWaNumber('+1234567')).toBeNull();
+  });
+  it('refuses a Pakistani mobile with a digit missing or extra, and still accepts a landline', () => {
+    expect(toWaNumber('0300-123456')).toBeNull();
+    expect(toWaNumber('0300-12345678')).toBeNull();
+    expect(toWaNumber('042-35761234')).toBe('924235761234');
   });
   it('returns null for empty or junk', () => {
     expect(toWaNumber('')).toBeNull();
@@ -37,6 +60,17 @@ describe('outcomeMessage', () => {
     expect(m).toContain('Adjourned');
     expect(m).toContain('7 Dec 2026');
     expect(m).toMatch(/[؀-ۿ]/);
+  });
+  it('names the day when the hearing was not today, in both languages', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-26T06:00:00Z') });
+    const m = { caseTitle: 'A v. B', happened: 'Adjourned', nextDate: '2027-01-07' };
+    const late = outcomeMessage({ ...m, hearingDate: '2026-12-21T09:00:00+05:00' });
+    expect(late).toContain('Hearing on 21 Dec 2026: Adjourned.');
+    expect(late).toContain('کی 21 دسمبر 2026 کی کارروائی:');
+    expect(late).not.toMatch(/Today|آج/);
+    expect(outcomeMessage({ ...m, hearingDate: '2026-12-26' })).toBe(outcomeMessage(m));
+    expect(outcomeMessage(m)).toContain('Today: Adjourned.');
+    vi.useRealTimers();
   });
   it('mentions the result when decided', () => {
     const m = outcomeMessage({ caseTitle: 'A v. B', happened: 'Decided', result: 'Suit decreed' });

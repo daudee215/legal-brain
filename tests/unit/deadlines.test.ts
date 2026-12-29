@@ -28,6 +28,12 @@ describe('computeDeadline', () => {
     expect(computeDeadline({ ...base, copyAppliedOn: '2026-10-20', copyReadyOn: '2026-11-13' }, '2026-11-23').excludedDays).toBe(0);
   });
 
+  it('says copy time was excluded only where the last day includes it', () => {
+    const copy = { ...base, orderDate: '2026-12-01', copyAppliedOn: '2026-12-02', copyReadyOn: '2026-12-22' };
+    expect(computeDeadline({ ...copy, remedyId: 'set-aside-exparte' }, '2026-12-10')).toMatchObject({ lastDay: '2026-12-31', excludedDays: 0 });
+    expect(computeDeadline({ ...copy, remedyId: 'set-aside-award' }, '2026-12-10')).toMatchObject({ lastDay: '2027-01-20', excludedDays: 20 }); // s.12(4)
+  });
+
   it('classifies status by days left', () => {
     expect(computeDeadline(base, '2026-12-02').status).toBe('overdue');
     expect(computeDeadline(base, '2026-12-01')).toMatchObject({ status: 'urgent', daysLeft: 0 });
@@ -78,7 +84,7 @@ describe('deadline writers', () => {
   it('rejects bad input', () => {
     expect(() => addDeadline({ caseId: '', remedyId: 'civil-revision', orderDate: '2026-11-01' })).toThrow('Pick a case');
     expect(() => addDeadline({ caseId: 'k1', remedyId: 'x', orderDate: '2026-11-01' })).toThrow('Pick a remedy');
-    expect(() => addDeadline({ caseId: 'k1', remedyId: 'civil-revision', orderDate: '' })).toThrow('Order date');
+    expect(() => addDeadline({ caseId: 'k1', remedyId: 'civil-revision', orderDate: '' })).toThrow('date the period starts');
     expect(() => addDeadline({ caseId: 'k1', remedyId: 'civil-revision', orderDate: '2026-11-01', copyAppliedOn: '2026-11-05', copyReadyOn: '2026-11-02' })).toThrow('before');
   });
 });

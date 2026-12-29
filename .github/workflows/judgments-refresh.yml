@@ -1,12 +1,14 @@
 name: Judgments refresh
 
 # Once a week: fetch new judgments from the official High Court portals that answer GitHub's runners, add them to
-# the Case Law library (public/caselaw/<court>/), rebuild the "Most cited" precedents index (`npm run precedents`)
-# and open a pull request with the changes. Nothing is merged automatically: review and merge it to deploy.
+# the Case Law library (public/caselaw/<court>/), rebuild what is made from it (`npm run precedents`, `npm run fulltext`,
+# `npm run embeddings`) and open a pull request with the changes. Nothing is merged automatically: review and merge it to
+# deploy. Until then every run adds to the same pull request: the weeks not merged yet stay in it.
 #
 # Courts (each skipped on its own if its site does not answer; the committed judgments are then kept as they are):
 #   shc  Sindh High Court      caselaw.shc.gov.pk — the portal's latest and top judgments
-#   ihc  Islamabad High Court  mis.ihc.gov.pk — this year's and last year's decisions
+#   ihc  Islamabad High Court  mis.ihc.gov.pk — cases of every filing year since 2007: its search knows only the year a
+#                              case was filed, and over a third of what it decides was filed more than a year earlier
 #   phc  Peshawar High Court   peshawarhighcourt.gov.pk — this year's and last year's reported judgments
 #   lhc  Lahore High Court     data.lhc.gov.pk — only answers from inside Pakistan, so normally skipped here
 # Each court is first probed with a plain HTTPS request for its robots.txt; a site that does not answer, or whose
@@ -19,9 +21,11 @@ name: Judgments refresh
 #
 # Politeness is the scripts' own: robots.txt checked before every request (politeFetch), a project User-Agent,
 # one or two downloads at a time with a pause between requests, retries with a back-off, and at most LIMIT new PDFs
-# per court a run (`--limit`). `--new-only` skips judgments the library already holds, and `--merge` adds the new
-# ones to the committed index instead of rebuilding it from the cache. The cache (.cache/judgments) keeps PDFs
-# that could not be imported (scanned, no text) so they are not downloaded again; imported ones are pruned.
+# per court a run (`--limit`; Sindh alone adds up to about 350 a week). `--new-only` skips judgments the library
+# already holds, and `--merge` adds the new ones to the committed index instead of rebuilding it from the cache. The
+# cache (.cache/judgments) keeps every PDF whose judgment is not on main yet: those waiting in the pull request, which
+# are imported again each run, and those that could not be read (scanned, no text), so none is downloaded twice.
+# GitHub may drop a cache nobody used for 7 days; the judgments are then downloaded again, the newest first.
 #
 # precedents-meta.json keeps its generatedAt when the index is unchanged, and an unchanged judgment is written back
 # byte for byte, so a week with nothing new opens no pull request.
@@ -37,7 +41,7 @@ on:
       limit:
         description: 'At most this many new judgment PDFs per court'
         required: false
-        default: '100'
+        default: '400'
   schedule:
     - cron: '0 22 * * 5' # 03:00 PKT Saturday
 
@@ -54,7 +58,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 150
     env:
-      LIMIT: ${{ github.event.inputs.limit || '100' }}
+      LIMIT: ${{ github.event.inputs.limit || '400' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -79,6 +83,7 @@ jobs:
           set -u
           this_year="$(date -u +%Y)"
           years="$this_year,$((this_year - 1))"
+          filed="$(seq -s, "$this_year" -1 2007)" # newest first: the limit cuts from the end
           ua='WakeelProCaselaw/1.0 (+https://wakeelpropk.com)'
 
           refresh() { # court origin fetch-arguments…
@@ -86,20 +91,20 @@ jobs:
             shift 2
             local dir=".cache/judgments/$court"
             echo "::group::$court"
-            if ! curl -sS -o /dev/null --max-time 30 -A "$ua" "$origin/robots.txt"; then
-              echo "::notice title=$court skipped::$origin did not answer from this runner; the committed judgments are kept."
-              echo "::endgroup::"
-              return
+            # Now, while index.json is still main's own: only judgments that were merged leave the cache. After the import
+            # the index also names the unmerged ones, and a week nobody merged would be gone for good.
+            node scripts/ci/prune-judgment-cache.mjs "$court" "$dir"
+            if curl -sS -o /dev/null --max-time 30 -A "$ua" "$origin/robots.txt"; then
+              node "scripts/fetch-$court-judgments.mjs" "$dir" "$@" \
+                || echo "::warning title=$court::the fetch did not finish cleanly; importing whatever arrived."
+            else
+              echo "::notice title=$court skipped::$origin did not answer from this runner; nothing new from it this time."
             fi
-            node "scripts/fetch-$court-judgments.mjs" "$dir" "$@" \
-              || echo "::warning title=$court::the fetch did not finish cleanly; importing whatever arrived."
             if [ -f "$dir/listing.json" ]; then
               # Scanned judgments (no text in the PDF) are read by OCR first; at most 40 a run, to keep the job short.
               node scripts/ocr-scans.mjs "$court" --dir "$dir" --limit 40 --jobs 4 \
                 || echo "::warning title=$court::OCR of scanned judgments did not finish; they wait for the next run."
-              if node "scripts/import-$court-judgments.mjs" "$dir" --merge; then
-                node scripts/ci/prune-judgment-cache.mjs "$court" "$dir"
-              else
+              if ! node "scripts/import-$court-judgments.mjs" "$dir" --merge; then
                 echo "::warning title=$court::the import failed; the committed judgments are kept."
                 git checkout -- "public/caselaw/$court"
                 git clean -fdq -- "public/caselaw/$court"
@@ -109,7 +114,7 @@ jobs:
           }
 
           refresh shc https://caselaw.shc.gov.pk --limit="$LIMIT" --new-only
-          refresh ihc https://mis.ihc.gov.pk --years="$years" --limit="$LIMIT" --new-only
+          refresh ihc https://mis.ihc.gov.pk --years="$filed" --limit="$LIMIT" --new-only
           refresh phc https://www.peshawarhighcourt.gov.pk --years="$years" --limit="$LIMIT" --new-only
           refresh lhc https://data.lhc.gov.pk --years="$years" --limit="$LIMIT" --new-only
           git status --short -- public/caselaw | head -50
@@ -117,10 +122,30 @@ jobs:
         run: node scripts/fill-judges.mjs
       - name: Record the sections each judgment cites
         run: node scripts/fill-sections.mjs
+      # The importers do both of these themselves; this is for judgments that an older importer added.
+      - name: Read results and remove personal numbers in judgments that still need it
+        run: node scripts/fill-outcomes.mjs && node scripts/redact-library.mjs
       - name: Rebuild the precedents index
         run: npm run precedents
       - name: Rebuild the full-text search index
         run: npm run fulltext
+      # Smart search finds a judgment by meaning only once it has a vector here. Unchanged texts keep theirs, so a week
+      # takes a minute or two. It covers the laws too, so a merged statutes refresh is picked up by the next run.
+      - name: Cache the Smart search model
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: .cache/search-model
+          key: search-model-${{ hashFiles('scripts/search-model.mjs') }}
+      - name: Rebuild the Smart search index
+        id: smart
+        run: |
+          # At most an hour, so that the pull request is opened whatever happens here.
+          if ! { node scripts/fetch-search-model.mjs && timeout 60m npm run embeddings; }; then
+            git checkout -- 'public/search/*.bin' 'public/search/*.ids.json' public/search/meta.json
+            note="Smart search could not be updated, so it will not find the new judgments by meaning. After merging, run \`npm run embeddings\` on a computer and commit public/search."
+            echo "::warning title=Smart search::$note"
+            echo "note=**$note**" >> "$GITHUB_OUTPUT"
+          fi
       - name: Open or update the pull request
         uses: peter-evans/create-pull-request@22a9089034f40e5a961c8808d113e2c98fb63676 # v7
         with:
@@ -129,12 +154,21 @@ jobs:
           add-paths: |
             public/caselaw/**
             public/search/fulltext/**
+            public/search/*.bin
+            public/search/*.ids.json
+            public/search/meta.json
           commit-message: 'Case Law: weekly refresh of High Court judgments and precedents'
           title: 'Case Law: weekly refresh of High Court judgments'
           body: |
             Automatic weekly refresh from the official High Court portals (Sindh, Islamabad, Peshawar; Lahore when it
-            answers), followed by `npm run precedents` and `npm run fulltext`.
+            answers), followed by `npm run precedents`, `npm run fulltext` and `npm run embeddings`. It holds everything
+            fetched since the last merge, not only this week.
+
+            ${{ steps.smart.outputs.note }}
 
             Review before merging: the new `public/caselaw/<court>/<id>.json` files and each court's `index.json`.
             The run's log notes any court that was skipped (site not answering) or whose import failed; those kept
             their committed judgments. Merging deploys the site.
+
+            **A lawyer must check the rows marked "overruled" in `public/caselaw/precedents.json` before this is merged.**
+            Once it is, the app tells lawyers that those judgments were overruled.

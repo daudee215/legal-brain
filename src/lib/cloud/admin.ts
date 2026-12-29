@@ -29,6 +29,11 @@ export type AdminOverview = {
   signupsByWeek: { week: string; n: number }[];
   chambers: AdminChamber[];
   errors24h: number;
+  /** Every stored file: private files, Law Books and library uploads too. This and `reminders` need supabase/stage1-2026-12.sql. */
+  storedBytes?: number;
+  storedFiles?: number;
+  /** How the phone reminders are doing; null until their function has reported once. */
+  reminders?: { lastRun: string; lastGood: string | null; note: string } | null;
 };
 
 export type AdminError = { id: number; at: string; page: string; message: string; stack: string; agent: string; release: string; signed_in: boolean };

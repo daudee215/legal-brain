@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { fixDigits, fixHeadings, leftoverHeading, splitSections } from '../../scripts/build-key-statutes.mjs';
+import { dropFootnotes, fixDigits, fixHeadings, leftoverHeading, splitSchedules, splitSections } from '../../scripts/build-key-statutes.mjs';
 
 const pdf = [
   '1. Short title', '2. Definitions', '3. Bail', '4. [Repealed]',
@@ -99,5 +99,74 @@ describe('odd heading forms, headings left in the text, and chapter lines', () =
     const s = splitSections(law);
     expect(s.find((x) => x.no === '2')?.text).toBe('(1) Where an instrument relates to land. 3 Members shall meet monthly.');
     expect(s.find((x) => x.no === '3A')?.text).toBe('(1) The Government may remove a member.');
+  });
+});
+
+describe('old wording and sections the contents page misses', () => {
+  const title = '1. Short title. This Act may be called the Test Act.';
+  it('does not take a section’s old wording, quoted in a note, for the section', () => {
+    const law = [
+      '1. Short title', '2. Appeals', '3. Reference to High Court', '4. Repeal', title,
+      '2. Appeals. An appeal lies to the Tribunal within sixty days.',
+      'The original section 3 read as follows:',
+      '3. Reference to High Court.- (1) Within ninety days of the order.',
+      '[3. Reference to High Court.- (1) Within thirty days of the order.',
+      '4. Repeal. The old Act is repealed.',
+    ];
+    expect(splitSections(law).find((x) => x.no === '3')?.text).toBe('(1) Within thirty days of the order.');
+  });
+  it('drops the footnotes of a law that quotes its old wording at the foot of the page, but keeps a table in small type', () => {
+    const page = (n: number, ...lines: [string, number][]) => lines.map(([t, size]) => [t, size, n]);
+    const lines = [
+      ...page(1, ['[133. Reference to High Court.— (1) Within', 10], ['sixty days.', 10], ['1', 7], ['Section 133 substituted by the Finance Act, 2024. The original section read as follows:', 8]),
+      ...page(2, ['(2) The reference shall be in the form.', 10], ['“133. Reference to High Court.— (1) Within ninety days of the communication of the order of the Tribunal', 8], ['2', 7], ['Words inserted by the Finance Act, 2025.', 8]),
+      ...page(3, ['182. Offences and penalties.— (1) As in the table:', 10], ['Where any person fails to', 8], ['Rs. 5,000', 8], ['3', 7], ['Table substituted by the Finance Act, 2022.', 8]),
+      ...page(4, ['THE FIRST SCHEDULE', 12], ['Rates of tax', 8]),
+    ];
+    expect(dropFootnotes('income-tax-2001', lines)).toEqual([
+      '[133. Reference to High Court.— (1) Within', 'sixty days.', '(2) The reference shall be in the form.',
+      '182. Offences and penalties.— (1) As in the table:', 'Where any person fails to', 'Rs. 5,000', 'THE FIRST SCHEDULE', 'Rates of tax',
+    ]);
+    expect(dropFootnotes('crpc-1898', lines)).toHaveLength(lines.length); // every other law is read as before
+  });
+  it('gives a section of its own to a heading that ran on under the section before', () => {
+    const law = [
+      '1. Short title', '2. Mischief', '440 Mischief committed after preparation', '5. Interest 6 Rate of interest', '7. Repeal', title,
+      '2. Mischief. Whoever commits mischief shall be punished.',
+      '4. No person shall be appointed as a Judge unless he is qualified.',
+      '5. Interest. Interest runs from one year.',
+      '6. Rate of interest. The rate shall be four per cent.',
+      '7. Repeal. The old Act is repealed.',
+    ];
+    const s = splitSections(law);
+    expect(s.map((x) => x.no)).toEqual(['1', '2', '4', '5', '6', '7']);
+    expect(s[2]).toEqual({ no: '4', title: 'No person shall be appointed as a Judge unless…', text: 'No person shall be appointed as a Judge unless he is qualified.' });
+    expect(s[3]).toEqual({ no: '5', title: 'Interest', text: 'Interest runs from one year.' });
+    expect(s[4]).toEqual({ no: '6', title: 'Rate of interest', text: 'The rate shall be four per cent.' });
+  });
+  it('leaves the same number twice, and a numbered list, where they are', () => {
+    const law = ['1. Short title', '2. Rates', '9. Repeal', '10. Saving', title, '2. Rates. The rates are for:', '3. Cars.', '3. Lorries.', '9. Repeal. The old Act is repealed.', '1. The first Act.', '10. Saving. Nothing here affects any other law.'];
+    expect(splitSections(law).map((x) => x.no)).toEqual(['1', '2', '9', '10']);
+  });
+  it('lists a section the contents page says was omitted, with no text', () => {
+    const law = ['1. Short title', '2. Rates', '3. Omitted by the Finance Act, 2021', '4. Repeal', title, '2. Rates. As follows.', '4. Repeal. The old Act is repealed.'];
+    expect(splitSections(law)[2]).toEqual({ no: '3', title: 'Omitted by the Finance Act, 2021', text: '' });
+  });
+  it('reads inserted sections printed with a quote mark, a second bracket or no dot, and leaves sub-sections alone', () => {
+    expect(fixHeadings(['["21-A. All appeals', '["22". Final order', '[“23.A No suit', '[23.B (1) Notwithstanding', '[5 (1) When the', '[5-A Notwithstanding', '[4AB] Subject to', '[(14A. Provision of', '[(45A). Monitoring by electronic means.– (1) Subject', '[232', '3', '[Disqualification on'])).toEqual([
+      '[21A. All appeals', '[22. Final order', '[23A. No suit', '[23B. (1) Notwithstanding', '[5. (1) When the', '[5A. Notwithstanding', '[4AB. Subject to', '[14A. Provision of', '[45A. Monitoring by electronic means.– (1) Subject', '[232.', '3', '[Disqualification on',
+    ]);
+    expect(fixHeadings(['[(3A). If, at any stage', '[302', 'Punishment'])).toEqual(['[(3A). If, at any stage', '[302', 'Punishment']);
+  });
+  it('splits an inserted schedule whose heading is not in capitals, and keeps an omitted one', () => {
+    const text = 'Words long enough to be the text of a schedule and not a divider.';
+    expect(splitSchedules(['THE FIRST SCHEDULE', '[***]', 'THE SECOND SCHEDULE', 'LISTS', text, '[The Third Schedule', '[See section 114C]', text]).map((s) => [s.no, s.title])).toEqual([
+      ['Sch. 1', 'Schedule 1: [omitted]'], ['Sch. 2', 'Schedule 2: Lists'], ['Sch. 3', 'Schedule 3: [see Section 114c]'],
+    ]);
+    expect(splitSchedules(['THE FIRST SCHEDULE', 'LISTS', text, 'Fifth Schedule', text])).toHaveLength(1);
+  });
+  it('splits a schedule in amendment brackets, and those after the ninth', () => {
+    const text = 'Rules for the computation of the profits and gains of a banking company, as follows.';
+    expect(splitSchedules(['THE SIXTH SCHEDULE', 'PROVIDENT FUNDS', text, '[THE SEVENTH SCHEDULE]', 'BANKS', text, '["THE TENTH SCHEDULE', 'LISTS', text, 'THE THIRTEENTH SCHEDULE', 'BODIES', text]).map((x) => x.no)).toEqual(['Sch. 6', 'Sch. 7', 'Sch. 10', 'Sch. 13']);
   });
 });

@@ -156,7 +156,7 @@ describe('uploading', () => {
     expect(row('p')!.storagePath).toBeUndefined();
     expect(uploadState(row('p')!)).toMatchObject({ state: 'pending' });
     // Survives a reload: the queue lives in localStorage.
-    expect(JSON.parse(window.localStorage.getItem('lb.files.pending.v1')!)).toEqual([{ op: 'upload', chamberId: 'c1', docId: 'p' }]);
+    expect(JSON.parse(window.localStorage.getItem('lb.files.pending.v1')!)).toEqual([{ op: 'upload', chamberId: 'c1', docId: 'p', userId: getDb().me.id, blobKey: 'file_p' }]);
 
     await retryPending(); // still offline
     expect(row('p')!.storagePath).toBeUndefined();
@@ -193,18 +193,32 @@ describe('deleting', () => {
   it('removes the storage object', async () => {
     const d = doc('del', { storagePath: 'c1/del-x.pdf' });
     R.objects.set('c1/del-x.pdf', bytes('x'));
-    inChamber([d]);
-    await removeShared(d);
+    inChamber([]);
+    removeShared(d);
+    await retryPending();
     expect(R.objects.has('c1/del-x.pdf')).toBe(false);
+  });
+
+  it('keeps the object while a document still points at it', async () => {
+    const d = doc('back', { storagePath: 'c1/back.pdf' });
+    R.objects.set('c1/back.pdf', bytes('x'));
+    inChamber([d]);
+    removeShared(d);
+    await retryPending();
+    expect(R.objects.has('c1/back.pdf')).toBe(true);
+    expect(pendingOps()).toEqual([]);
   });
 
   it('ignores not-found, and queues the delete when offline', async () => {
     inChamber();
-    await expect(removeShared(doc('nf', { storagePath: 'c1/missing.pdf' }))).resolves.toBeUndefined();
+    removeShared(doc('nf', { storagePath: 'c1/missing.pdf' }));
+    await retryPending();
+    expect(pendingOps()).toEqual([]);
     R.objects.set('c1/later.pdf', bytes('x'));
     R.net.offline = true;
-    await removeShared(doc('off', { storagePath: 'c1/later.pdf' }));
-    expect(pendingOps()).toEqual([{ op: 'delete', chamberId: 'c1', path: 'c1/later.pdf' }]);
+    removeShared(doc('off', { storagePath: 'c1/later.pdf' }));
+    await retryPending();
+    expect(pendingOps()).toEqual([{ op: 'delete', chamberId: 'c1', path: 'c1/later.pdf', userId: getDb().me.id }]);
     R.net.offline = false;
     await retryPending();
     expect(R.objects.has('c1/later.pdf')).toBe(false);
@@ -215,7 +229,7 @@ describe('deleting', () => {
     inChamber([doc('q')]);
     R.net.offline = true;
     await shareDocument(row('q')!, bytes('x'));
-    await removeShared(row('q')!);
+    removeShared(row('q')!);
     expect(pendingOps()).toEqual([]);
   });
 });
@@ -242,7 +256,11 @@ describe('bringing this device’s files into a new chamber', () => {
     const r = await uploadLocalFiles('c9', docs, (p) => seen.push(p.done));
     expect(r).toMatchObject({ total: 3, uploaded: 1, pending: 1, tooBig: ['Petition big.pdf'] });
     expect(r.paths['1']).toEqual({ storagePath: 'c9/1-Petition_1.pdf', size: 3 });
-    expect(pendingOps()).toEqual([{ op: 'upload', chamberId: 'c9', docId: '2' }]);
+    // The big one is never sent, but its entry keeps the only copy on this device when someone signs out.
+    expect(pendingOps()).toEqual([
+      { op: 'upload', chamberId: 'c9', docId: '2', blobKey: 'file_2' },
+      { op: 'upload', chamberId: 'c9', docId: 'big', blobKey: 'file_big' },
+    ]);
     expect(seen.at(-1)).toBe(4);
     expect(bringSummary(r)).toMatch(/Copied 1 of 3 files.*1 could not be uploaded.*Petition big\.pdf/);
   });

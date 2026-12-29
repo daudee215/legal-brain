@@ -103,26 +103,31 @@ export function parseShcHtml(html, scrub = []) {
 export async function fetchShc(date, { advocate = process.env.SHC_ADVOCATE, seats = (process.env.SHC_SEATS || 'khi').split(',') } = {}) {
   if (!advocate) {
     log('shc', 'SHC_ADVOCATE is not set — skipping Sindh High Court');
-    return null;
+    return undefined; // not asked, which is not the same as "no list"
   }
   const all = { entries: [], lines: [] };
+  let read = 0;
+  let unread = false; // a seat that did not answer as it should: it may have had a list
   for (const seat of seats.map((s) => s.trim()).filter((s) => /^(khi|suk|hyd|lar)$/.test(s))) {
     const base = `${ORIGIN}/${seat}/web/index.php`;
     const look = await politeFetch(`${base}?r=advocate%2Fsearch-advocate&q=${encodeURIComponent(advocate)}`, { timeoutMs: 30_000 }).catch((e) => e);
     if (look instanceof Error) {
       log('shc', `${seat}: advocate lookup failed (${look.message.replace(advocate, '…')})`);
+      unread = true;
       continue;
     }
     const lookText = await look.text();
     if (looksLikeChallenge(look, lookText)) {
-      log('shc', `${seat}: bot challenge — skipping (not bypassing)`);
-      return null;
+      log('shc', `${seat}: bot challenge — stopping (not bypassing)`);
+      unread = true;
+      break;
     }
     let results = [];
     try {
       results = JSON.parse(lookText).results ?? [];
     } catch {
       log('shc', `${seat}: unexpected lookup answer`);
+      unread = true;
       continue;
     }
     if (results.length !== 1) {
@@ -134,9 +139,11 @@ export async function fetchShc(date, { advocate = process.env.SHC_ADVOCATE, seat
     const res = await politeFetch(url, { timeoutMs: 60_000 });
     const html = await res.text();
     if (looksLikeChallenge(res, html)) {
-      log('shc', `${seat}: bot challenge — skipping (not bypassing)`);
-      return null;
+      log('shc', `${seat}: bot challenge — stopping (not bypassing)`);
+      unread = true;
+      break;
     }
+    read++;
     const scrub = [advocate, String(id), ...String(name ?? '').split(/[()\-,]/).map((s) => s.trim())];
     const parsed = parseShcHtml(html, scrub);
     if (parsed?.entries) all.entries.push(...parsed.entries);
@@ -144,6 +151,8 @@ export async function fetchShc(date, { advocate = process.env.SHC_ADVOCATE, seat
   }
   if (all.entries.length) return { source: `${ORIGIN}/khi/web/index.php?r=site/advocate-cause-list`, entries: all.entries };
   if (all.lines.length) return { source: `${ORIGIN}/khi/web/index.php?r=site/advocate-cause-list`, lines: all.lines };
+  // "No list" only when the court was really read.
+  if (unread || !read) throw new Error('a seat of the court could not be read');
   log('shc', `nothing listed for ${date}`);
   return null;
 }

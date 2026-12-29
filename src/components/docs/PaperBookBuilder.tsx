@@ -2,15 +2,16 @@
 
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowDown, ArrowUp, BookOpen, Download, FileText, GripVertical, Loader2, Save, Trash2, UploadCloud } from 'lucide-react';
-import { PDFDocument } from 'pdf-lib';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRole } from '../shell/RoleProvider';
 import { btn, Card, CardTitle, EmptyState, inputCls } from '../ui';
 import { Loading } from '../ui/Loading';
 import { useToast } from '../ui/Toast';
 import { downloadBlob } from '../../lib/files';
 import { docBlob, isPdf } from '../../lib/docText';
-import { annexureLetter, buildPaperBook, planPaperBook, savePaperBookToCase } from '../../lib/paperBook';
+import { useLang } from '../../lib/i18n';
+import { annexureLetters, buildPaperBook, indexRowHeights, openPdf, planPaperBook, ProtectedPdfError, repeatedMarks, savePaperBookToCase } from '../../lib/paperBook';
+import { caseLabel } from '../../lib/caseLabel';
 import { getChamber, listCases, listCourts, listDocs } from '../../lib/repo';
 import type { DocFile } from '../../types';
 import { useData } from '../../lib/useData';
@@ -31,7 +32,8 @@ let seq = 0;
 
 /** Builds one indexed, page-numbered paper book from PDFs. Lives as a tab inside Documents. */
 export function PaperBookBuilder() {
-  const { member } = useRole();
+  const { member, cloud } = useRole();
+  const { t } = useLang();
   const toast = useToast();
   const data = useData(async () => ({ cases: await listCases({}), courts: await listCourts(), chamber: await getChamber(), docs: await listDocs() }));
   const [items, setItems] = useState<Item[]>([]);
@@ -41,38 +43,51 @@ export function PaperBookBuilder() {
   const [dragIdx, setDragIdx] = useState<number | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // A long description takes more than one line of the index, which can add an index page before the documents.
+  const [rowHeights, setRowHeights] = useState<number[]>([]);
+  const descriptions = items.map((it) => it.title || it.fileName).join('\n');
+  useEffect(() => {
+    let live = true;
+    indexRowHeights(descriptions.split('\n')).then(
+      (h) => live && setRowHeights(h),
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, [descriptions]);
 
   if (!data) return <Loading />;
 
-  // Automatic letters follow the order of annexure items; a typed letter wins.
-  let auto = 0;
-  const letters = items.map((it) => (it.kind === 'annexure' ? it.letter.trim() || annexureLetter(auto++) : ''));
-  const plan = planPaperBook(items.map((i) => i.pages));
+  const letters = annexureLetters(items.map((it) => (it.kind === 'annexure' ? it.letter : null)));
+  const repeated = repeatedMarks(letters);
+  const plan = planPaperBook(items.map((i) => i.pages), rowHeights);
 
   async function addFiles(files: FileList | File[] | null) {
     if (!files) return;
     setError(null);
     const list = Array.from(files);
     const bad = list.filter((f) => !isPdf(f));
-    if (bad.length) setError(`Only PDFs can go in a paper book — skipped ${bad.map((f) => f.name).join(', ')}.`);
+    const problems = bad.length ? [`Only PDFs can go in a paper book — skipped ${bad.map((f) => f.name).join(', ')}.`] : [];
     const added: Item[] = [];
     for (const f of list.filter(isPdf)) {
       const bytes = await f.arrayBuffer();
       try {
-        const doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
+        const { pages } = await openPdf(bytes);
         added.push({
           id: `pb${++seq}`,
           fileName: f.name,
           title: f.name.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' '),
           kind: 'annexure',
           letter: '',
-          pages: doc.getPageCount(),
+          pages,
           bytes,
         });
-      } catch {
-        setError(`Could not read ${f.name}. It may be damaged.`);
+      } catch (e) {
+        problems.push(e instanceof ProtectedPdfError ? t('docs.pb.protected', { name: f.name }) : `Could not read ${f.name}. It may be damaged.`);
       }
     }
+    if (problems.length) setError(problems.join(' '));
     setItems((cur) => {
       const next = [...cur, ...added];
       if (cur.length === 0 && next.length > 0) next[0] = { ...next[0], kind: 'main', title: 'Main petition' };
@@ -122,10 +137,10 @@ export function PaperBookBuilder() {
     setBusy(`Getting ${d.name}…`);
     try {
       const b = await docBlob(d);
-      if (!b) setError(`"${d.name}" is not on this device and has not been uploaded to the chamber yet.`);
+      if (!b) setError(`${d.name}: ${t('docs.up.notYet')}`);
       else await addFiles([new File([b], d.name, { type: 'application/pdf' })]);
     } catch (e) {
-      setError(e instanceof Error ? e.message : `Could not get ${d.name}.`);
+      setError(e instanceof Error ? e.message : t('docs.up.failed'));
     } finally {
       setBusy(null);
     }
@@ -147,7 +162,7 @@ export function PaperBookBuilder() {
                 <option value="">— choose a case (optional) —</option>
                 {data.cases.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.title}
+                    {caseLabel(c, data.courts)}
                   </option>
                 ))}
               </select>
@@ -195,8 +210,9 @@ export function PaperBookBuilder() {
                 const bytes = await build();
                 if (!bytes) return;
                 try {
-                  await savePaperBookToCase(bytes, fileName, { caseId: caseId || undefined, uploadedBy: member.id });
-                  toast.show(caseId ? 'Saved to the case documents (Pleadings)' : 'Saved to Documents › Pleadings');
+                  const saved = await savePaperBookToCase(bytes, fileName, { caseId: caseId || undefined, uploadedBy: member.id });
+                  if (cloud && !saved.storagePath) toast.show(t('docs.pb.pending'));
+                  else toast.show(caseId ? 'Saved to the case documents (Pleadings)' : 'Saved to Documents › Pleadings');
                 } catch (e) {
                   setError(e instanceof Error ? e.message : 'Could not save on this device.');
                 }
@@ -205,6 +221,11 @@ export function PaperBookBuilder() {
               <Save className="h-4 w-4" /> Save to case documents
             </button>
           </div>
+          {repeated.length > 0 && (
+            <p role="status" className="mt-3 rounded-lg bg-bronze/10 px-3 py-2 text-sm text-ink">
+              {t('docs.pb.repeated', { marks: repeated.join(', ') })}
+            </p>
+          )}
           {error && <p className="mt-3 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>}
         </Card>
 
@@ -298,6 +319,7 @@ export function PaperBookBuilder() {
                         <input
                           className={inputCls}
                           value={it.title}
+                          maxLength={1000}
                           aria-label={`Description of document ${i + 1}`}
                           onChange={(e) => patch(it.id, { title: e.target.value })}
                         />

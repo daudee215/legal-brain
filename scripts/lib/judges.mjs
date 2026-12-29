@@ -62,7 +62,7 @@ export function cleanName(name) {
 }
 
 /** Words that end up after "Justice" but are no one's name: "Criminal Justice System Ordinance", "Justice of Peace", "… and 7 others". */
-const NOT_NAME = /\b(?:System|Ordinance|Act|Peace|Court|Commission|Department|Others?|Etc|With|For|Perusal|Sessions|Judge|Registrar|Office|Bench|Division|Government|Pakistan|Province|Hon|Announced|Dated?|Note|Reporting|Approved)\b/i;
+const NOT_NAME = /\b(?:System|Ordinance|Act|Peace|Court|Commission|Department|Others?|Etc|With|For|Perusal|Sessions|Judge|Registrar|Office|Bench|Division|Government|Pakistan|Province|Hon|Announced|Dated?|Note|Reporting|Approved|State|Juvenile|Affairs|Officio|Scheme|Alumini?um|The|Of|To|As|By|So|While|When|Would|Was)\b/i;
 
 /** A name that reads like a person's: capitalised words, initials ("Ayesha A. Malik"), particles ("Ibn-i-Aziz", "Noor-ul-Haq"). */
 const WORD = /^(?:(?:Dr|Mr|Mrs|Ms|Ch|Sh)\.|[A-Z]\.|[A-Z][a-z]+(?:-(?:[A-Z][a-z]+|[a-z]{1,3}))*|\([A-Z][a-z]+\)|'[A-Z][a-z]+'|ul|ud|ur|uz|us|e|bin)$/;

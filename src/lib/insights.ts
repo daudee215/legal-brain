@@ -5,6 +5,7 @@
  * the same on the device and in tests.
  */
 import type { Case, Client, Court, FeeLedger } from '../types';
+import { pktDateKey } from './dates';
 
 /** A hearing counts as adjourned when its note says so (English or Urdu, as lawyers and clerks write it). */
 export const ADJOURN_RE = /adjourn|not taken up|no time|leave note|on leave|strike|ملتوی|التوا|ہڑتال|چھٹی/i;
@@ -15,6 +16,20 @@ export const isOpen = (c: Pick<Case, 'status'>) => !CLOSED.has(c.status);
 const DAY = 86_400_000;
 const dayNum = (key: string) => Math.floor(Date.parse(`${key.slice(0, 10)}T00:00:00Z`) / DAY);
 const validKey = (k: string | undefined): k is string => !!k && /^\d{4}-\d{2}-\d{2}/.test(k) && !Number.isNaN(Date.parse(k.slice(0, 10)));
+
+/** Day numbers of a case's recorded hearings, first to last, and the days from each one to the next. */
+const hearingDays = (c: Case) => (c.hearings ?? []).filter((h) => validKey(h.date)).map((h) => dayNum(h.date)).sort((a, b) => a - b);
+const gapsOf = (days: number[]) => days.slice(1).map((d, i) => d - days[i]).filter((gap) => gap > 0);
+const mean = (n: number[]) => (n.length ? Math.round(n.reduce((a, b) => a + b, 0) / n.length) : null);
+
+/** Average days from one hearing to the next over every case, or null when no case was heard twice. */
+export const averageGap = (cases: Case[]): number | null => mean(cases.flatMap((c) => gapsOf(hearingDays(c))));
+
+/** Hearings recorded between two day keys, both included. */
+export function hearingsBetween(cases: Case[], from: string, to: string): number {
+  const days = cases.flatMap((c) => (c.hearings ?? []).map((h) => pktDateKey(h.date ?? '')));
+  return days.filter((d) => d >= from && d <= to).length;
+}
 
 export interface CourtRow {
   courtId: string;
@@ -35,16 +50,10 @@ export function courtInsights(cases: Case[], courts: Pick<Court, 'id' | 'shortNa
   for (const c of cases) {
     const row = by.get(c.courtId) ?? { hearings: 0, adjourned: 0, gaps: [], open: 0 };
     if (isOpen(c)) row.open++;
-    const dates = (c.hearings ?? [])
-      .filter((h) => validKey(h.date))
-      .map((h) => ({ d: dayNum(h.date), adj: ADJOURN_RE.test(h.proceedings ?? '') }))
-      .sort((a, b) => a.d - b.d);
-    row.hearings += dates.length;
-    row.adjourned += dates.filter((h) => h.adj).length;
-    for (let i = 1; i < dates.length; i++) {
-      const gap = dates[i].d - dates[i - 1].d;
-      if (gap > 0) row.gaps.push(gap);
-    }
+    const days = hearingDays(c);
+    row.hearings += days.length;
+    row.adjourned += (c.hearings ?? []).filter((h) => validKey(h.date) && ADJOURN_RE.test(h.proceedings ?? '')).length;
+    row.gaps.push(...gapsOf(days));
     by.set(c.courtId, row);
   }
   return [...by.entries()]
@@ -56,7 +65,7 @@ export function courtInsights(cases: Case[], courts: Pick<Court, 'id' | 'shortNa
         hearings: r.hearings,
         adjourned: r.adjourned,
         adjournedPct: r.hearings ? Math.round((100 * r.adjourned) / r.hearings) : 0,
-        avgGapDays: r.gaps.length ? Math.round(r.gaps.reduce((a, b) => a + b, 0) / r.gaps.length) : null,
+        avgGapDays: mean(r.gaps),
         openCases: r.open,
       };
     })
@@ -72,11 +81,14 @@ export function needsNextDate(cases: Case[], today: string): Case[] {
     .sort((a, b) => (a.nextHearing ?? '').localeCompare(b.nextHearing ?? '') || a.title.localeCompare(b.title));
 }
 
-/** The longest-running open cases, oldest filing first, with how many days they have been pending. */
+/**
+ * The longest-running open cases, oldest filing first, with how many days they have been pending. A case whose filing
+ * date was never given is left out: the date on it is only the day it was added.
+ */
 export function oldestOpen(cases: Case[], today: string, n = 10): { c: Case; days: number }[] {
   const t = dayNum(today);
   return cases
-    .filter((c) => isOpen(c) && validKey(c.filedOn))
+    .filter((c) => isOpen(c) && !c.filedOnUnknown && validKey(c.filedOn))
     .map((c) => ({ c, days: Math.max(0, t - dayNum(c.filedOn)) }))
     .sort((a, b) => b.days - a.days)
     .slice(0, n);
@@ -88,19 +100,26 @@ export interface ClientFees {
   agreed: number;
   received: number;
   outstanding: number;
-  /** 0–100, rounded; 100 when nothing was agreed. */
+  /** How much of the agreed fee has come in, 0–100, rounded. */
   pct: number;
 }
 
-/** Fee collection per client across all their cases, most outstanding first. Clients with no agreed fee are left out. */
+/**
+ * Fee collection per client across all their cases, most outstanding first. Clients with no agreed fee are left out.
+ * What is outstanding is worked out case by case, as on the Dashboard, the statement and the monthly report: money
+ * received over the fee of one case does not pay another.
+ */
 export function feesByClient(fees: FeeLedger[], cases: Pick<Case, 'id' | 'clientId'>[], clients: Pick<Client, 'id' | 'name'>[]): ClientFees[] {
-  const by = new Map<string, { agreed: number; received: number }>();
+  const by = new Map<string, { agreed: number; received: number; outstanding: number }>();
   for (const f of fees) {
     const clientId = cases.find((c) => c.id === f.caseId)?.clientId;
     if (!clientId) continue;
-    const row = by.get(clientId) ?? { agreed: 0, received: 0 };
-    row.agreed += Math.max(0, f.agreed || 0);
-    row.received += (f.payments ?? []).reduce((s, p) => s + Math.max(0, p.amount || 0), 0);
+    const row = by.get(clientId) ?? { agreed: 0, received: 0, outstanding: 0 };
+    const agreed = Math.max(0, f.agreed || 0);
+    const received = (f.payments ?? []).reduce((s, p) => s + Math.max(0, p.amount || 0), 0);
+    row.agreed += agreed;
+    row.received += received;
+    row.outstanding += Math.max(0, agreed - received);
     by.set(clientId, row);
   }
   return [...by.entries()]
@@ -110,8 +129,8 @@ export function feesByClient(fees: FeeLedger[], cases: Pick<Case, 'id' | 'client
       name: clients.find((c) => c.id === clientId)?.name ?? '—',
       agreed: r.agreed,
       received: r.received,
-      outstanding: Math.max(0, r.agreed - r.received),
-      pct: Math.min(100, Math.round((100 * r.received) / r.agreed)),
+      outstanding: r.outstanding,
+      pct: Math.round((100 * (r.agreed - r.outstanding)) / r.agreed),
     }))
     .sort((a, b) => b.outstanding - a.outstanding || a.name.localeCompare(b.name));
 }

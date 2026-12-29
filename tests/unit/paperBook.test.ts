@@ -1,6 +1,6 @@
 import { PDFDocument, StandardFonts } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
-import { annexureLetter, buildPaperBook, planPaperBook } from '../../src/lib/paperBook';
+import { annexureLetter, buildPaperBook, openPdf, planPaperBook, ProtectedPdfError } from '../../src/lib/paperBook';
 
 async function makePdf(pages: number, label: string): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
@@ -54,5 +54,16 @@ describe('buildPaperBook', () => {
     await expect(
       buildPaperBook({ caseTitle: 'x', caseNo: 'y', court: 'z', items: [{ title: 'Broken', bytes: new Uint8Array([1, 2, 3]) }] }),
     ).rejects.toThrow(/Broken/);
+  });
+
+  it('refuses a protected PDF by name, which would come out as blank pages', async () => {
+    const doc = await PDFDocument.create();
+    doc.addPage([595, 842]);
+    doc.context.trailerInfo.Encrypt = doc.context.register(doc.context.obj({ Filter: 'Standard', V: 1, R: 2 }));
+    for (const useObjectStreams of [false, true]) {
+      const bytes = await doc.save({ useObjectStreams });
+      await expect(openPdf(bytes)).rejects.toBeInstanceOf(ProtectedPdfError);
+      await expect(buildPaperBook({ caseTitle: 'x', caseNo: 'y', court: 'z', items: [{ title: 'Bank statement', annexure: 'A', bytes }] })).rejects.toThrow(/Bank statement.*protected/);
+    }
   });
 });

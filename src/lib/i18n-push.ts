@@ -33,10 +33,16 @@ export const PUSH = {
   'push.failed': { en: 'Could not change reminders: {error}', ur: 'یاد دہانی تبدیل نہیں ہو سکی: {error}' },
   'push.notReady': { en: 'Reminders are being set up on our side and will be available soon.', ur: 'یاد دہانی کا نظام تیار کیا جا رہا ہے، جلد دستیاب ہو گا۔' },
   'push.otherPhones': { en: 'Each phone or computer is switched on separately.', ur: 'ہر فون یا کمپیوٹر پر الگ سے چالو کریں۔' },
+  'push.signOutOff': {
+    en: 'Signing out turns reminders off on this device. Turn them on again after you log in.',
+    ur: 'لاگ آؤٹ کرنے سے اس ڈیوائس پر یاد دہانی بند ہو جاتی ہے۔ لاگ اِن کرنے کے بعد اسے دوبارہ چالو کریں۔',
+  },
   'push.am': { en: '{h} am', ur: 'صبح {h} بجے' },
   'push.pm': { en: '{h} pm', ur: 'شام {h} بجے' },
   'push.night': { en: '{h} pm', ur: 'رات {h} بجے' },
   'push.nudge': { en: 'Get tomorrow’s hearings as a phone notification, even with the app closed.', ur: 'کل کی پیشیوں کی اطلاع فون پر پائیں، چاہے ایپ بند ہو۔' },
   'push.nudgeGo': { en: 'Set up reminders', ur: 'یاد دہانی چالو کریں' },
   'push.nudgeHide': { en: 'Not now', ur: 'ابھی نہیں' },
+  'push.stopped': { en: 'Hearing reminders no longer reach this phone. Turn them on again.', ur: 'پیشی کی یاد دہانی اب اس فون پر نہیں آ رہی۔ اسے دوبارہ چالو کریں۔' },
+  'push.stoppedGo': { en: 'Turn on again', ur: 'دوبارہ چالو کریں' },
 } satisfies Record<string, Entry>;

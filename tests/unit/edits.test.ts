@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { pktDateKey, pktHhmm } from '../../src/lib/dates';
 import { updateDeadline } from '../../src/lib/deadlines';
 import {
   addCase,
@@ -95,7 +96,7 @@ describe('hearings', () => {
     recordOutcome(c.id, { date: '2026-11-23T09:00:00+05:00', proceedings: 'Adjourned.', nextDate: '2026-12-12T09:00:00+05:00', authorId: 'm1' });
     updateHearing(c.id, 0, { date: '2026-11-22T09:00:00+05:00', proceedings: ' Arguments heard. ', nextDate: '2026-12-15T09:00:00+05:00' });
     const after = caseOf(c.id);
-    expect(after.hearings[0]).toEqual({ date: '2026-11-22T09:00:00+05:00', proceedings: 'Arguments heard.', nextDate: '2026-12-15T09:00:00+05:00' });
+    expect(after.hearings[0]).toMatchObject({ date: '2026-11-22T09:00:00+05:00', proceedings: 'Arguments heard.', nextDate: '2026-12-15T09:00:00+05:00' });
     expect(after.nextHearing).toBe('2026-12-15T09:00:00+05:00');
     expect(after.status).toBe('adjourned');
   });
@@ -124,6 +125,24 @@ describe('hearings', () => {
     deleteHearing(c.id, 0);
     expect(caseOf(c.id).hearings.map((h) => h.proceedings)).toEqual(['Two.']);
     expect(() => deleteHearing(c.id, 3)).toThrow();
+  });
+
+  it('finds the hearing by its id when a merge moved it while its form was open', () => {
+    const c = kase();
+    recordOutcome(c.id, { date: '2026-11-20', proceedings: 'One.', authorId: 'm1' });
+    recordOutcome(c.id, { date: '2026-11-21', proceedings: 'Two.', authorId: 'm1' });
+    const [one, two] = caseOf(c.id).hearings;
+    expect(one.id && two.id && one.id !== two.id).toBe(true);
+    updateDb((db) => void db.cases.find((x) => x.id === c.id)!.hearings.unshift({ date: '2026-11-19', proceedings: 'From another device.' }));
+    updateHearing(c.id, 0, { proceedings: 'One, corrected.' }, one.id);
+    expect(caseOf(c.id).hearings.map((h) => h.proceedings)).toEqual(['From another device.', 'One, corrected.', 'Two.']);
+    expect(caseOf(c.id).hearings[1].id).toBe(one.id);
+    deleteHearing(c.id, 1, two.id);
+    expect(caseOf(c.id).hearings.map((h) => h.proceedings)).toEqual(['From another device.', 'One, corrected.']);
+    // Deleted meanwhile: nothing else goes in its place.
+    expect(() => deleteHearing(c.id, 1, two.id)).toThrow('Hearing not found');
+    expect(() => updateHearing(c.id, 1, { proceedings: 'x' }, two.id)).toThrow('Hearing not found');
+    expect(caseOf(c.id).hearings).toHaveLength(2);
   });
 });
 
@@ -154,6 +173,12 @@ describe('diary', () => {
     updateDiary(e.id, { caseId: '' });
     expect(getDb().diary.find((x) => x.id === e.id)?.caseId).toBeUndefined();
     expect(() => updateDiary(e.id, { text: ' ' })).toThrow('Note is empty');
+    updateDiary(e.id, { date: '2026-11-03' });
+    const moved = getDb().diary.find((x) => x.id === e.id)!.date;
+    expect([pktDateKey(moved), pktHhmm(moved)]).toEqual(['2026-11-03', pktHhmm(e.date)]);
+    expect(() => updateDiary(e.id, { date: '0026-11-03' })).toThrow('Note date is not a valid date');
+    expect(() => updateDiary(e.id, { date: '' })).toThrow('Note date is not a valid date');
+    expect(getDb().diary.find((x) => x.id === e.id)!.date).toBe(moved);
     deleteDiary(e.id);
     expect(getDb().diary.some((x) => x.id === e.id)).toBe(false);
   });
@@ -173,7 +198,7 @@ describe('fees', () => {
     addPayment(c.id, { date: '2026-11-10', amount: 5000, mode: 'Online' });
     updatePayment(c.id, 0, { date: '2026-11-02', amount: 35000, mode: 'Cheque', note: '  ' });
     const ledger = () => getDb().fees.find((f) => f.caseId === c.id)!;
-    expect(ledger().payments[0]).toEqual({ date: '2026-11-02', amount: 35000, mode: 'Cheque' });
+    expect(ledger().payments[0]).toEqual({ id: expect.any(String), no: 1, date: '2026-11-02', amount: 35000, mode: 'Cheque' });
     expect(() => updatePayment(c.id, 0, { date: '2026-11-02', amount: 0, mode: 'Cash' })).toThrow();
     expect(() => updatePayment(c.id, 9, { date: '2026-11-02', amount: 10, mode: 'Cash' })).toThrow('Payment not found');
     deletePayment(c.id, 1);
@@ -188,6 +213,68 @@ describe('fees', () => {
     });
     updatePayment(c.id, 0, { date: '2026-11-05', amount: 20000, mode: 'Cash' });
     expect(getDb().fees.find((f) => f.caseId === c.id)?.promises?.[0].keptOn).toBe('2026-11-05');
+  });
+
+  it('a kept promise is open again when its payment is made smaller or deleted', () => {
+    const c = kase();
+    const promise = () => getDb().fees.find((f) => f.caseId === c.id)!.promises![0].keptOn;
+    const pay = () => addPayment(c.id, { date: '2026-11-05', amount: 20000, mode: 'Cash' });
+    updateDb((db) => void db.fees.push({ caseId: c.id, agreed: 0, payments: [], promises: [{ id: 'p1', amount: 20000, dueOn: '2026-11-30', madeOn: '2026-11-01' }] }));
+    pay();
+    expect(promise()).toBe('2026-11-05');
+    updatePayment(c.id, 0, { date: '2026-11-05', amount: 15000, mode: 'Cash' });
+    expect(promise()).toBeUndefined();
+    deletePayment(c.id, 0);
+    pay();
+    expect(promise()).toBe('2026-11-05');
+    deletePayment(c.id, 0);
+    expect(promise()).toBeUndefined();
+  });
+
+  describe('receipt numbers', () => {
+    const pay = (id: string, amount: number) => addPayment(id, { date: '2026-11-05', amount, mode: 'Cash' });
+    const numbers = (id: string) => getDb().fees.find((f) => f.caseId === id)!.payments.map((p) => [p.amount, p.no]);
+
+    it('are given once: a deleted one is not used again, and a corrected payment keeps its own', () => {
+      const c = kase();
+      for (const n of [100, 200, 300]) pay(c.id, n);
+      deletePayment(c.id, 0);
+      pay(c.id, 400);
+      expect(numbers(c.id)).toEqual([[200, 2], [300, 3], [400, 4]]);
+      updatePayment(c.id, 1, { date: '2026-11-06', amount: 350, mode: 'Online' });
+      expect(numbers(c.id)).toEqual([[200, 2], [350, 3], [400, 4]]);
+      deletePayment(c.id, 2);
+      pay(c.id, 500);
+      expect(numbers(c.id)).toEqual([[200, 2], [350, 3], [500, 5]]);
+    });
+
+    it('payments from before they were stored keep the number of their place in the list', () => {
+      const c = kase();
+      const old = (amount: number) => ({ date: '2026-11-01', amount, mode: 'Cash' as const });
+      updateDb((db) => void db.fees.push({ caseId: c.id, agreed: 0, payments: [old(100), old(200), old(300)] }));
+      pay(c.id, 400);
+      expect(numbers(c.id)).toEqual([[100, undefined], [200, undefined], [300, undefined], [400, 4]]);
+      updatePayment(c.id, 1, old(250));
+      deletePayment(c.id, 0);
+      expect(numbers(c.id)).toEqual([[250, 2], [300, 3], [400, 4]]);
+      deletePayment(c.id, 2);
+      pay(c.id, 500);
+      expect(numbers(c.id)).toEqual([[250, 2], [300, 3], [500, 5]]);
+    });
+
+    it('a payment is found by its id when a merge moved it while its form was open', () => {
+      const c = kase();
+      pay(c.id, 100);
+      pay(c.id, 200);
+      const [a, b] = getDb().fees.find((f) => f.caseId === c.id)!.payments;
+      updateDb((db) => void db.fees.find((f) => f.caseId === c.id)!.payments.reverse());
+      updatePayment(c.id, 0, { date: '2026-11-05', amount: 150, mode: 'Cash' }, a.id);
+      expect(numbers(c.id)).toEqual([[200, 2], [150, 1]]);
+      deletePayment(c.id, 1, b.id);
+      expect(numbers(c.id)).toEqual([[150, 1]]);
+      expect(() => deletePayment(c.id, 0, b.id)).toThrow('Payment not found');
+      expect(() => updatePayment(c.id, 0, { date: '2026-11-05', amount: 1, mode: 'Cash' }, b.id)).toThrow('Payment not found');
+    });
   });
 
   it('updateExpense and deleteExpense', () => {

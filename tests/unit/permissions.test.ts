@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { afterEach } from 'vitest';
-import { can, setCustomAccess } from '../../src/lib/permissions';
+import { ACTION_LABEL, can, SENIOR_ONLY, setCustomAccess } from '../../src/lib/permissions';
+import { STUDIO } from '../../src/lib/i18n-studio';
 
 describe('can', () => {
   it('clerk cannot use the assistant', () => expect(can('clerk', 'assistant')).toBe(false));
@@ -37,6 +38,15 @@ describe('can', () => {
       setCustomAccess({ junior: ['chamber.manage', 'studio'], clerk: ['chamber.manage', 'studio'] });
       expect(can('junior', 'chamber.manage')).toBe(false);
       expect(can('clerk', 'studio')).toBe(false);
+    });
+    it('a tick for fees counts for nothing: the server gives them to seniors only', () => {
+      setCustomAccess({ junior: ['diary.write', 'billing'], clerk: ['billing'] }, ['diary.write', 'billing']);
+      expect(can('junior', 'billing')).toBe(false);
+      expect(can('clerk', 'billing')).toBe(false);
+      expect(can('junior', 'diary.write')).toBe(true);
+      expect(SENIOR_ONLY).toContain('billing'); // and Chamber Studio offers no tick for it
+      expect(ACTION_LABEL.billing.hint).toMatch(/Senior only/);
+      expect(STUDIO['studio.act.billing.hint'].en).toBe(ACTION_LABEL.billing.hint); // the one Settings shows
     });
     it('never takes anything from the senior', () => {
       setCustomAccess({ senior: [] });

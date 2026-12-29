@@ -6,10 +6,13 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { useRole } from '../../../components/shell/RoleProvider';
 import { btn, Card, CardTitle, EmptyState, inputCls } from '../../../components/ui';
+import { errorText } from '../../../components/ui/errorText';
 import { Loading } from '../../../components/ui/Loading';
 import { LockBadge, ShareSwitch, useSharing } from '../../../components/ui/Privacy';
 import { useToast } from '../../../components/ui/Toast';
-import { addDays, formatDate, todayKey } from '../../../lib/dates';
+import { ConfirmDialog, type Confirm } from '../../../components/ui/ConfirmDialog';
+import { caseLabel } from '../../../lib/caseLabel';
+import { addDays, formatDate } from '../../../lib/dates';
 import { attempt, Field, FormModal } from '../../../components/ui/Modal';
 import { useLang } from '../../../lib/i18n';
 import { addTask, deleteTask, setTaskDone, updateTask } from '../../../lib/mutations';
@@ -17,7 +20,8 @@ import { isPrivateItem, privateCaseIds } from '../../../lib/privateSplit';
 import { listMembers } from '../../../lib/repo';
 import { getDb } from '../../../lib/store';
 import { useData } from '../../../lib/useData';
-import type { Case, Member, Task } from '../../../types';
+import { useToday } from '../../../lib/useToday';
+import type { Case, Court, Member, Task } from '../../../types';
 
 type View = 'person' | 'due';
 
@@ -33,26 +37,28 @@ function CheckBox({ done, onToggle, label }: { done: boolean; onToggle: () => vo
       whileTap={reduce ? undefined : { scale: 0.8 }}
       animate={done && !reduce ? { scale: [1, 1.25, 1] } : { scale: 1 }}
       transition={{ duration: 0.35 }}
-      className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 transition-colors ${done ? 'border-ok bg-ok' : 'border-line bg-paper hover:border-bronze'}`}
+      className="group/tick -m-3 -mt-2.5 grid h-11 w-11 shrink-0 place-items-center rounded-lg"
     >
-      <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" aria-hidden>
-        <motion.path
-          d="M3 8.5 6.5 12 13 4.5"
-          fill="none"
-          stroke="white"
-          strokeWidth={2.4}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          initial={false}
-          animate={{ pathLength: done ? 1 : 0, opacity: done ? 1 : 0 }}
-          transition={{ duration: reduce ? 0 : 0.3, ease: 'easeOut' }}
-        />
-      </svg>
+      <span className={`grid h-5 w-5 place-items-center rounded-md border-2 transition-colors ${done ? 'border-ok bg-ok' : 'border-line bg-paper group-hover/tick:border-bronze'}`}>
+        <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" aria-hidden>
+          <motion.path
+            d="M3 8.5 6.5 12 13 4.5"
+            fill="none"
+            stroke="white"
+            strokeWidth={2.4}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            initial={false}
+            animate={{ pathLength: done ? 1 : 0, opacity: done ? 1 : 0 }}
+            transition={{ duration: reduce ? 0 : 0.3, ease: 'easeOut' }}
+          />
+        </svg>
+      </span>
     </motion.button>
   );
 }
 
-function TaskItem({ t, today, cases, members, showAssignee, onMsg, onEdit }: { t: Task; today: string; cases: Case[]; members: Member[]; showAssignee: boolean; onMsg: (m: string) => void; onEdit: (t: Task) => void }) {
+function TaskItem({ t, today, cases, members, showAssignee, onMsg, onEdit, onDelete }: { t: Task; today: string; cases: Case[]; members: Member[]; showAssignee: boolean; onMsg: (m: string) => void; onEdit: (t: Task) => void; onDelete: (t: Task) => void }) {
   const reduce = useReducedMotion();
   const { t: tr } = useLang();
   const overdue = !t.done && !!t.due && t.due < today;
@@ -98,25 +104,25 @@ function TaskItem({ t, today, cases, members, showAssignee, onMsg, onEdit }: { t
           )}
         </div>
       </div>
-      <button
-        type="button"
-        className="self-start rounded-md p-1 text-ink-soft opacity-60 transition hover:bg-line/60 hover:text-ink focus-visible:opacity-100 group-hover:opacity-100"
-        aria-label={tr('edit.task.editAria', { title: t.title }, `Edit task: ${t.title}`)}
-        title={tr('edit.edit', undefined, 'Edit')}
-        onClick={() => onEdit(t)}
-      >
-        <Pencil className="h-4 w-4" aria-hidden />
-      </button>
-      <button
-        className="self-start rounded-md p-1 text-ink-soft opacity-60 transition hover:bg-danger/10 hover:text-danger group-hover:opacity-100"
-        aria-label={tr('tasks.deleteAria', { title: t.title })}
-        onClick={() => {
-          deleteTask(t.id);
-          onMsg(tr('tasks.deleted'));
-        }}
-      >
-        <Trash2 className="h-4 w-4" aria-hidden />
-      </button>
+      <div className="-my-2.5 -me-2.5 flex shrink-0">
+        <button
+          type="button"
+          className="grid h-11 w-11 place-items-center rounded-md text-ink-soft opacity-60 transition hover:bg-line/60 hover:text-ink focus-visible:opacity-100 group-hover:opacity-100"
+          aria-label={tr('edit.task.editAria', { title: t.title }, `Edit task: ${t.title}`)}
+          title={tr('edit.edit', undefined, 'Edit')}
+          onClick={() => onEdit(t)}
+        >
+          <Pencil className="h-4 w-4" aria-hidden />
+        </button>
+        <button
+          type="button"
+          className="grid h-11 w-11 place-items-center rounded-md text-ink-soft opacity-60 transition hover:bg-danger/10 hover:text-danger group-hover:opacity-100"
+          aria-label={tr('tasks.deleteAria', { title: t.title })}
+          onClick={() => onDelete(t)}
+        >
+          <Trash2 className="h-4 w-4" aria-hidden />
+        </button>
+      </div>
     </motion.li>
   );
 }
@@ -133,26 +139,36 @@ export function TasksView() {
   const [mine, setMine] = useState(false);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Task | null>(null);
+  const [confirm, setConfirm] = useState<Confirm | null>(null);
+  const sharing = useSharing().available;
+  const today = useToday();
   const [form, setForm] = useState({ title: '', assigneeId: '', caseId: '', due: '' });
   const [shared, setShared] = useState(true);
   const [err, setErr] = useState('');
   const data = useData(async () => {
     const db = getDb();
-    return { tasks: db.tasks, cases: db.cases, members: await listMembers(), today: todayKey() };
+    return { tasks: db.tasks, cases: db.cases, courts: db.courts, members: await listMembers() };
   });
 
   if (!data) return <Loading label={tr('tasks.loading')} />;
-  const { cases, members, today } = data;
+  const { cases, courts, members } = data;
   const tasks = data.tasks.filter((t) => !mine || t.assigneeId === member.id);
   const order = (a: Task, b: Task) => Number(a.done) - Number(b.done) || (a.due ?? '9999').localeCompare(b.due ?? '9999');
   const lockedByCase = !!form.caseId && privateCaseIds({ cases }).has(form.caseId);
   const overdueCount = tasks.filter((t) => !t.done && t.due && t.due < today).length;
 
+  const isMember = (id: string) => members.some((m) => m.id === id);
+  // Brought from the device before sign-up, or held by someone who has left the chamber.
+  const unassigned = tasks.filter((t) => !isMember(t.assigneeId)).sort(order);
+
   const columns: { id: string; title: string; hint?: string; tone?: string; rows: Task[] }[] =
     view === 'person'
-      ? members
-          .filter((m) => !mine || m.id === member.id)
-          .map((m) => ({ id: m.id, title: m.name, hint: tr(`role.${m.role}`, undefined, m.role[0].toUpperCase() + m.role.slice(1)), rows: tasks.filter((t) => t.assigneeId === m.id).sort(order) }))
+      ? [
+          ...(unassigned.length ? [{ id: 'nobody', title: tr('tasks.notAssigned'), tone: 'text-bronze', rows: unassigned }] : []),
+          ...members
+            .filter((m) => !mine || m.id === member.id)
+            .map((m) => ({ id: m.id, title: m.name, hint: tr(`role.${m.role}`, undefined, m.role[0].toUpperCase() + m.role.slice(1)), rows: tasks.filter((t) => t.assigneeId === m.id).sort(order) })),
+        ]
       : (() => {
           const week = addDays(today, 7);
           const open = tasks.filter((t) => !t.done);
@@ -165,6 +181,23 @@ export function TasksView() {
           ].map((c) => ({ ...c, rows: [...c.rows].sort(order) }));
         })();
 
+  const askDelete = (t: Task) =>
+    setConfirm({
+      title: tr('tasks.deleteAsk'),
+      body: (
+        <>
+          <p className="font-medium text-ink">{t.title}</p>
+          <p>{tr(sharing && !isPrivateItem(t, { cases }) ? 'tasks.deleteAll' : 'tasks.deleteOwn')}</p>
+        </>
+      ),
+      confirm: tr('edit.delete'),
+      danger: true,
+      run: () => {
+        deleteTask(t.id);
+        toast.show(tr('tasks.deleted'));
+      },
+    });
+
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     try {
@@ -174,7 +207,7 @@ export function TasksView() {
       setErr('');
       toast.show(tr('tasks.added'));
     } catch (x) {
-      setErr((x as Error).message);
+      setErr(errorText(x, tr));
     }
   };
 
@@ -246,7 +279,7 @@ export function TasksView() {
                 <option value="">{tr('tasks.noCase')}</option>
                 {cases.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.title}
+                    {caseLabel(c, courts)}
                   </option>
                 ))}
               </select>
@@ -285,7 +318,7 @@ export function TasksView() {
               <ul className="space-y-2">
                 <AnimatePresence initial={false}>
                   {col.rows.map((t) => (
-                    <TaskItem key={t.id} t={t} today={today} cases={cases} members={members} showAssignee={view === 'due'} onMsg={toast.show} onEdit={setEditing} />
+                    <TaskItem key={t.id} t={t} today={today} cases={cases} members={members} showAssignee={view === 'due'} onMsg={toast.show} onEdit={setEditing} onDelete={askDelete} />
                   ))}
                 </AnimatePresence>
               </ul>
@@ -298,8 +331,10 @@ export function TasksView() {
         <TaskEditModal
           task={editing}
           cases={cases}
+          courts={courts}
           members={members}
           solo={solo}
+          me={member.id}
           onClose={() => setEditing(null)}
           onDone={(m) => {
             setEditing(null);
@@ -307,15 +342,18 @@ export function TasksView() {
           }}
         />
       )}
+      <ConfirmDialog c={confirm} onClose={() => setConfirm(null)} />
       {toast.node}
     </>
   );
 }
 
 /** Change a task's wording, assignee, case or due date. */
-function TaskEditModal({ task, cases, members, solo, onClose, onDone }: { task: Task; cases: Case[]; members: Member[]; solo: boolean; onClose: () => void; onDone: (m: string) => void }) {
+function TaskEditModal({ task, cases, courts, members, solo, me, onClose, onDone }: { task: Task; cases: Case[]; courts: Court[]; members: Member[]; solo: boolean; me: string; onClose: () => void; onDone: (m: string) => void }) {
   const { t } = useLang();
-  const [form, setForm] = useState({ title: task.title, assigneeId: task.assigneeId, caseId: task.caseId ?? '', due: task.due ?? '' });
+  /** Who has it now; '' when that is nobody in the chamber. On a solo practice it then becomes the lawyer's own. */
+  const holder = members.some((m) => m.id === task.assigneeId) ? task.assigneeId : '';
+  const [form, setForm] = useState({ title: task.title, assigneeId: holder || (solo ? me : ''), caseId: cases.find((c) => c.id === task.caseId)?.id ?? '', due: task.due ?? '' });
   const [shared, setShared] = useState(() => !isPrivateItem(task, { cases }));
   const { available } = useSharing();
   const lockedByCase = !!form.caseId && privateCaseIds({ cases }).has(form.caseId);
@@ -325,7 +363,7 @@ function TaskEditModal({ task, cases, members, solo, onClose, onDone }: { task: 
       title={t('edit.task.title', undefined, 'Edit task')}
       onClose={onClose}
       error={err}
-      onSubmit={() => attempt(() => updateTask(task.id, { ...form, ...(available && !lockedByCase ? { private: !shared } : {}) }), setErr, () => onDone(t('edit.task.saved', undefined, 'Task updated')))}
+      onSubmit={() => attempt(() => updateTask(task.id, { ...form, assigneeId: form.assigneeId || undefined, ...(available && !lockedByCase ? { private: !shared } : {}) }), setErr, () => onDone(t('edit.task.saved', undefined, 'Task updated')))}
     >
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label={t('edit.task.what', undefined, 'What needs doing')} className="sm:col-span-2">
@@ -334,6 +372,7 @@ function TaskEditModal({ task, cases, members, solo, onClose, onDone }: { task: 
         {!solo && (
           <Field label={t('edit.task.assignee', undefined, 'Assign to')}>
             <select className={inputCls} value={form.assigneeId} onChange={(e) => setForm({ ...form, assigneeId: e.target.value })}>
+              {!holder && <option value="">{t('tasks.notAssigned')}</option>}
               {members.map((m) => (
                 <option key={m.id} value={m.id}>
                   {m.name}
@@ -350,7 +389,7 @@ function TaskEditModal({ task, cases, members, solo, onClose, onDone }: { task: 
             <option value="">{t('edit.task.noCase', undefined, 'No case')}</option>
             {cases.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.title}
+                {caseLabel(c, courts)}
               </option>
             ))}
           </select>

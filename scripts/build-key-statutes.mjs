@@ -106,6 +106,53 @@ const NOISE = [
 ];
 /** An amendment note printed as its own line: "Clause (9AB) inserted through Finance Act, 2026." (the Sales Tax Act). */
 const NOTE = /^(?:\d{1,3}\s+)?(?:New |The |Earlier |After |Clause|Section|Sub-?section|Sub-?clause|Words?|Expression|Comma|Figures?|Proviso|Explanation|Para(?:graph)?)[^.]{0,160}\b(?:inserted|substituted|omitted|added|renumbered|re-numbered)\s+(?:through|by|vide)\b[^.]{0,80}\b(?:Act|Ordinance|Order)\b[^.]{0,40}\.?$/i;
+/** The last words before old wording is quoted: "The substituted section read as follows:". */
+const LEAD_IN = /\b(?:reads?\s+as|(?:was|were)\s+as|as)\s+(?:follows?|under)\b\W*$|\bread\W*$|\breproduced\s+(?:as\s+)?(?:below|under)\W*$/i;
+
+/**
+ * Laws whose official PDF prints what a section used to say in small type: at the foot of each page (the tax laws) or
+ * in "LEGAL REFERENCE" notes after each chapter (the Customs Act). `size` is the largest type those notes use; `to` is
+ * where the rule stops, since the Income Tax Ordinance's own schedules have rate tables in the same small type.
+ */
+const SMALL_PRINT = {
+  'income-tax-2001': { size: 9.4, to: /^THE FIRST SCHEDULE$/ },
+  'sales-tax-1990': { size: 6.9 },
+  'customs-1969': { size: 9.4, everywhere: true },
+};
+const FOOTNOTE_MARK = /^(?:\d{1,4}[a-z]?|\*)$/;
+const FOOTNOTE = /\b(?:inserted|substituted|omitted|added|deleted|re-?numbered|amended|corrected|expressions?|words?|figures?|commas?|semi-?colon|full stop|earlier|vide|remained effective)\b/i;
+
+/** The law's own lines, from pdfText's [text, type size, page] lines: without the footnotes that quote its old wording. */
+export function dropFootnotes(id, lines) {
+  const rule = SMALL_PRINT[id];
+  if (!rule) return lines.map(([text]) => text);
+  if (rule.everywhere) return lines.filter(([text, size]) => size > rule.size && !/^LEGAL REFERENCES?$/i.test(text)).map(([text]) => text);
+  // The heading itself, not the line of the contents page that names it.
+  const stop = rule.to ? lines.findLastIndex(([text, size]) => size > rule.size && rule.to.test(text)) : lines.length;
+  const out = [];
+  let open = false; // the page before ended inside a quotation
+  for (let from = 0; from < stop; ) {
+    let to = from;
+    while (to < stop && lines[to][2] === lines[from][2]) to++;
+    const page = lines.slice(from, to).filter(([text]) => text !== '..');
+    from = to;
+    // The run of small type that ends the page.
+    let foot = page.length;
+    while (foot > 0 && page[foot - 1][1] <= rule.size) foot--;
+    const run = page.slice(foot).map(([text]) => text);
+    const first = run.findIndex((text, i) => FOOTNOTE_MARK.test(text) && FOOTNOTE.test(`${run[i + 1]} ${run[i + 2]}`));
+    // Before the first footnote of the page: a footnote running on from the page before, or a table of the law itself
+    // in small type (the penalties of section 182), whose columns are narrow.
+    const head = (first < 0 ? run : run.slice(0, first)).filter((text) => !FOOTNOTE_MARK.test(text));
+    const runsOn = !head.length || head.some((text) => text.length >= 65) || (open && head.length < 20);
+    const cut = foot + (runsOn ? 0 : first < 0 ? run.length : first);
+    out.push(...page.slice(0, cut).map(([text]) => text));
+    const notes = page.slice(cut).map(([text]) => text);
+    open = notes.length > 0 && LEAD_IN.test(notes.at(-1));
+  }
+  return [...out, ...lines.slice(stop).map(([text]) => text)];
+}
+
 const isNoise = (line) => NOISE.some((re) => re.test(line.trim())) || NOTE.test(line.trim());
 /** A running page header such as "Sales Tax Act, 1990", repeated on every page. */
 const runningHeaders = (lines) => {
@@ -153,6 +200,19 @@ export function contents(lines, loose = false) {
   return { toc, start };
 }
 
+/** Every title on the contents pages by its number, however it is printed ("440 Mischief committed…", "[13-A.Tenant to be …"). */
+function contentsTitles(lines, start) {
+  const titles = new Map();
+  for (const [i, line] of lines.slice(0, start).entries()) {
+    const m = line.trim().match(/^\W{0,3}(\d{1,3})\s?-?\s?([A-Z]{0,4})\.?\s*([A-Z].*)$/);
+    if (!m) continue;
+    // The rest of a title that wrapped ("…on repairs under the orders of a" / "local authority.").
+    const more = /^[a-z]/.test(lines[i + 1] ?? '') && !/[.\]]$/.test(m[3]) ? ` ${lines[i + 1]}` : '';
+    titles.set(m[1] + m[2], cleanTitle(m[3] + more, true).replace(/\s*…+\s*\d+$|[\s.\]]+$/, ''));
+  }
+  return titles;
+}
+
 const key = (t) => t.toLowerCase().replace(/\[[^\]]*\]?/g, '').replace(/[^a-z]/g, '').slice(0, 14);
 /** The same with a bracketed amendment kept: "[Short title]. This Ordinance…" (the NAB Ordinance). */
 const keyKept = (t) => t.toLowerCase().replace(/[^a-z]/g, '').slice(0, 14);
@@ -179,6 +239,9 @@ function opens(line, next, entry) {
   return null;
 }
 
+/** Old wording quoted in a note: "The original section 133 read as follows:" / "133. Reference to High Court.- (1) …". */
+const quoted = (body, i) => LEAD_IN.test(`${body[i - 2] ?? ''} ${body[i - 1] ?? ''}`);
+
 /**
  * Where each contents entry starts in the body. Every line that could open an entry is a candidate; the answer is
  * the longest run of candidates in contents order and page order together. A footnote quoting a section's old
@@ -193,6 +256,7 @@ function chain(toc, body, margin = false) {
   const cands = [];
   for (const [k, entry] of toc.entries()) {
     for (const i of byNo.get(entry.no) ?? []) {
+      if (quoted(body, i)) continue;
       // Margin notes: the number alone opens the section; contents and page order keep lists out.
       const m = margin ? body[i].match(BODY_HEAD) : opens(body[i], body[i + 1], entry);
       if (m) cands.push({ k, entry, at: i, rest: m[2], len: 1, prev: -1 });
@@ -219,14 +283,15 @@ function chain(toc, body, margin = false) {
 export function splitSections(lines) {
   const strict = splitWith(lines, false);
   // Also read contents entries printed without a dot ('29A Provision regarding consumer loans' in the Income Tax
-  // Ordinance, among entries with one), and keep whichever reading finds more sections.
+  // Ordinance, among entries with one), and keep whichever reading
   const loose = splitWith(lines, true);
-  const best = loose.length > strict.length ? loose : strict;
+  // finds more sections; when both find the same, the one that found more of them by their contents entry.
+  const best = (loose.sections.length - strict.sections.length || strict.missed - loose.missed) > 0 ? loose.sections : strict.sections;
   // The Sindh and KP codes print each heading as a margin note beside a bare number ('1. (1) This Ordinance may be
   // called …' with 'Short title and' / 'commencement.' beside it). Read that way only when the headings were not found.
   const toc = contents(lines).toc;
   if (toc.length >= 5 && best.length < toc.length / 2) {
-    const margin = splitWith(lines, false, true);
+    const margin = splitWith(lines, false, true).sections;
     if (margin.length > best.length) return margin;
   }
   return best;
@@ -260,7 +325,7 @@ function dropMarginNotes(body, found) {
 
 function splitWith(lines, loose, margin = false) {
   const { toc, start } = contents(lines, loose);
-  if (start < 0 || toc.length < 3) return [];
+  if (start < 0 || toc.length < 3) return { sections: [], missed: 0 };
   const trimmed = lines.slice(start).map((l) => l.trim());
   const headers = runningHeaders(trimmed);
   const body = trimmed.filter((l) => l && !isNoise(l) && !headers.has(l));
@@ -278,14 +343,23 @@ function splitWith(lines, loose, margin = false) {
     if (!prev || !next) continue;
     const word = key(entry.title).slice(0, 6);
     const same = [];
+    const misprints = [];
     for (let i = prev.at + 1; i < next.at; i++) {
       const m = body[i].match(BODY_HEAD);
       if (m?.[1] === entry.no) same.push([i, m]);
+      // The number misprinted: "130. Drawing of lots" for section 131 of the Elections Act, "2IF. Remissions" in the ATA.
+      else if (m && key(entry.title).length >= 10 && key(m[2]).startsWith(key(entry.title))) misprints.push([i, m]);
+      // No dot, and a title too short to be sure of anywhere else: "(2K) Fund." in the PECA.
+      else if (!m && noDot(body[i])?.[1] === entry.no && letters(noDot(body[i])[2]) === letters(entry.title)) same.push([i, noDot(body[i])]);
     }
+    if (!same.length) same.push(...misprints);
     const byTitle = word.length >= 5 && same.find(([i, m]) => key(m[2] || body[i + 1] || '').startsWith(word));
     const pick = byTitle || (same.length === 1 ? same[0] : null);
     if (pick) found.push({ entry, at: pick[0], rest: pick[1][2], own: !byTitle && !!pick[1][2] });
   }
+  found.sort((a, b) => a.at - b.at);
+  const extra = missedSections(body, found, contentsTitles(lines, start));
+  found.push(...extra);
   found.sort((a, b) => a.at - b.at);
   // The schedules (the CPC's Orders and Rules, the Limitation Act's table of periods) follow the last section.
   const lastAt = found.at(-1)?.at ?? 0;
@@ -294,8 +368,9 @@ function splitWith(lines, loose, margin = false) {
   // paper): they are not part of that section.
   const formAt = schedAt > 0 ? -1 : body.findIndex((l, i) => i > lastAt && /^FORM[\s-]+[A-Z0-9]{1,3}\.?$/.test(l));
   const sectionsEnd = schedAt > 0 ? schedAt : formAt > 0 ? formAt : body.length;
-  const sections = found.map(({ entry, at, rest, own }, k) => {
+  const sections = found.map(({ entry, at, rest, own, missed }, k) => {
     const end = k + 1 < found.length ? found[k + 1].at : sectionsEnd;
+    if (missed) return { no: entry.no, ...ownHeading(joinLines(dropHeadings([rest, ...body.slice(at + 1, end)])).replace(LEAD, ''), entry.title) };
     const title = entry.title.replace(/[.:\s]+$/, '');
     const t = title.toLowerCase();
     const first = rest.toLowerCase().startsWith(t) ? rest.slice(t.length).replace(/^[\s.:\-—–]+/, '') : rest;
@@ -320,7 +395,58 @@ function splitWith(lines, loose, margin = false) {
     if (wrap) return { no: entry.no, title: `${title} ${wrap[1]}`, text: text.slice(wrap[0].length) };
     return { no: entry.no, ...leftoverHeading(heading, text) };
   });
-  return schedAt > 0 ? [...sections, ...splitSchedules(body.slice(schedAt))] : sections;
+  // A section the contents page itself says is gone ("Omitted by the Finance Act, 2021"), with nothing left of it in the
+  // body: listed with no text, so that a reader who looks for the number is told so.
+  for (const [k, entry] of toc.entries()) {
+    if (!/^\W*(?:omitted|repealed|deleted)\b|\bre-?numbered as\b|\bomitted\W*$/i.test(entry.title) || sections.some((x) => x.no === entry.no)) continue;
+    const before = sections.findLastIndex((x) => toc.slice(0, k).some((t) => t.no === x.no));
+    if (before >= 0) sections.splice(before + 1, 0, { no: entry.no, title: entry.title.replace(/^[*\]\s]+|\s\d{1,3}$|[.:\s]+$/g, ''), text: '' });
+  }
+  return { sections: schedAt > 0 ? [...sections, ...splitSchedules(body.slice(schedAt))] : sections, missed: extra.length };
+}
+
+/**
+ * Sections the contents page leaves out, or prints without a dot, so that nothing looked for them and their text ran on
+ * under the section before ("440. Mischief committed after preparation…" inside section 439 of the PPC): a line that
+ * opens with a number falling between those of the two sections around it. Taken only when it is the one line with that
+ * number there, and not old wording quoted in a note.
+ */
+function missedSections(body, found, titles) {
+  const missed = [];
+  for (const [k, prev] of found.entries()) {
+    const next = found[k + 1];
+    if (!next) break;
+    const at = new Map();
+    for (let i = prev.at + 1; i < next.at; i++) {
+      const m = body[i].match(BODY_HEAD);
+      if (!m || !after(m[1], prev.entry.no) || !after(next.entry.no, m[1]) || !/^[[("“]*[A-Z(]/.test(m[2] || body[i + 1]) || quoted(body, i)) continue;
+      at.set(m[1], [...(at.get(m[1]) ?? []), { at: i, rest: m[2] }]);
+    }
+    let last = prev;
+    for (const [no, places] of at) {
+      if (places.length > 1 || !after(no, last.entry.no)) continue;
+      // Two entries run together on the contents page ("Interest when time fixed 353 Rate of interest").
+      const joined = last.entry.title.match(new RegExp(`^(.*?)\\s*${no}(?:\\s+([A-Z].*))?$`));
+      if (joined) last.entry.title = joined[1];
+      last = { entry: { no, title: joined?.[2] ?? titles.get(no) ?? '' }, missed: true, ...places[0] };
+      missed.push(last);
+    }
+  }
+  return missed;
+}
+
+/**
+ * The heading printed at the start of a section's text ("Removal of doubts.– Notwithstanding …"), or the one the
+ * contents page gives. With neither, its opening words stand in for a title, since the law itself gives it none.
+ */
+function ownHeading(text, title) {
+  const m = text.match(/^[[\s]*([A-Z][^.\n]{2,200}?)\]?\.(?:\]?\s*[-–—]+\]?\s*|\]?\s+|$)/);
+  const lead = m?.[1].replace(/[[\]]/g, '').replace(/\s+/g, ' ').trim() ?? '';
+  const verb = /\b(?:shall|may|is|are|was|were|has|have|had|means|includes|will|can|must)\b/i;
+  const ended = m && (/[-–—]/.test(m[0].slice(m[1].length)) || !verb.test(lead));
+  const same = title.length >= 8 && letters(lead).startsWith(letters(title).slice(0, 12));
+  if (lead && (same || (ended && lead.length <= 120))) return { title: same && letters(lead) === letters(title) ? title : lead, text: text.slice(m[0].length) };
+  return { title: title || `${text.replace(/^\(1\)\s*|[[\]]/g, '').split(/\s+/).slice(0, 9).join(' ').replace(/[,;:.]$/, '')}…`, text };
 }
 
 /**
@@ -368,10 +494,12 @@ const WRAPPED = /^([a-z][^.\n(]{0,80}?)\.\s?[–—-]+\s*/;
  *  happens to start "Chapter shall apply to all arbitrations" (the Arbitration Act, s.26) or "Part of the land". */
 const HEADING_LINE = /^(?:(?:CHAPTER|PART|SCHEDULE)\b|(?:Chapter|Part|Schedule)\s+(?:[IVXLCDM]+|\d+[A-Z]?)(?=[\s.:—–-]|$))/;
 const LEAD = /^(?:_{2,}\s*\d{0,3}\s*|[⸺—–-]+\s*)+/;
-const ORDINAL = { FIRST: 1, SECOND: 2, THIRD: 3, FOURTH: 4, FIFTH: 5, SIXTH: 6, SEVENTH: 7, EIGHTH: 8, NINTH: 9 };
-const ROMAN = { I: 1, II: 2, III: 3, IV: 4, V: 5, VI: 6, VII: 7, VIII: 8, IX: 9 };
-// "THE SECOND SCHEDULE", "SCHEDULE II", and with an amendment bracket "[SCHEDULE 1" (the Stamp Act's duties).
-const SCHEDULE = /^\[?(?:THE\s+)?(?:(FIRST|SECOND|THIRD|FOURTH|FIFTH|SIXTH|SEVENTH|EIGHTH|NINTH)\s+)?SCHEDULE(?:\s*[–\-—]?\s*([IVX]+|\d{1,2}))?\b\.?$/i;
+const ORDINALS = ['FIRST', 'SECOND', 'THIRD', 'FOURTH', 'FIFTH', 'SIXTH', 'SEVENTH', 'EIGHTH', 'NINTH', 'TENTH', 'ELEVENTH', 'TWELFTH', 'THIRTEENTH', 'FOURTEENTH', 'FIFTEENTH'];
+const ORDINAL = Object.fromEntries(ORDINALS.map((word, i) => [word, i + 1]));
+const ROMAN = Object.fromEntries(['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV'].map((n, i) => [n, i + 1]));
+// "THE SECOND SCHEDULE", "SCHEDULE II", and with an amendment bracket or quote mark: "[SCHEDULE 1" (the Stamp Act's
+// duties), "[THE SEVENTH SCHEDULE]" (the Income Tax Ordinance).
+const SCHEDULE = new RegExp(String.raw`^[\["“]{0,2}(?:THE\s+)?(?:(${ORDINALS.join('|')})\s+)?SCHEDULE(?:\s*[–\-—]?\s*([IVX]+|\d{1,2}))?\b\.?[\]"”]{0,2}$`, 'i');
 const CONTD = /contd/i;
 const ORDER = /^ORDER\s+([IVXL]+[A-Z]?)\.?$/;
 /** The CPC's forms: "APPENDIX A" then "PLEADINGS". */
@@ -386,8 +514,10 @@ export function splitSchedules(lines) {
   let cur = null;
   let last = 0;
   for (const [i, line] of lines.entries()) {
-    // A heading is in capitals; "Fifth Schedule" in a table cell (the Companies Act's classification) is text.
-    const s = !CONTD.test(line) && line === line.toUpperCase() && line.match(SCHEDULE);
+    // A heading is in capitals; "Fifth Schedule" in a table cell (the Companies Act's classification) is text. An
+    // inserted one may not be: "[The Fifteenth Schedule" above "[See section 114C]" (the Income Tax Ordinance).
+    const capitals = line === line.toUpperCase() || (/^\[The /.test(line) && /^[[(]See section/i.test(lines[i + 1] ?? ''));
+    const s = !CONTD.test(line) && capitals && line.match(SCHEDULE);
     const o = line.match(ORDER);
     const a = line.match(APPENDIX);
     const named = s && (ORDINAL[(s[1] ?? '').toUpperCase()] ?? ROMAN[(s[2] ?? '').toUpperCase()] ?? (Number(s[2]) || 0));
@@ -410,10 +540,11 @@ export function splitSchedules(lines) {
       else cur.lines.push(line);
     }
   }
-  // A schedule heading with nothing under it but Orders is only a divider.
+  // A schedule heading with nothing under it but Orders is only a divider; "[***]" stands for one that was omitted.
   return parts
     .map((p) => ({ no: p.no, title: p.title, text: joinLines(p.lines.filter((l) => !(CONTD.test(l) && SCHEDULE.test(l.replace(/[.\s—–-]*contd\.?/i, ''))))) }))
-    .filter((p) => p.text.length > 40);
+    .map((p) => (p.text.length <= 40 && /^\[?\*{3}/.test(p.text) ? { ...p, title: p.title.replace(/: .*/, ': [omitted]'), text: '[Omitted]' } : p))
+    .filter((p) => (p.text.length > 40 || p.text === '[Omitted]') && !/^dated\b/.test(p.text)); // "dated …": the end of the footnote that says it was omitted
 }
 
 /** Re-flow PDF lines into paragraphs: a new paragraph at "(1)", "(a)", "1. " (a rule), "Explanation", "Illustration", "Provided". */
@@ -429,18 +560,29 @@ export function fixDigits(lines) {
 /**
  * Heading numbers the official PDFs print in odd ways, put in the usual "[245A. Title" form: a hyphen or space before
  * the letter ("[245-A.", "462 I.", "11-I."), a space before the dot ("[3DD ."), a comma for the dot ("[185, Appellate",
- * "[26A, Punishment"), and "{", "*" or "[ " in front ("{187.", "*59.", "[ 478."). Line starts only, and a section is
- * still taken only where its number and title fit the contents, so a line of text that happens to look like this is
- * not read as a heading.
+ * "[26A, Punishment"), and "{", "*" or "[ " in front ("{187.", "*59.", "[ 478."). Also a second bracket or a quote mark
+ * ("[(14A. Provision", '["21-A. All appeals', '["22". Final order'), and no dot at all before the text of an inserted
+ * section ("[5 (1) When the", "[5-A Notwithstanding", "[4AB] Subject to", "[232" above its heading). Line starts only, and
+ * a section is still taken only where its number and title fit the contents, so a line of text that happens to look like
+ * this is not read as a heading. "[(3A). If the" is a sub-section, and stays as it is.
  */
 export function fixHeadings(lines) {
-  return fixDigits(lines).map((l) =>
+  return fixDigits(lines).map((l, i, all) =>
     l
       .replace(/^(\s*)[{*]\s*(?=\d)/, "$1[")
       .replace(/^(\s*)\[\s+(?=\d)/, "$1[")
       .replace(/^(\s*\[?\d{1,3})[-\s]([A-Z]{1,4})\s?\.(?=\s|$)/, "$1$2.")
       .replace(/^(\s*\[?\d{1,3}[A-Z]{0,4})\s+\.(?=\s|$)/, "$1.")
-      .replace(/^(\s*\[?\d{1,3}[A-Z]{0,4}),\s+(?=[A-Z])/, "$1. "),
+      .replace(/^(\s*\[?\d{1,3}[A-Z]{0,4}),\s+(?=[A-Z])/, "$1. ")
+      .replace(/^(\s*\[)\((\d{1,3}[A-Z]{0,3})\.\s*(?=[A-Z])/, "$1$2. ")
+      .replace(/^(\s*\[)\((\d{1,3}[A-Z]{0,3})\)\.\s*(?=[A-Z][^.]*\.[-–—])/, "$1$2. ")
+      .replace(/^(\s*\[)["“](\d{1,3})[-.]?([A-Z]{0,3})["”]?\.?\s*(?=\(1\)|[A-Z])/, "$1$2$3. ")
+      .replace(/^(\s*\[\d{1,3})[-.]?([A-Z]{0,3})\s?(?=\(1\)\s?[A-Z])/, "$1$2. ")
+      .replace(/^(\s*\[\d{1,3})-([A-Z]{1,2})\s(?=[A-Z])/, "$1$2. ")
+      .replace(/^(\s*\[\d{1,3}[A-Z]{2,3})\]\s(?=[A-Z])/, "$1. ")
+      .replace(/^(\s*\[?\d{1,3}[A-Z]{1,2})\s(?=Omitted\.\]?$)/, "$1. ")
+      // The heading follows, after a footnote mark on its own line perhaps.
+      .replace(/^(\s*\[\d{1,3}[A-Z]{0,4})$/, /^(?:\d{1,3} )?\[[A-Z][a-z]/.test(`${all[i + 1]} ${all[i + 2]}`) ? "$1." : "$1"),
   );
 }
 
@@ -471,7 +613,7 @@ async function main() {
   for (const s of KEY_STATUTES) {
     const pdf = path.join(cache, `${s.id}.pdf`);
     await download(s.pdf, pdf);
-    const text = fixHeadings(await pdfText(pdf, getDocument));
+    const text = fixHeadings(dropFootnotes(s.id, await pdfText(pdf, getDocument, { sized: true })));
     const sections = splitSections(text);
     const toc = [contents(text), contents(text, true)].sort((a, b) => b.toc.length - a.toc.length)[0].toc;
     // A short law (the Prevention of Corruption Act has 9 sections) passes when most of its contents were found.

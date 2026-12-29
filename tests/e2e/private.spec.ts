@@ -98,6 +98,7 @@ test('Dashboard: the schedule toggle filters today’s hearings; a private case 
   await page.getByRole('button', { name: 'Add case' }).click();
   const dialog = page.getByRole('dialog', { name: 'Add case' });
   await dialog.getByLabel('Case title').fill('Confidential v. Someone');
+  await dialog.getByLabel('Court').selectOption('lhc');
   const today = await page.evaluate(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(new Date()));
   await dialog.getByLabel('Next hearing').fill(today);
   await dialog.getByRole('switch', { name: 'Share with chamber' }).uncheck();

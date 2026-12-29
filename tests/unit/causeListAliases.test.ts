@@ -64,6 +64,21 @@ const MATCHES: [string, string][] = [
   ['Habeas Corpus Petition 2/2026', 'Habeas Corpus 2/2026'],
   ['Illegal Dispossession 6/2026', 'Illegal Dispossesion Act 6/2026'],
   ['Cr. Revision 5/2026', 'Criminal Revision Application 5/2026'],
+  // Supreme Court: criminal leave petitions, jail petitions and reviews
+  ['Crl. P. 123/2026', 'Crl.P.L.A. 123/2026'],
+  ['Criminal Petition 123/2026', 'Crl.P.L.A. 123/2026'],
+  ['Cr. P. 123/2026', 'Crl.P.L.A. 123/2026'],
+  ['Jail Petition 45/2026', 'J.P. 45/2026'],
+  ['Civil Review Petition 5/2026', 'C.R.P. 5/2026'],
+  ['Criminal Review Petition 5/2026', 'Crl.R.P. 5/2026'],
+  // Lahore writes a note in brackets after the type
+  ['Crl. Org. 52638/2020', 'Criminal Original (Writ) 52638/2020'],
+  ['Crl. Org. 52638/2020', 'Criminal Original 52638/2020'],
+  ['ITR 56255/2023', 'ITR (Income Tax Reference) 56255/2023'],
+  ['I.T.R. 48/2013', 'Income Tax Reference 48/2013'],
+  ['STR 63880/2023', 'STR (Sales Tax Reference) 63880/2023'],
+  ['ICA 77563/2017', 'I.C.A (Civil) 77563/2017'],
+  ['COC 12/2026', 'Contempt of Court 12/2026'],
   // types the table does not know still match when both sides write them the same way
   ['Murder Trial 15/2026', 'Murder Trial 15/2026'],
 ];
@@ -102,6 +117,14 @@ const APART: [string, string][] = [
   // short aliases only count as whole words: "Misc." is not "S.C.", "Lamba" is not "B.A."
   ['Misc. 1201/2025', 'PPC 1201/2025'],
   ['Lamba 4948/2026', 'Criminal Bail Application 4948/2026'],
+  // civil and criminal reviews are separate series, and neither is a rent petition or a criminal petition
+  ['C.R.P. 5/2026', 'Crl.R.P. 5/2026'],
+  ['C.R.P. 5/2026', 'Rent Petition 5/2026'],
+  ['C.R.P. 5/2026', 'Crl.P.L.A. 5/2026'],
+  ['C.P.L.A. 5/2026', 'Crl.P.L.A. 5/2026'],
+  ['Crl. Appeal 45/2026', 'J.P. 45/2026'],
+  // where the court puts the type itself in brackets, the bracket still decides
+  ['Bail Cancellation 88/2026', 'Cr.M(BA) 88/2026'],
   // the existing families keep apart
   ['W.P. 30112/2026', 'Criminal Bail Application 30112/2026'],
   ['C.P. 902/2026', 'Criminal Petition U/S 22-A 902/2026'],

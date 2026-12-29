@@ -21,6 +21,9 @@ const push = vi.hoisted(() => vi.fn());
 vi.mock('../../src/lib/cloud/client', () => ({
   cloudEnabled: true,
   supabase: () => ({ auth }),
+  storedLogin: () => null,
+  liveUserId: async () => null,
+  dropStoredLogin: () => {},
   friendlyError: (e: unknown) => (e as { message?: string })?.message ?? String(e),
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));

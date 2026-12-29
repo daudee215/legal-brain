@@ -6,7 +6,7 @@ import { formatDate } from '../../lib/dates';
 import { useLang } from '../../lib/i18n';
 import { loadStatuteIndex, searchStatuteIndex, type IndexedStatute, type IndexSource, type StatuteIndex } from '../../lib/statuteIndex';
 import type { Jurisdiction } from '../../types';
-import { fuseRanks } from '../../lib/semantic/vectors';
+import { blendResults } from '../../lib/semantic/vectors';
 import { MeaningBadge, useSmartCached, useSmartHits } from '../search/SmartSearch';
 import { Badge, btn, EmptyState, inputCls } from '../ui';
 import { Loading } from '../ui/Loading';
@@ -75,14 +75,25 @@ export function OfficialIndex({ query, jurisdiction, smart = false, onSearching 
   const { t } = useLang();
   const [idx, setIdx] = useState<StatuteIndex | null>(null);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [kind, setKind] = useState('');
   const [shown, setShown] = useState(PAGE);
 
   useEffect(() => {
+    let live = true;
+    setFailed(false);
     loadStatuteIndex()
-      .then(setIdx)
-      .catch(() => setFailed(true));
-  }, []);
+      .then((i) => live && setIdx(i))
+      .catch(() => live && setFailed(true));
+    return () => {
+      live = false;
+    };
+  }, [attempt]);
+  const tryAgain = (
+    <button type="button" className={btn.ghost} onClick={() => setAttempt((n) => n + 1)}>
+      {t('laws.tryAgain')}
+    </button>
+  );
   useEffect(() => setShown(PAGE), [query, jurisdiction, kind]);
 
   // Islamabad laws are federal laws on the Pakistan Code
@@ -95,23 +106,22 @@ export function OfficialIndex({ query, jurisdiction, smart = false, onSearching 
   // Smart search: ranked by meaning, blended with the keyword matches. Off, but with the model already on this
   // device, a search with almost no keyword matches gets a few laws close in meaning added at the end.
   const smartCached = useSmartCached();
-  // the keyword index only knows English letters and numbers: an Urdu query matches nothing by words (it would
-  // otherwise "match" every law, as if the box were empty)
-  const byWordsRows = useMemo(() => (query.trim() && !/[a-z0-9]/i.test(query) ? [] : keywordRows), [query, keywordRows]);
-  const auto = !smart && smartCached && byWordsRows.length < 3;
-  const { hits, searching } = useSmartHits('statutes', query, smart ? 'on' : auto ? 'auto' : 'off', 200);
+  const auto = !smart && smartCached && keywordRows.length < 3;
+  // the whole ranking, so the province and type filters below still leave the closest laws among those left
+  const { hits, searching } = useSmartHits('statutes', query, smart ? 'on' : auto ? 'auto' : 'off', Infinity);
   useEffect(() => onSearching?.(searching), [searching, onSearching]);
   const { rows, onlyMeaning } = useMemo(() => {
     if (!idx || !hits) return { rows: keywordRows, onlyMeaning: new Set<string>() };
     const byId = new Map(idx.laws.filter((l) => (!province || l.province === province) && (!kind || l.kind === kind)).map((l) => [l.id, l] as const));
-    const byMeaning = hits.filter((h) => byId.has(h.id)).map((h) => h.id);
-    const byWords = new Set(byWordsRows.map((l) => l.id));
+    const byMeaning = hits.filter((h) => byId.has(h.id)).slice(0, 60).map((h) => h.id);
+    const byWords = new Set(keywordRows.map((l) => l.id));
     const only = new Set(byMeaning.filter((id) => !byWords.has(id)));
-    if (!smart) return { rows: [...byWordsRows, ...byMeaning.filter((id) => only.has(id)).slice(0, 10).map((id) => byId.get(id)!)], onlyMeaning: only };
-    const order = fuseRanks([byMeaning.slice(0, 60), byWordsRows.slice(0, 60).map((l) => l.id)]);
+    if (!smart) return { rows: [...keywordRows, ...byMeaning.filter((id) => only.has(id)).slice(0, 10).map((id) => byId.get(id)!)], onlyMeaning: only };
+    const order = blendResults(byMeaning, keywordRows.map((l) => l.id), 60);
     return { rows: order.map((id) => byId.get(id)!), onlyMeaning: only };
-  }, [idx, hits, keywordRows, byWordsRows, province, kind, smart]);
+  }, [idx, hits, keywordRows, province, kind, smart]);
   const sources = idx ? idx.sources.filter((s) => !province || s.province === province) : [];
+  const lost = sources.filter((s) => idx?.failed.includes(s.id));
   const total = idx ? (province ? idx.laws.filter((l) => l.province === province).length : idx.laws.length) : 0;
 
   return (
@@ -123,7 +133,7 @@ export function OfficialIndex({ query, jurisdiction, smart = false, onSearching 
       <p className="mt-1 text-sm text-ink-soft">{t('laws.indexNote')}</p>
       {failed ? (
         <div className="mt-4">
-          <EmptyState title={t('laws.loadFailedTitle')} body={t('laws.loadFailedBody')} />
+          <EmptyState title={t('laws.loadFailedTitle')} body={t('laws.loadFailedBody')} action={tryAgain} />
         </div>
       ) : !idx ? (
         <Loading label={t('laws.loading')} />
@@ -131,10 +141,18 @@ export function OfficialIndex({ query, jurisdiction, smart = false, onSearching 
         <>
           <ul aria-label={t('laws.sourcesAria')} className="mt-3 space-y-0.5 text-xs text-ink-soft">
             {jurisdiction === 'ICT' && <li>{t('laws.ictNote')}</li>}
-            {sources.map((s) => (
-              <SourceLine key={s.id} s={s} />
-            ))}
+            {sources
+              .filter((s) => !lost.includes(s))
+              .map((s) => (
+                <SourceLine key={s.id} s={s} />
+              ))}
           </ul>
+          {lost.length > 0 && (
+            <div role="alert" className="mt-3 flex flex-wrap items-center gap-3 text-sm">
+              <p>{t('laws.sourceFailed', { names: lost.map((s) => s.name).join(', ') })}</p>
+              {tryAgain}
+            </div>
+          )}
           <div className="mb-2 mt-4 flex flex-wrap items-center justify-between gap-3">
             <p className="text-xs text-ink-soft" aria-live="polite">
               {rows.length === 1 ? t('laws.countOne') : t('laws.count', { n: fmt(rows.length) })}

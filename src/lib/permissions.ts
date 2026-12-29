@@ -27,8 +27,11 @@ export const ALL_ACTIONS: Action[] = [
   'studio',
 ];
 
-/** Things only the senior advocate can ever hold: nobody can lock the senior out of running the chamber. */
-export const SENIOR_ONLY: Action[] = ['chamber.manage', 'studio'];
+/**
+ * Things only the senior advocate can ever hold: nobody can lock the senior out of running the chamber, and the server
+ * keeps the fees where only seniors can read them (a tick given earlier would show empty fee pages, so it counts for nothing).
+ */
+export const SENIOR_ONLY: Action[] = ['chamber.manage', 'studio', 'billing'];
 
 export const DEFAULT_ACCESS: Record<Role, Action[]> = {
   senior: ALL_ACTIONS,
@@ -71,7 +74,7 @@ export const ACTION_LABEL: Record<Action, { title: string; hint: string }> = {
   assistant: { title: 'AI assistant', hint: 'Ask questions with citations' },
   'documents.upload': { title: 'Upload documents', hint: 'Add pleadings, orders and evidence' },
   'diary.write': { title: 'Write in the diary', hint: 'Hearing notes and client reminders' },
-  billing: { title: 'See fees and billing', hint: 'Fee ledgers, expenses, receipts' },
+  billing: { title: 'See fees and billing', hint: 'Fee ledgers, expenses, receipts. Senior only, cannot be granted' },
   library: { title: 'Law books shelf', hint: 'Use the private law-book library' },
   precedents: { title: 'Precedent bank', hint: 'Saved citations and principles' },
   'team.view': { title: 'See the chamber team page', hint: 'Who is in the chamber and their roles' },

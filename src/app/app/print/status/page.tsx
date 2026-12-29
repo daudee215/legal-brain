@@ -6,7 +6,8 @@ import { useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import { btn, EmptyState } from '../../../../components/ui';
 import { Loading } from '../../../../components/ui/Loading';
-import { formatPk, formatTime, todayKey } from '../../../../lib/dates';
+import { formatPk, formatTime, pktDateKey, todayKey } from '../../../../lib/dates';
+import { isClosed } from '../../../../lib/nextHearing';
 import { getCase, getChamber, getClient, getCourt, getFeeLedger } from '../../../../lib/repo';
 import { useData } from '../../../../lib/useData';
 import type { CaseStatus } from '../../../../types';
@@ -92,6 +93,8 @@ function Sheet({ id }: { id: string }) {
   const t = T[lang];
   const ur = lang === 'ur';
   const d = (iso: string) => (ur ? urDate(iso) : formatPk(iso));
+  // A decided or disposed case is not coming up, whatever date it still holds.
+  const next = isClosed(c) && pktDateKey(c.nextHearing ?? '') >= todayKey() ? undefined : c.nextHearing;
   const hearings = [...c.hearings].sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 8);
   const rows: [string, React.ReactNode][] = [
     [t.client, client?.name ?? '—'],
@@ -101,7 +104,7 @@ function Sheet({ id }: { id: string }) {
     [t.judge, c.judge],
     [t.stage, c.stage],
     [t.status, t.status_[c.status]],
-    [t.next, c.nextHearing ? `${d(c.nextHearing)}${c.nextHearing.includes('T') ? ` · ${formatTime(c.nextHearing)}` : ''}` : t.notFixed],
+    [t.next, next ? `${d(next)}${next.includes('T') ? ` · ${formatTime(next)}` : ''}` : t.notFixed],
     [t.date, d(todayKey())],
   ];
 
@@ -110,7 +113,7 @@ function Sheet({ id }: { id: string }) {
       <style>{`@media print { @page { size: A4; margin: 16mm; } .status-sheet { padding: 0 !important; } }`}</style>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3 print:hidden">
         <Link href={`/app/case/?id=${c.id}`} className="inline-flex items-center gap-1 text-sm text-ink-soft hover:text-ink">
-          <ArrowLeft className="h-4 w-4" /> {T.en.back}
+          <ArrowLeft className="h-4 w-4 rtl:rotate-180" /> {T.en.back}
         </Link>
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex gap-1 rounded-xl border border-line bg-paper p-1" role="group" aria-label="Language">

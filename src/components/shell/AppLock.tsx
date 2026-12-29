@@ -2,8 +2,10 @@
 
 import { motion, useReducedMotion } from 'framer-motion';
 import { Delete } from 'lucide-react';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
+  LOCKED_EVENT,
   LOCK_CHANGE_EVENT,
   LOCK_KEY,
   LOCK_NOW_EVENT,
@@ -24,12 +26,44 @@ const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayout
 const INACTIVITY_CHECK_MS = 10_000;
 
 /**
- * Guards the app on this device. While the lock is on and engaged, only the unlock screen is
- * rendered: `children` are not mounted at all, so no client data sits in the page.
+ * Makes everything on the page except the unlock screen invisible and unusable (dialogs and other parts that sit outside
+ * the app's own element too), and returns the undo.
+ */
+function coverPage(): () => void {
+  const covered = new Map<HTMLElement, string>();
+  const cover = () => {
+    for (const el of document.body.children) {
+      if (!(el instanceof HTMLElement) || covered.has(el) || el.dataset.appLock !== undefined) continue;
+      covered.set(el, el.style.visibility);
+      el.style.visibility = 'hidden';
+      el.setAttribute('inert', '');
+    }
+  };
+  cover();
+  const added = new MutationObserver(cover);
+  added.observe(document.body, { childList: true });
+  return () => {
+    added.disconnect();
+    for (const [el, visibility] of covered) {
+      el.style.visibility = visibility;
+      el.removeAttribute('inert');
+    }
+  };
+}
+
+/**
+ * Guards the app on this device.
+ * - Opened with the lock on ('cold'): only the unlock screen is rendered. `children` are not mounted at all, so no client
+ *   data sits in the page.
+ * - Locked while in use ('warm'): the page stays mounted behind the unlock screen, hidden and unusable, so what was being
+ *   typed or scanned is still there after the PIN.
  */
 export function AppLock({ children }: { children: React.ReactNode }) {
   const [enabled, setEnabled] = useState(false);
-  const [locked, setLocked] = useState(false);
+  const [locked, setLocked] = useState<false | 'cold' | 'warm'>(false);
+  /** Changes when the person signs out from the lock screen: the page starts afresh, without what they had typed. */
+  const [visit, setVisit] = useState(0);
+  const focused = useRef<Element | null>(null);
   const minutes = useRef(5);
   const lastActive = useRef<number | null>(null);
   const hiddenAt = useRef<number | null>(null);
@@ -40,8 +74,18 @@ export function AppLock({ children }: { children: React.ReactNode }) {
     minutes.current = getAutoLockMinutes();
     lastActive.current = Date.now();
     setEnabled(on);
-    setLocked(on);
+    setLocked(on ? 'cold' : false);
   }, []);
+
+  useIsoLayoutEffect(() => {
+    if (locked !== 'warm') return;
+    const uncover = coverPage();
+    return () => {
+      uncover();
+      if (focused.current instanceof HTMLElement && focused.current.isConnected) focused.current.focus();
+      focused.current = null;
+    };
+  }, [locked]);
 
   // The settings dialog (or another tab) changed the lock.
   useEffect(() => {
@@ -70,6 +114,11 @@ export function AppLock({ children }: { children: React.ReactNode }) {
     const touch = () => {
       lastActive.current = Date.now();
     };
+    const lock = () => {
+      focused.current = document.activeElement;
+      setLocked('warm');
+      window.dispatchEvent(new Event(LOCKED_EVENT));
+    };
     const onVisibility = () => {
       const now = Date.now();
       if (document.visibilityState === 'hidden') {
@@ -78,33 +127,37 @@ export function AppLock({ children }: { children: React.ReactNode }) {
       }
       const away = hiddenAt.current;
       hiddenAt.current = null;
-      if (away !== null && shouldLock({ now, lastActiveAt: lastActive.current, hiddenAt: away, autoLockMinutes: minutes.current })) setLocked(true);
+      if (away !== null && shouldLock({ now, lastActiveAt: lastActive.current, hiddenAt: away, autoLockMinutes: minutes.current })) lock();
       else lastActive.current = now;
     };
     const idle = window.setInterval(() => {
       if (document.visibilityState === 'hidden') return;
-      if (shouldLock({ now: Date.now(), lastActiveAt: lastActive.current, hiddenAt: null, autoLockMinutes: minutes.current })) setLocked(true);
+      if (shouldLock({ now: Date.now(), lastActiveAt: lastActive.current, hiddenAt: null, autoLockMinutes: minutes.current })) lock();
     }, INACTIVITY_CHECK_MS);
-    const lockNow = () => setLocked(true);
     const events = ['pointerdown', 'keydown', 'touchstart', 'wheel', 'scroll'] as const;
     for (const ev of events) window.addEventListener(ev, touch, { passive: true, capture: true });
     document.addEventListener('visibilitychange', onVisibility);
-    window.addEventListener(LOCK_NOW_EVENT, lockNow);
+    window.addEventListener(LOCK_NOW_EVENT, lock);
     return () => {
       for (const ev of events) window.removeEventListener(ev, touch, { capture: true });
       document.removeEventListener('visibilitychange', onVisibility);
-      window.removeEventListener(LOCK_NOW_EVENT, lockNow);
+      window.removeEventListener(LOCK_NOW_EVENT, lock);
       window.clearInterval(idle);
     };
   }, [enabled, locked]);
 
-  if (enabled && locked) return <UnlockScreen onUnlock={() => setLocked(false)} />;
-  return <>{children}</>;
+  const closed = enabled && locked;
+  return (
+    <>
+      {closed !== 'cold' && <Fragment key={visit}>{children}</Fragment>}
+      {closed && createPortal(<UnlockScreen onUnlock={() => setLocked(false)} onSignedOut={() => setVisit((v) => v + 1)} />, document.body)}
+    </>
+  );
 }
 
 const PAD: (string | null)[] = ['1', '2', '3', '4', '5', '6', '7', '8', '9', null, '0', 'del'];
 
-function UnlockScreen({ onUnlock }: { onUnlock: () => void }) {
+function UnlockScreen({ onUnlock, onSignedOut }: { onUnlock: () => void; onSignedOut: () => void }) {
   const { t } = useLang();
   const cloud = useCloud();
   const reduce = useReducedMotion();
@@ -178,9 +231,10 @@ function UnlockScreen({ onUnlock }: { onUnlock: () => void }) {
     setDigits(digitsRef.current);
   }, [forgot]);
 
-  // Keyboard digits work too.
+  // Keyboard digits work too. The page behind must not hear the keys: Escape would close its form, Ctrl+K open its search.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      e.stopImmediatePropagation();
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (/^\d$/.test(e.key)) {
         e.preventDefault();
@@ -190,8 +244,8 @@ function UnlockScreen({ onUnlock }: { onUnlock: () => void }) {
         back();
       }
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
   }, [press, back]);
 
   const confirmForgot = async () => {
@@ -203,6 +257,7 @@ function UnlockScreen({ onUnlock }: { onUnlock: () => void }) {
     setWorking(true);
     try {
       await cloud.signOut();
+      onSignedOut();
       clearLock();
     } catch {
       setSignOutError(true);
@@ -213,7 +268,7 @@ function UnlockScreen({ onUnlock }: { onUnlock: () => void }) {
   const message = waiting ? t('lock.wait', { s: waitLeft }) : wrong ? t('lock.wrong') : '';
 
   return (
-    <div role="dialog" aria-modal="true" aria-label={t('lock.screen')} className="fixed inset-0 z-[100] overflow-y-auto bg-night text-ivory">
+    <div data-app-lock="" role="dialog" aria-modal="true" aria-label={t('lock.screen')} className="pointer-events-auto fixed inset-0 z-[100] overflow-y-auto bg-night text-ivory">
       <div className="mx-auto flex min-h-dvh w-full max-w-xs flex-col items-center justify-center gap-5 px-5 py-8">
         <Logo light />
         <div className="text-center">
@@ -232,7 +287,7 @@ function UnlockScreen({ onUnlock }: { onUnlock: () => void }) {
               </p>
             )}
             <div className="flex flex-col gap-2">
-              <button type="button" className={`${btn.primary} !bg-danger !text-ivory h-12`} disabled={working} onClick={() => void confirmForgot()}>
+              <button type="button" className={`${btn.primary} !bg-danger !text-ivory dark:!text-paper h-12`} disabled={working} onClick={() => void confirmForgot()}>
                 {t(isCloud ? 'lock.forgotConfirmCloud' : 'lock.forgotConfirmDevice')}
               </button>
               <button type="button" className={`${btn.ghost} h-12 !border-white/20 !bg-white/10 !text-ivory`} disabled={working} onClick={() => setForgot(false)}>

@@ -2,7 +2,16 @@
 
 import { CloudOff } from 'lucide-react';
 import Link from 'next/link';
+import { hasUnsyncedChanges } from '../../lib/cloud/sync';
+import { ACCOUNT } from '../../lib/i18n-account';
+import { hasUnsyncedPrivate } from '../../lib/privateData';
 import { btn, inputCls } from '../ui';
+
+/** Before signing out on these pages: when something was not sent yet, say what happens to it and ask. */
+export function okToSignOut(): boolean {
+  const ask = ACCOUNT['acct.unsentOut'];
+  return !(hasUnsyncedChanges() || hasUnsyncedPrivate()) || window.confirm(`${ask.en}\n\n${ask.ur}`);
+}
 
 /** Small print under the auth card when real accounts are on. */
 export function DeviceNote() {

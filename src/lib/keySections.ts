@@ -10,7 +10,7 @@ export const SHORT_NAMES: Record<string, string[]> = {
   'crpc-1898': ['crpc', 'cr.p.c', 'cr.p.c.', 'ccp'],
   'ppc-1860': ['ppc', 'p.p.c', 'p.p.c.', 'penal'],
   'cpc-1908': ['cpc', 'c.p.c', 'c.p.c.', 'order', 'o.'],
-  'qso-1984': ['qso', 'qanun', 'shahadat', 'evidence'],
+  'qso-1984': ['qso', 'qanun', 'shahadat', 'qanun-e-shahadat', 'evidence'],
   'limitation-1908': ['limitation'],
   'family-courts-1964': ['family'],
   'punjab-rent-2009': ['rent', 'rented', 'tenant', 'landlord'],
@@ -67,6 +67,17 @@ export const SHORT_NAMES: Record<string, string[]> = {
   'standing-orders-1968': ['standing-orders'],
   'nadra-2000': ['nadra'],
 };
+/**
+ * Those that are also ordinary words: "evidence 17" means the QSO, but "giving false evidence" is a section of the
+ * PPC. Next to a section number they name the law; otherwise they are searched for in every law.
+ */
+const ORDINARY = new Set(
+  (
+    'qanun-e-shahadat evidence limitation family rent rented tenant landlord contract specific succession guardians guardian fees negotiable dispossession banking ' +
+    'terrorism narcotic narcotics stamp juvenile corruption arms arbitration easements easement partition pre-emption preemption tenancy consumer servants ' +
+    'companies registration dissolution accountability customs elections election excise tribunals explosive explosives zina hudood'
+  ).split(' '),
+);
 const SHORT_LABEL: Record<string, string> = {
   'constitution-1973': 'Constitution',
   'crpc-1898': 'CrPC',
@@ -139,20 +150,104 @@ export const FULL_TEXT_IDS = Object.keys(SHORT_LABEL);
 /** The tax laws are large (about 2.9 MB together): a section search loads them only when it names one. */
 export const NAMED_ONLY = new Set(['income-tax-2001', 'sales-tax-1990', 'customs-1969']);
 
-/** "income tax 114" reads as the short name "income-tax" and the number 114. */
+/** "income tax 114" reads as the short name "income-tax" and the number 114; "police order 155" is not Order 155 of the CPC. */
 const JOINED: [RegExp, string][] = [
   [/\bincome\s+tax\b/g, 'income-tax'],
   [/\bsales\s+tax\b/g, 'sales-tax'],
+  [/\bpolice\s+order(?=\s.*\d)/g, 'police-order'],
+  [/\bstanding\s+orders?(?=\s.*\d)/g, 'standing-orders'],
+  [/\bqanun[\s-]e[\s-]shahadat\s+order\b/g, 'qanun-e-shahadat'],
 ];
-const queryTokens = (query: string) =>
-  JOINED.reduce((q, [re, to]) => q.replace(re, to), query.toLowerCase())
-    .split(/[\s,]+/)
-    .filter(Boolean);
+/** Lower case, with every kind of hyphen as "-". */
+const tidy = (s: string) => s.toLowerCase().replace(/[\u2010-\u2015\u2212]/g, '-');
 
-/** The laws a section search should load for this query: all but the large ones, and any large one it names. */
+/**
+ * A section number as the law files store it: "489-F" → "489f", "302(b)" and "302/34" → "302", "s.497" → "497".
+ * '' when the text is not one.
+ */
+function sectionNo(typed: string): string {
+  const m = /^(?:(?:u\/)?ss?|sec|sections?|arts?|articles?)?\.?\s*(\d{1,3})-?([a-z]{0,4})(?:\([^)]*\))*(?:\/\d.*)?$/.exec(typed);
+  return m ? m[1] + m[2] : '';
+}
+
+const roman = (n: number) => ['', 'x', 'xx', 'xxx', 'xl', 'l'][Math.floor(n / 10)] + ['', 'i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix'][n % 10];
+const RULES = /(^|[\s,(])(?:rules?|rr?)\.?\s*\d+[a-z]?(?:\([^)]*\))*(?:\s*(?:,|&|and|to|-)\s*\d+[a-z]?(?:\([^)]*\))*)*(?![a-z0-9])/g;
+
+/**
+ * "order 39 rule 1", "O. XXXIX": the Order, as the CPC's file stores it ("o. xxxix"), and what else was typed, without
+ * the rules (an Order's rules are all in its own text). Null when no Order is named.
+ */
+function orderIn(q: string): { no: string; n: number; rest: string } | null {
+  const m = /(^|[\s,(])(?:order\.?\s*|o\.\s*|o\s+|o(?=\d))(\d{1,2}|[ivxl]+)(?![a-z0-9])/.exec(q);
+  if (!m) return null;
+  const n = /\d/.test(m[2]) ? Number(m[2]) : Array.from({ length: 59 }, (_, i) => i + 1).find((i) => roman(i) === m[2]);
+  if (!n) return null;
+  const rest = (q.slice(0, m.index) + ' ' + q.slice(m.index + m[0].length)).replace(RULES, ' ').trim();
+  return { no: `o. ${n < 60 ? roman(n) : n}`, n, rest };
+}
+
+/** The one section of this law that a link or a typed number means, or undefined. As written first: "Sch. 1", "O. XXXIX". */
+export function findSection<S extends { no: string }>(lawId: string, sections: S[], typed: string): S | undefined {
+  const t = tidy(typed).trim();
+  const byNo = (no: string) => sections.find((s) => s.no.toLowerCase() === no);
+  const exact = byNo(t);
+  if (exact) return exact;
+  const order = orderIn(t);
+  if (order && !order.rest) return sections.some((s) => s.no.startsWith('O. ')) ? byNo(order.no) : byNo(String(order.n));
+  const no = sectionNo(t);
+  // the Limitation Act's articles are the rows of its schedule
+  if (no && lawId === 'limitation-1908' && t.startsWith('art')) return byNo('sch. 1');
+  return no ? byNo(no) : undefined;
+}
+
+/** "sch. 2 crpc", "rule 11 cpc": the number after one of these is not a section's. */
+const NOT_SECTION = /^(?:rules?|rr?|sch|schedules?|chapters?|ch|parts?|clauses?|forms?|appendix|app)\.?$/;
+const FILLER = new Set(['s', 's.', 'ss', 'ss.', 'u/s', 'u/s.', 'sec', 'sec.', 'section', 'sections', 'art', 'art.', 'article', 'order', 'o.']);
+/** names that are filler here: "art 199", "interim order" */
+const lawsNamed = (t: string) => (FILLER.has(t) ? [] : Object.entries(SHORT_NAMES).filter(([, names]) => names.includes(t)).map(([id]) => id));
+
+/** What was typed: the laws it names, section numbers (as stored) and words. */
+function readQuery(query: string) {
+  const q = JOINED.reduce((s, [re, to]) => s.replace(re, to), tidy(query));
+  const tokensOf = (s: string) => s.split(/[\s,]+/).filter(Boolean);
+  const all = tokensOf(q);
+  /** laws named by a true short name ("ppc") */
+  const laws = new Set(all.filter((t) => !ORDINARY.has(t)).flatMap(lawsNamed));
+  // an Order belongs to the CPC, unless another law is named ("qso order 17")
+  const order = [...laws].every((id) => id === 'cpc-1908') ? orderIn(q) : null;
+  if (order) laws.add('cpc-1908');
+  /** ordinary words that also name a law ("evidence"), and those laws */
+  const ordinary: string[] = [];
+  const maybe = new Set<string>();
+  const numbers: string[] = order ? [order.no] : [];
+  const words: string[] = [];
+  for (const t of order ? tokensOf(order.rest) : all) {
+    const named = lawsNamed(t);
+    const no = sectionNo(t);
+    if (named.length && !ORDINARY.has(t)) continue;
+    if (named.some((id) => laws.has(id))) continue; // "cnsa narcotics": the same law again
+    if (named.length) {
+      ordinary.push(t);
+      named.forEach((id) => maybe.add(id));
+    } else if (no) numbers.push(no);
+    else if (!FILLER.has(t)) words.push(t);
+  }
+  // "section 5 limitation act" can only mean that Act
+  if (numbers.length && all.some((t) => t === 'act' || t === 'ordinance')) {
+    maybe.forEach((id) => laws.add(id));
+    maybe.clear();
+    ordinary.length = 0;
+  }
+  // the Limitation Act's articles are the rows of its schedule: show it from that row
+  if ((maybe.has('limitation-1908') || laws.has('limitation-1908')) && numbers.length && /(^|\s)art(icle)?\.?\s*\d/.test(q))
+    return { laws: new Set(['limitation-1908']), ordinary: [], maybe: new Set<string>(), numbers: ['sch. 1'], words, from: numbers.map((n) => `${n}.`) };
+  return { laws, ordinary, maybe, numbers, words, from: [] as string[] };
+}
+
+/** The laws a section search should load for this query: only those it names, else all but the large ones. */
 export function lawsToLoad(query: string): string[] {
-  const named = new Set(queryTokens(query).flatMap((t) => Object.entries(SHORT_NAMES).filter(([, n]) => n.includes(t)).map(([id]) => id)));
-  return FULL_TEXT_IDS.filter((id) => !NAMED_ONLY.has(id) || named.has(id));
+  const { laws, maybe } = readQuery(query);
+  return FULL_TEXT_IDS.filter((id) => (laws.size ? laws.has(id) : !NAMED_ONLY.has(id) || maybe.has(id)));
 }
 
 /** "Art. 199", "S. 497", or "O. XXXIX" / "Sch. 1" as written. */
@@ -194,63 +289,65 @@ function snippetAround(text: string, words: string[], size = 160): string {
 
 /**
  * Every query word must appear in the section's number, title or text. A bare number ("497", "12A") must be the
- * section number; a law's short name ("crpc") picks that law. Title matches rank above text matches.
+ * section number; a law's short name ("crpc") picks that law, and a number in a named law is shown whatever the other
+ * words, unless they say it is the number of a schedule or a rule. Title matches rank above text matches.
  */
-export function searchSections(laws: FullLaw[], query: string, limit = 20): SectionHit[] {
-  const tokens = queryTokens(query);
-  if (tokens.length === 0) return [];
-  const pickLaws = new Set<string>();
-  const numbers: string[] = [];
-  const words: string[] = [];
-  for (const t of tokens) {
-    const named = Object.entries(SHORT_NAMES).filter(([, names]) => names.includes(t));
-    if (named.length && !['art', 'article', 'order', 'o.'].includes(t)) for (const [id] of named) pickLaws.add(id);
-    else if (/^\d{1,3}[a-z]{0,3}$/.test(t)) numbers.push(t);
-    else if (!['s', 's.', 'sec', 'sec.', 'section', 'art', 'art.', 'article', 'order', 'o.'].includes(t)) words.push(t);
-  }
-  if (numbers.length === 0 && words.length === 0) return [];
-  const res = words.map(wordStart);
+export function searchSections(all: FullLaw[], query: string, limit = 20): SectionHit[] {
+  const { laws, ordinary, maybe, numbers, words, from } = readQuery(query);
+  const everyWord = [...words, ...ordinary];
+  if (numbers.length === 0 && everyWord.length === 0) return [];
+  const titleRes = everyWord.map(wordStart);
   const hits: SectionHit[] = [];
-  for (const law of laws) {
-    if (pickLaws.size ? !pickLaws.has(law.id) : NAMED_ONLY.has(law.id)) continue;
-    for (const s of law.sections) {
-      const no = s.no.toLowerCase();
-      if (numbers.length && !numbers.includes(no)) continue;
-      const title = s.title.toLowerCase();
-      const text = s.text.toLowerCase();
-      if (!res.every((r) => r.test(title) || r.test(text))) continue;
-      const score = (numbers.length ? 100 : 0) + res.filter((r) => r.test(title)).length * 10 + (s.text ? 1 : 0);
-      hits.push({
-        lawId: law.id,
-        law: law.title,
-        short: SHORT_LABEL[law.id] ?? law.title,
-        no: s.no,
-        title: s.title,
-        snippet: snippetAround(s.text, words),
-        score,
-      });
+  const look = (inLaw: (id: string) => boolean, needed: string[], bonus = 0) => {
+    const res = needed.map(wordStart);
+    for (const law of all) {
+      if (!inLaw(law.id)) continue;
+      for (const s of law.sections) {
+        const no = s.no.toLowerCase();
+        if (numbers.length && !numbers.includes(no)) continue;
+        const title = s.title.toLowerCase();
+        const text = s.text.toLowerCase();
+        if (!res.every((r) => r.test(title) || r.test(text))) continue;
+        const score = (numbers.length ? 100 : 0) + titleRes.filter((r) => r.test(title)).length * 10 + (s.text ? 1 : 0) + bonus;
+        hits.push({
+          lawId: law.id,
+          law: law.title,
+          short: SHORT_LABEL[law.id] ?? law.title,
+          no: s.no,
+          title: s.title,
+          snippet: snippetAround(s.text, from.length ? from : needed),
+          score,
+        });
+      }
     }
+  };
+  if (laws.size) {
+    look((id) => laws.has(id), everyWord);
+    if (numbers.length && !hits.length && !words.some((w) => NOT_SECTION.test(w))) look((id) => laws.has(id), []);
+  } else {
+    // "evidence 17" is the QSO's; "section 193 false evidence" is not there, so then it is a word in any law.
+    look((id) => maybe.has(id), words.length || numbers.length ? words : everyWord, 5);
+    if (!numbers.length || !hits.length) look((id) => !maybe.has(id) && !NAMED_ONLY.has(id), everyWord);
   }
   return hits.sort((a, b) => b.score - a.score).slice(0, limit);
 }
 
-const cache = new Map<string, Promise<FullLaw | null>>();
+const cache = new Map<string, Promise<FullLaw>>();
 
-/** Loads full statutes, each once per page visit (about 5.8 MB for all but the tax laws, less over the wire). */
-export function loadFullLaws(ids: string[]): Promise<FullLaw[]> {
-  return Promise.all(
-    ids.map((id) => {
-      let p = cache.get(id);
-      if (!p) {
-        p = fetch(`/statutes/full/${id}.json`)
-          .then((r) => (r.ok ? (r.json() as Promise<FullLaw>) : null))
-          .catch(() => {
-            cache.delete(id);
-            return null;
-          });
-        cache.set(id, p);
-      }
-      return p;
-    }),
-  ).then((all) => all.filter((x): x is FullLaw => !!x));
+/** One full statute, fetched once per page visit. One that failed is asked for again next time. */
+export function loadFullLaw(id: string): Promise<FullLaw> {
+  let p = cache.get(id);
+  if (!p) {
+    p = fetch(`/statutes/full/${id}.json`)
+      .then((r) => {
+        if (!r.ok) throw new Error(`${id} ${r.status}`);
+        return r.json() as Promise<FullLaw>;
+      })
+      .catch((e) => {
+        cache.delete(id);
+        throw e;
+      });
+    cache.set(id, p);
+  }
+  return p;
 }

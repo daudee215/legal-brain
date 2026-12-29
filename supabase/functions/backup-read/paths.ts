@@ -4,8 +4,8 @@
  */
 const TABLES = [
   'chambers', 'members', 'invites', 'chamber_data', 'chamber_billing', 'chamber_activity', 'status_links', 'user_private',
-  'user_private_data', 'payments', 'billing_settings', 'app_admins', 'ai_credits', 'shared_templates', 'library_submissions',
-  'feedback',
+  'user_private_data', 'payments', 'referral_codes', 'referral_credits', 'billing_settings', 'app_admins', 'ai_credits',
+  'shared_templates', 'library_submissions', 'feedback',
 ].join('|');
 const ALLOWED: Array<[string, RegExp]> = [
   ['GET', new RegExp(`^/rest/v1/(?:${TABLES})\\?select=\\*&order=[a-z_,]+$`)],

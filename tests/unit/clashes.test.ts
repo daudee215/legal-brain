@@ -58,6 +58,35 @@ describe('findClashes', () => {
     expect(groups[0].cases.map((c) => c.id)).toEqual(['a', 'b', 'c']);
   });
 
+  it("double-booked means two of the person's own cases clash with each other", () => {
+    // both of m1's cases are in one court; only m2 is elsewhere
+    const at = `${DAY}T09:00:00+05:00`;
+    const [g] = findClashes([mk('a', 'lhc', at, ['m1']), mk('b', 'lhc', at, ['m1']), mk('c', 'cjl', at, ['m2'])], courts, DAY);
+    expect(g.doubleBooked).toEqual([]);
+    expect(g.covered).toBe(true);
+  });
+
+  it('is covered once every case can have one of its lawyers with nobody in two places', () => {
+    const at = `${DAY}T09:00:00+05:00`;
+    const one = findClashes([mk('a', 'lhc', at, ['m1']), mk('b', 'cjl', at, ['m1'])], courts, DAY)[0];
+    expect(one).toMatchObject({ doubleBooked: ['m1'], covered: false });
+    const sent = findClashes([mk('a', 'lhc', at, ['m1']), mk('b', 'cjl', at, ['m1', 'm2'])], courts, DAY)[0];
+    expect(sent).toMatchObject({ doubleBooked: ['m1'], covered: true });
+    // one person may cover two cases in the same court
+    expect(findClashes([mk('a', 'lhc', at, ['m1']), mk('b', 'cjl', at, ['m2']), mk('c', 'cjl', at, ['m2'])], courts, DAY)[0].covered).toBe(true);
+    // two people cannot be in three courts
+    expect(findClashes([mk('a', 'lhc', at, ['m1', 'm2']), mk('b', 'cjl', at, ['m1', 'm2']), mk('c', 'ihc', at, ['m1', 'm2'])], courts, DAY)[0].covered).toBe(false);
+    // nobody assigned: nobody is going
+    expect(findClashes([mk('a', 'lhc', at, ['m1']), mk('b', 'cjl', at, [])], courts, DAY)[0].covered).toBe(false);
+  });
+
+  it('a very long list for an overbooked chamber is answered quickly', () => {
+    const many = Array.from({ length: 40 }, (_, i) => mk(`x${i}`, courts[i % 3].id, `${DAY}T09:00:00+05:00`, ['m1', 'm2']));
+    const t0 = Date.now();
+    expect(findClashes(many, courts, DAY)[0].covered).toBe(false);
+    expect(Date.now() - t0).toBeLessThan(1000);
+  });
+
   it('skips closed cases', () => {
     expect(findClashes([mk('a', 'lhc', `${DAY}T09:00:00+05:00`), mk('b', 'cjl', `${DAY}T09:30:00+05:00`, ['m1'], 'decided')], courts, DAY)).toEqual([]);
   });

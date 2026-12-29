@@ -28,6 +28,8 @@ const VERIFY = `VERIFICATION
 Verified on oath at __________ on this ____ day of __________ 20__ that the contents of the above paragraphs are true and correct to the best of my knowledge and belief and nothing has been concealed.
 
                                                   Deponent`;
+/** For an application whose items are lettered, not numbered paragraphs. */
+const VERIFY_APPLICATION = VERIFY.replace('the above paragraphs', 'the above application');
 
 export const moreTemplates: DraftTemplate[] = [
   // ── Criminal ────────────────────────────────────────────────────────────────
@@ -284,7 +286,7 @@ ${SIGN_HC}`,
   },
   {
     id: 't-quashment-561a', title: 'Petition u/s 561-A CrPC for Quashing of Proceedings', category: 'Criminal', court: 'High Court',
-    fields: [COURT, text('petitioner', 'Petitioner'), area('respondents', 'Respondents'), ...FIR, area('grounds', 'Why the proceedings are an abuse of process'), ADVOCATE],
+    fields: [COURT, text('petitioner', 'Petitioner (accused)'), area('respondents', 'Respondents'), ...FIR, area('grounds', 'Why the proceedings are an abuse of process'), ADVOCATE],
     body: `IN THE {{court}}
 
 Criminal Miscellaneous No. ______ / 20__
@@ -707,7 +709,9 @@ APPLICATION UNDER ORDER XXI RULE 11 CPC FOR EXECUTION OF THE DECREE DATED {{decr
 
 The decree-holder prays that the decree may be executed in the above manner.
 
-${SIGN}`,
+${SIGN}
+
+${VERIFY_APPLICATION}`,
   },
   {
     id: 't-condonation', title: 'Application u/s 5 Limitation Act for Condonation of Delay', category: 'Civil', court: 'Any Court',
@@ -1074,7 +1078,7 @@ ${SIGN}`,
   // ── Added 14 Dec 2026 ───────────────────────────────────────────────────────
   {
     id: 't-partition-punjab', title: 'Suit for Partition of Immovable Property (Punjab Partition Act, 2012, s.4)', category: 'Civil', court: 'Civil Court',
-    fields: [COURT, text('plaintiff', 'Plaintiff (co-owner)'), area('defendants', 'Defendants (all other co-owners)'), area('property', 'Property (khasra / khewat / house no., area, location)'), area('shares', 'Shares of each co-owner and how they are held'), text('possession', 'Who is in possession'), area('documents', 'Documents attached'), ADVOCATE],
+    fields: [COURT, text('plaintiff', 'Plaintiff (co-owner)'), area('defendants', 'Defendants (all other co-owners)'), area('property', 'Property (khasra / khewat / house no., area, location)'), area('shares', 'Shares of each co-owner and how they are held'), text('possession', 'Who is in possession'), area('documents', 'Documents attached'), text('amount', 'Value of the suit (Rs)'), ADVOCATE],
     body: `IN THE COURT OF {{court}}
 
 Civil Suit No. ______ / 20__
@@ -1098,7 +1102,7 @@ Respectfully Sheweth:
 4. That all other co-owners have been cited as defendants, and the following documents are attached:
 {{documents}}
 
-5. That the cause of action is continuing, the property lies within the jurisdiction of this Honourable Court, and the suit is valued for court fee and jurisdiction as stated at the foot of the plaint.
+5. That the cause of action is continuing, the property lies within the jurisdiction of this Honourable Court, and the suit is valued at Rs. {{amount}} for the purposes of court fee and jurisdiction, and the requisite court fee is affixed.
 
 PRAYER
 It is, therefore, most respectfully prayed that a decree for partition of the property may kindly be passed, the plaintiff's share separated and put in his possession, interim mesne profits directed under section 7 pending the suit, and any other relief granted that this Honourable Court deems fit.

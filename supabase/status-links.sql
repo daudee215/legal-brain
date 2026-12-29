@@ -3,7 +3,16 @@
 --   * nobody (not even members) can read or write the table directly — only the functions below;
 --   * the public reader get_case_status() returns a fixed, small set of fields, copied one by one as text;
 --   * every failure (unknown, expired, revoked, case deleted, chamber gone) returns the same null.
--- Safe to run more than once. Run in the Supabase SQL editor AFTER schema.sql and role-guard.sql.
+-- Run in the Supabase SQL editor AFTER schema.sql and role-guard.sql. Safe to run again until stage1-2026-12.sql, which
+-- replaces list_status_links, has been run.
+
+-- All or nothing, and never over a newer version: stop if later files have already replaced parts of this one.
+begin;
+do $$ begin
+  if to_regprocedure('public.payment_ref_key(text)') is not null then
+    raise exception 'Not run: later files have replaced parts of this one, and running it again would undo them. To change something, put the new version in a new file and run that.';
+  end if;
+end $$;
 
 -- ── Table ────────────────────────────────────────────────────────────────────
 -- token: 32 random bytes (two random UUIDs, ~244 random bits) as url-safe base64 without padding, 43 characters — not guessable.
@@ -191,3 +200,5 @@ grant execute on function public.get_case_status(text) to anon, authenticated;
 ;
 --   -- after creating a link in the app, check what the client would see (no phone, fees or notes):
 --   select public.get_case_status(token) from public.status_links order by created_at desc limit 1;
+
+commit;

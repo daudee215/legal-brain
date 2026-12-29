@@ -5,6 +5,8 @@
  *   "2014 S C M R 1630"                                                    → "2014 SCMR 1630"
  *   "2019 P.Cr.L.J. 12", "2019 PCr.LJ 12"                                  → "2019 PCrLJ 12"
  *   "2020 PLC (CS) 5"                                                       → "2020 PLC (C.S.) 5"
+ *   "PLD 1966 (W.P.) Lahore 16", "PLD 2016 [Lahore] 73"                     → "PLD 1966 Lah 16", "PLD 2016 Lah 73"
+ *   "2017 SCMR-1662", "2007 PLC(CS) SC 140"                                 → "2017 SCMR 1662", "2007 PLC (C.S.) 140"
  *   "2025 SHC KHI 266", "2023 SCP 123", "2024 LHC 1234"                    → unchanged (neutral citations)
  *
  * Self-contained (no imports) so the build script (scripts/build-precedents.mjs) can load it directly.
@@ -34,7 +36,7 @@ const BEFORE = '(?<![\\w/.\\-])';
 /** Year-first reports: "2014 SCMR 1630". Order matters: the longer form is tried first. */
 const JOURNALS: [string, string][] = [
   ['SCMR', spaced('SCMR')],
-  ['PLC (C.S.)', `P\\.?\\s?L\\.?\\s?C\\.?\\s?\\(?\\s?C\\.?\\s?S\\.?\\s?\\)?`],
+  ['PLC (C.S.)', `P\\.?\\s?L\\.?\\s?C\\.?\\s?[([]?\\s?C\\.?\\s?S\\.?\\s?[)\\]]?`],
   ['PLC', `P\\.?\\s?L\\.?\\s?C\\.?(?:\\s?\\(\\s?Lab(?:ou?r)?\\.?\\s?\\))?`],
   ['PCrLJ', 'P\\.?\\s?Cr\\.?\\s?L\\.?\\s?J\\.?'],
   ['CLC', spaced('CLC')],
@@ -49,12 +51,13 @@ const JOURNALS: [string, string][] = [
 
 /** Courts named inside PLD / PLJ citations, longest spelling first. */
 const PLD_COURTS: [string, string][] = [
-  ['SC (AJK)', 'S\\.?\\s?C\\.?\\s?\\(\\s?AJ\\s?&?\\s?K\\s?\\)'],
+  ['SC (AJK)', '(?:Supreme\\s+Court|S\\.?\\s?C\\.?)\\s?[([]?\\s?AJ\\s?&?\\s?K(?:\\s?[)\\]])?'],
   ['SC', '(?:Supreme\\s+Court|S\\.?\\s?C\\.?)(?:\\s?\\(\\s?Pak\\.?\\s?\\))?'],
+  ['FCC', '(?:Federal\\s+Constitutional\\s+Court|F\\.?\\s?C\\.?\\s?C\\.?)'],
   ['FSC', '(?:Federal\\s+Shariat\\s+Court|F\\.?\\s?S\\.?\\s?C\\.?)'],
   ['FC', '(?:Federal\\s+Court|F\\.?\\s?C\\.?)'],
   ['PC', '(?:Privy\\s+Council|P\\.?\\s?C\\.?)'],
-  ['Lah', '(?:Lahore|Lah\\.?)'],
+  ['Lah', '(?:Lahore|Lah\\.?|Lhr\\.?)'],
   ['Kar', '(?:Karachi|Kar\\.?)'],
   ['Sindh', 'Sindh'],
   ['Sind', 'Sind\\.?'],
@@ -77,12 +80,16 @@ const which = (m: RegExpExecArray, from: number, count: number) => {
   return -1;
 };
 
-const JOURNAL_RE = new RegExp(
-  `${BEFORE}\\(?${YEAR}\\)?\\s*,?\\s*(?:${group(JOURNALS)})\\s*(?:\\(\\s*[A-Z][a-z]+\\.?\\s*\\)\\s*)?(Note\\s+)?(?:(?:Page|p\\.)\\s*)?${PAGE}`,
-  'gi',
-);
+/** what may stand between the report and the page number: "SCMR 16", "SCMR, 16", "SCMR-16", "SCMR page-16", "SCMR Note 16" (but not the year of the next one: "2013 SCMR, 2015 SCMR 353") */
+const TO_PAGE = `\\s*(?:,\\s*(?!(?:19|20)\\d{2}\\s*[A-Z]))?(?:[-–—]\\s*)?(Note\\s+)?(?:(?:Page|p\\.)\\s*(?:[-–—]\\s*)?)?${PAGE}`;
+/** a court named after a journal, which is no part of the citation: "(Karachi)", "[Trib.]", "SC", "Lahore" */
+const JOURNAL_COURT = `(?:[([]\\s*[A-Z][a-z]+\\.?\\s*[)\\]]|[([]?\\s*(?:${PLD_COURTS.map(([, p]) => p).join('|')})\\s*[)\\]]?)`;
+/** the West Pakistan High Court series of 1955 to 1970; judgments cite the same page with and without it */
+const WEST_PAKISTAN = '(?:\\(?\\s*(?:W\\.?\\s?P\\.?|West\\s+Pakistan)\\s*\\)?\\s*)?';
+
+const JOURNAL_RE = new RegExp(`${BEFORE}\\(?${YEAR}\\)?\\s*,?\\s*(?:${group(JOURNALS)})\\s*(?:${JOURNAL_COURT})?${TO_PAGE}`, 'gi');
 const PLD_RE = new RegExp(
-  `${BEFORE}(?:(${spaced('PLD')}|${spaced('PLJ')})\\s*\\(?${YEAR}\\)?|${YEAR}\\s*(${spaced('PLD')}|${spaced('PLJ')}))\\s*,?\\s*(?:${group(PLD_COURTS)})\\s*,?\\s*(Note\\s+)?(?:(?:Page|p\\.)\\s*)?${PAGE}`,
+  `${BEFORE}(?:(${spaced('PLD')}|${spaced('PLJ')})\\s*\\(?${YEAR}\\)?|${YEAR}\\s*(${spaced('PLD')}|${spaced('PLJ')}))\\s*,?\\s*${WEST_PAKISTAN}[([]?\\s*(?:${group(PLD_COURTS)})\\s*[)\\]]?${TO_PAGE}`,
   'gi',
 );
 const NEUTRAL_RE = new RegExp(`${BEFORE}${YEAR}\\s+(SHC\\s+(?:${SHC_SEATS})|LHC|IHC|PHC|BHC)\\s+${PAGE}`, 'gi');
@@ -237,19 +244,47 @@ function tidy(s: string) {
 export type Treatment = 'relied' | 'followed' | 'distinguished' | 'overruled' | 'referred';
 
 const TREATMENTS: [Treatment, RegExp][] = [
-  ['overruled', /\bover-?rul(?:ed|ing)\b/i],
   ['distinguished', /\bdistinguish(?:ed|able|ing)\b/i],
   ['followed', /\bfollowed\b/i],
   ['relied', /\brel(?:y|ies|ied|ying|iance)\b/i],
   ['referred', /\b(?:referred\s+to|reference\s+(?:is|was|may\s+be)\s+(?:made|placed))\b/i],
 ];
 
+const OVERRULED = /\bover-?ruled\b/i;
+/** "… (Pvt.) Ltd. v. X" goes on; "… the same. Learned counsel …" is a new sentence */
+const NEW_SENTENCE = /^[\s)\]]*[.;]\s|[a-z]{4,}["”’)\]]*[.;]\s/;
+
+/**
+ * Whether the words around a citation say that this very case was overruled. A wrong "overruled" marks good law as
+ * bad, so the wording must be plain: "<citation> was overruled", or "overruled the view taken in <case> (<citation>)".
+ * The case that did the overruling, an objection overruled nearby and "has not been overruled" all say something else.
+ */
+function isOverruled(text: string, start: number, end: number, nextStart: number): boolean {
+  const after = text.slice(end, Math.min(nextStart, end + 130));
+  const said = /\b(?:was|were|is|are|been|stands?|stood)\s+(?:\w+\s+){0,2}over-?ruled\b|\bto\s+be\s+over-?ruled\s+and\s+we\s+do\s+so\b|,\s+over-?ruled\s+(?:in|by)\b/i.exec(after);
+  if (said) {
+    const upTo = after.slice(0, said.index + said[0].length);
+    if (!NEW_SENTENCE.test(upTo) && !/\b(?:objections?|wherein|where|whereby|which|holding|held\s+that)\b|\b(?:not|never)\s+(?:\w+\s+){0,2}over-?ruled/i.test(upTo)) return true;
+  }
+
+  let before = text.slice(Math.max(0, start - 160), start);
+  if (!OVERRULED.test(before)) return false;
+  before = before.slice(findCitations(before).pop()?.end ?? 0);
+  const parts = before.split(/\bover-?ruled\b/i);
+  if (parts.length < 2) return false;
+  if (/\b(?:was|were|is|are|be|been|being|stands?|stood)\s+(?:\w+\s+){0,2}$|\b(?:not|never)\s+$/i.test(parts[parts.length - 2])) return false;
+  // what was overruled: the case itself, or "the law laid down in" it
+  const name = parts[parts.length - 1].replace(/^\s+(?:the\s+)?(?:\w+\s+){0,2}(?:view|law|ratio|principles?|judgment|decision|dictum|dicta|findings?)\s[^.;]{0,50}?\bin\s/i, ' ');
+  return /^\s+\S/.test(name) && !NEW_SENTENCE.test(name) && !/\b(?:in|by|vide|and|objections?|same)\b/i.test(name.replace(/\band\s+(?:others|another|\d)/gi, ''));
+}
+
 /** How the judgment treats a citation, read from the words around it (a heuristic). */
 export function treatmentNear(text: string, start: number, end: number, nextStart = text.length): Treatment[] {
   const before = text.slice(Math.max(0, start - 160), start);
   const after = text.slice(end, Math.min(nextStart, end + 80));
   const hay = `${before} ${after}`;
-  return TREATMENTS.filter(([, re]) => re.test(hay)).map(([k]) => k);
+  const near = TREATMENTS.filter(([, re]) => re.test(hay)).map(([k]) => k);
+  return isOverruled(text, start, end, nextStart) ? ['overruled', ...near] : near;
 }
 
 /** Compact form for searching: "PLD 2015 S.C. 354" and "pld2015sc354" compare equal. */

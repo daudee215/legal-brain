@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { friendlyError } from '../../lib/cloud/client';
+import { errorText } from '../ui/errorText';
 import { FEEDBACK_KINDS, myFeedback, pageOf, submitFeedback, type FeedbackKind, type MyFeedback } from '../../lib/cloud/feedback';
 import { formatDate } from '../../lib/dates';
 import { useLang } from '../../lib/i18n';
@@ -37,13 +39,14 @@ export function FeedbackDialog({ open, onClose, onSent }: { open: boolean; onClo
       onClose();
       onSent();
     } catch (e) {
-      setErr(friendlyError(e));
+      setErr(errorText(friendlyError(e), t));
     } finally {
       setBusy(false);
     }
   };
 
-  return (
+  // In the page body: opened from the top bar, whose blur would otherwise make "fixed" mean "inside the bar".
+  return createPortal(
     <FormModal title={t('fb.title')} onClose={onClose} onSubmit={() => void send()} error={err} submitLabel={t('fb.send')}>
       <fieldset className="mb-3">
         <legend className="mb-1 text-sm font-medium">{t('fb.kind')}</legend>
@@ -85,6 +88,7 @@ export function FeedbackDialog({ open, onClose, onSent }: { open: boolean; onClo
           </ul>
         </details>
       )}
-    </FormModal>
+    </FormModal>,
+    document.body,
   );
 }

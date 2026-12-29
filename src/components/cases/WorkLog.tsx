@@ -3,6 +3,7 @@
 import { Clock, Download, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { btn, Card, CardTitle, EmptyState, inputCls } from '../ui';
+import { errorText } from '../ui/errorText';
 import { iconBtnCls } from '../ui/Modal';
 import { useToast } from '../ui/Toast';
 import { formatDate, todayKey } from '../../lib/dates';
@@ -43,7 +44,7 @@ export function WorkLog({ c, members, canEdit }: { c: Case; members: Member[]; c
       setErr('');
       toast.show(t('work.added'));
     } catch (x) {
-      setErr((x as Error).message);
+      setErr(errorText(x, t));
     }
   }
 
@@ -119,6 +120,7 @@ export function WorkLog({ c, members, canEdit }: { c: Case; members: Member[]; c
           ))}
         </ul>
       )}
+      {toast.node}
     </Card>
   );
 }

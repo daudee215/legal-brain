@@ -6,21 +6,25 @@ import { useCallback, useEffect, useState } from 'react';
 import { useDocFile } from '../../../components/docs/DocFiles';
 import { Badge, btn, Card, CardTitle, inputCls, Notice } from '../../../components/ui';
 import { Loading } from '../../../components/ui/Loading';
+import { errorText } from '../../../components/ui/errorText';
 import { useToast } from '../../../components/ui/Toast';
 import { sendMyDigest } from '../../../lib/cloud/chamber';
 import { getSyncStatus } from '../../../lib/cloud/sync';
 import { useRole } from '../../../components/shell/RoleProvider';
-import { formatBytes, PLAN_BYTES, storageUsed } from '../../../lib/cloud/storage';
-import { ACCENTS, letterheadOf, logoFromFile, resetAccess, saveProfile, saveSettings, setEmailReminders, setLogo, setMemberAccess, setRoleAccess, settingsOf } from '../../../lib/chamberSettings';
-import { formatDate } from '../../../lib/dates';
+import { formatBytes, storageUsed } from '../../../lib/cloud/storage';
+import { ACCENTS, letterheadOf, logoFromFile, nextInvoiceNumber, saveProfile, saveSettings, setEmailReminders, setLogo, setMemberAccess, setNextInvoice, setRoleAccess, settingsOf } from '../../../lib/chamberSettings';
+import { formatClock, formatDate, todayKey } from '../../../lib/dates';
 import { BOOK_FOLDER, removeDocument } from '../../../lib/docText';
 import { ACTION_LABEL, ALL_ACTIONS, accessFor, accessOf, ROLE_LABEL, SENIOR_ONLY, type Action } from '../../../lib/permissions';
 import { listMembers, snapshot, type Snapshot } from '../../../lib/repo';
 import { backupSummaryText, lineText, type ActivityRow, type BackupRow } from '../../../lib/activityText';
 import { listActivity, listBackups, restoreBackup, takeBackupNow } from '../../../lib/cloud/safety';
 import { useLang } from '../../../lib/i18n';
+import { getDb } from '../../../lib/store';
 import { useData } from '../../../lib/useData';
-import type { Accent, Member, Role } from '../../../types';
+import type { Accent, ChamberSettings, Member, Role } from '../../../types';
+import { useEndLinks } from '../chamber/EndLinks';
+import { emailReady } from './emailReady';
 
 type Tab = 'look' | 'profile' | 'access' | 'reminders' | 'safety' | 'files';
 const TABS: { id: Tab; label: string; icon: typeof Palette }[] = [
@@ -72,6 +76,7 @@ function Look({ accent, solo }: { accent: Accent; solo: boolean }) {
           );
         })}
       </div>
+      {toast.node}
     </Card>
   );
 }
@@ -89,6 +94,9 @@ function Profile({ db, solo = false }: { db: Snapshot; solo?: boolean }) {
   const [taxRate, setTaxRate] = useState(cur.taxRate ? String(cur.taxRate) : '');
   const [taxName, setTaxName] = useState(cur.taxName ?? '');
   const [payTo, setPayTo] = useState(cur.payTo ?? '');
+  const year = Number(todayKey().slice(0, 4));
+  /** Typed here; null while untouched, so saving the letterhead never sets back a number that an invoice moved on meanwhile. */
+  const [nextInv, setNextInv] = useState<string | null>(null);
   const logo = cur.logo;
   const preview = letterheadOf({ settings: [{ id: 'main', accent: 'bronze', updatedOn: '', profile: { tagline, address, phone, email } }] });
   const field = 'block text-sm';
@@ -129,7 +137,7 @@ function Profile({ db, solo = false }: { db: Snapshot; solo?: boolean }) {
                   setLogo(await logoFromFile(f));
                   toast.show(t('studio.logo.saved', undefined, 'Logo saved'));
                 } catch (err) {
-                  toast.show(err instanceof Error ? err.message : t('studio.logo.unreadable', undefined, 'That picture could not be read'));
+                  toast.fail(err instanceof Error ? errorText(err, t) : t('studio.logo.unreadable', undefined, 'That picture could not be read'));
                 }
               }}
             />
@@ -152,6 +160,8 @@ function Profile({ db, solo = false }: { db: Snapshot; solo?: boolean }) {
           onSubmit={(e) => {
             e.preventDefault();
             saveProfile({ tagline, address, phone, email, ntn, strn, taxName, payTo, taxRate: Number(taxRate) || undefined });
+            if (nextInv !== null && Number(nextInv) !== nextInvoiceNumber(getDb(), year)) setNextInvoice(Number(nextInv), year);
+            setNextInv(null);
             toast.show(t('studio.profile.saved', undefined, 'Letterhead saved'));
           }}
         >
@@ -193,6 +203,10 @@ function Profile({ db, solo = false }: { db: Snapshot; solo?: boolean }) {
                 <span className="mb-1 block font-medium">{t('inv.taxName')}</span>
                 <input className={inputCls} value={taxName} maxLength={60} placeholder="Punjab Sales Tax on Services" onChange={(e) => setTaxName(e.target.value)} />
               </label>
+              <label className={field}>
+                <span className="mb-1 block font-medium">{t('studio.profile.nextInvoice')}</span>
+                <input className={inputCls} value={nextInv ?? String(nextInvoiceNumber(db, year))} inputMode="numeric" maxLength={5} onChange={(e) => setNextInv(e.target.value.replace(/\D/g, ''))} />
+              </label>
             </div>
             <label className={field}>
               <span className="mb-1 block font-medium">{t('inv.payTo')}</span>
@@ -218,8 +232,22 @@ function Profile({ db, solo = false }: { db: Snapshot; solo?: boolean }) {
           <p className="font-serif text-sm font-bold tracking-wide">{t('studio.profile.feeReceipt', undefined, 'FEE RECEIPT')}</p>
         </div>
       </Card>
+      {toast.node}
     </div>
   );
+}
+
+/** Change someone's rights; when that takes away the right to edit cases, offer to end the client links they made. */
+function useAccessChange(toast: ReturnType<typeof useToast>) {
+  const { offer, node } = useEndLinks(toast.show, toast.fail);
+  const may = (m: Member, s?: ChamberSettings) => accessOf(m.role, s?.access, s?.memberAccess?.[m.id]).has('cases.edit');
+  const change = (run: () => void) => {
+    const before = settingsOf(getDb());
+    run();
+    const { settings, chamber } = getDb();
+    void offer(getSyncStatus().chamberId, chamber.members.filter((m) => may(m, before) && !may(m, settings?.[0])));
+  };
+  return { change, node };
 }
 
 function People({ db }: { db: Snapshot }) {
@@ -228,6 +256,7 @@ function People({ db }: { db: Snapshot }) {
   const members = useData(() => listMembers());
   const [open, setOpen] = useState<string | null>(null);
   const settings = settingsOf(db);
+  const { change, node: linksNode } = useAccessChange(toast);
   const others = (members ?? []).filter((m: Member) => m.role !== 'senior');
   if (!members) return null;
   return (
@@ -270,7 +299,7 @@ function People({ db }: { db: Snapshot }) {
                               const next = new Set(eff);
                               if (next.has(a)) next.delete(a);
                               else next.add(a);
-                              setMemberAccess(m.id, ALL_ACTIONS.filter((x) => next.has(x)));
+                              change(() => setMemberAccess(m.id, ALL_ACTIONS.filter((x) => next.has(x))));
                             }}
                           />
                           <span>
@@ -284,7 +313,7 @@ function People({ db }: { db: Snapshot }) {
                       <button
                         className={`${btn.ghost} mt-4`}
                         onClick={() => {
-                          setMemberAccess(m.id, null);
+                          change(() => setMemberAccess(m.id, null));
                           toast.show(t('studio.people.nowFollows', { name: m.name || m.email, role: t(`role.${m.role}`, undefined, ROLE_LABEL[m.role]) }, `${m.name || m.email} now follows the ${ROLE_LABEL[m.role]} rights`));
                         }}
                       >
@@ -298,6 +327,8 @@ function People({ db }: { db: Snapshot }) {
           })}
         </ul>
       )}
+      {linksNode}
+      {toast.node}
     </Card>
   );
 }
@@ -306,13 +337,14 @@ function Access({ db }: { db: Snapshot }) {
   const toast = useToast();
   const { t } = useLang();
   const [, force] = useState(0);
+  const { change, node: linksNode } = useAccessChange(toast);
   const sets: Record<Role, ReadonlySet<Action>> = { senior: accessFor('senior'), junior: accessFor('junior'), clerk: accessFor('clerk') };
 
   const toggle = (role: Role, action: Action) => {
     const cur = new Set(sets[role]);
     if (cur.has(action)) cur.delete(action);
     else cur.add(action);
-    setRoleAccess(role, ALL_ACTIONS.filter((a) => cur.has(a)));
+    change(() => setRoleAccess(role, ALL_ACTIONS.filter((a) => cur.has(a))));
     force((n) => n + 1);
   };
 
@@ -373,7 +405,8 @@ function Access({ db }: { db: Snapshot }) {
           <button
             className={btn.ghost}
             onClick={() => {
-              resetAccess();
+              if (!window.confirm(t('studio.access.resetAsk'))) return;
+              change(() => saveSettings({ access: undefined })); // people with their own rights keep them
               force((n) => n + 1);
               toast.show(t('studio.access.resetDone', undefined, 'Access rights set back to the defaults'));
             }}
@@ -389,6 +422,8 @@ function Access({ db }: { db: Snapshot }) {
       <Notice>
         {t('studio.access.note', undefined, "These rights control what each person sees and can do in the app. Fees and billing files are also protected on the server for everyone except seniors, and the other shared data is checked on the server against each person's rights. Only add people you trust to the chamber.")}
       </Notice>
+      {linksNode}
+      {toast.node}
     </div>
   );
 }
@@ -399,27 +434,43 @@ function Reminders({ db }: { db: Snapshot }) {
   const { cloud, plan } = useRole();
   const solo = plan === 'solo';
   const [busy, setBusy] = useState(false);
+  /** Whether the server can send email; null while it cannot say. */
+  const [ready, setReady] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (cloud) void emailReady().then(setReady);
+  }, [cloud]);
   const on = settingsOf(db)?.emailReminders === true;
-  const test = async () => {
+  /** Send a test email and say what happened. True only when one went out. */
+  const test = async (turningOn = false): Promise<boolean> => {
     const id = getSyncStatus().chamberId;
-    if (!id) return;
+    if (!id) return false;
     setBusy(true);
     try {
       const r = await sendMyDigest(id);
-      toast.show(
+      if (r === 'no-key') setReady(false);
+      const say = r === 'sent' || (r === 'nothing' && !turningOn) ? toast.show : toast.fail;
+      say(
         r === 'sent'
           ? t('studio.rem.sent', undefined, 'Test email sent to you. Check your inbox (and spam).')
           : r === 'nothing'
-            ? t('studio.rem.nothing', undefined, 'No hearings today or tomorrow, so there was nothing to email.')
+            ? turningOn
+              ? t('studio.rem.untested')
+              : t('studio.rem.nothing', undefined, 'No hearings today or tomorrow, so there was nothing to email.')
             : r === 'limit'
               ? t('studio.rem.limit')
               : t('studio.rem.nokey', undefined, 'Email is not switched on at the server yet.'),
       );
+      return r === 'sent';
     } catch (e) {
-      toast.show(e instanceof Error ? e.message : t('studio.rem.fail', undefined, 'Could not send the test email'));
+      toast.fail(e instanceof Error ? errorText(e, t) : t('studio.rem.fail', undefined, 'Could not send the test email'));
+      return false;
     } finally {
       setBusy(false);
     }
+  };
+  // Switched on without a server that sends, silence would read as "no hearings": so make sure first.
+  const turn = async (to: boolean) => {
+    if (!to || !cloud || ready || (await test(true))) setEmailReminders(to);
   };
   return (
     <div className="space-y-6">
@@ -430,8 +481,18 @@ function Reminders({ db }: { db: Snapshot }) {
             ? t('studio.rem.introSolo', undefined, 'Every morning at 7:30 (Pakistan time) you get one email listing your hearings today and tomorrow, even if you never open the app. No hearings, no email.')
             : t('studio.rem.intro', undefined, "Every morning at 7:30 (Pakistan time) each member of your chamber gets one email listing the hearings today and tomorrow, even if they never open the app. No hearings, no email.")}
         </p>
+        {cloud && (
+          <p role="note" className={`mb-4 max-w-2xl rounded-lg px-3 py-2 text-sm ${ready ? 'bg-cream/60 text-ink-soft' : 'bg-danger/10 text-danger'}`}>
+            {ready === false ? t('studio.rem.off') : ready ? t('studio.rem.check') : t('studio.rem.unsure')}{' '}
+            {!ready && (
+              <Link href="/app/account/" className="font-medium underline">
+                {t('studio.rem.phone')}
+              </Link>
+            )}
+          </p>
+        )}
         <label className="flex items-center gap-3 text-sm font-medium">
-          <input type="checkbox" className="h-4 w-4 accent-[var(--bronze)]" checked={on} onChange={(e) => setEmailReminders(e.target.checked)} aria-label={t('studio.rem.aria', undefined, 'Send morning hearing emails')} />
+          <input type="checkbox" className="h-4 w-4 accent-[var(--bronze)]" checked={on} disabled={busy || (!on && (!cloud || ready === false))} onChange={(e) => void turn(e.target.checked)} aria-label={t('studio.rem.aria', undefined, 'Send morning hearing emails')} />
           {solo ? t('studio.rem.labelSolo', undefined, 'Send me morning hearing emails') : t('studio.rem.label', undefined, 'Send morning hearing emails to the whole chamber')}
         </label>
         <div className="mt-5 flex flex-wrap items-center gap-3">
@@ -446,12 +507,13 @@ function Reminders({ db }: { db: Snapshot }) {
           ? t('studio.rem.noteSolo', undefined, 'Emails go to the address you signed up with. They are sent from reminders@wakeelpropk.com.')
           : t('studio.rem.note', undefined, 'Emails go to the address each person signed up with. They are sent from reminders@wakeelpropk.com.')}
       </Notice>
+      {toast.node}
     </div>
   );
 }
 
-const stamp = (iso: string) =>
-  new Date(iso).toLocaleString('en-GB', { timeZone: 'Asia/Karachi', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true });
+/** Date and time in the language on the screen. */
+const stamp = (iso: string) => `${formatDate(iso)}, ${formatClock(iso)}`;
 
 function Safety() {
   const toast = useToast();
@@ -497,7 +559,7 @@ function Safety() {
       toast.show(n > 0 ? t('studio.safe.saved', undefined, 'Restore point saved') : t('studio.safe.unchanged', undefined, 'Nothing changed since the last restore point'));
       await load();
     } catch (e) {
-      toast.show(e instanceof Error ? e.message : t('studio.safe.error', undefined, 'Could not load this yet.'));
+      toast.fail(e instanceof Error ? errorText(e, t) : t('studio.safe.error', undefined, 'Could not load this yet.'));
     } finally {
       setBusy(null);
     }
@@ -512,7 +574,7 @@ function Safety() {
       toast.show(t('studio.safe.restoredToast', undefined, 'Restored. Reloading…'));
       window.setTimeout(() => window.location.reload(), 1200);
     } catch (e) {
-      toast.show(e instanceof Error ? e.message : 'Could not restore');
+      toast.fail(errorText(e, t));
       setBusy(null);
     }
   };
@@ -582,6 +644,7 @@ function Safety() {
           </ul>
         )}
       </Card>
+      {toast.node}
     </div>
   );
 }
@@ -592,7 +655,6 @@ function Files({ db }: { db: Snapshot }) {
   const solo = useRole().plan === 'solo';
   const { open, download } = useDocFile(toast);
   const used = storageUsed(db.docs);
-  const pct = Math.min(100, Math.round((used / PLAN_BYTES) * 100));
   const folders = [...new Set(db.docs.map((d) => d.folder))].sort();
   const biggest = [...db.docs].sort((a, b) => (b.size ?? b.sizeKb * 1024) - (a.size ?? a.sizeKb * 1024)).slice(0, 8);
 
@@ -600,15 +662,9 @@ function Files({ db }: { db: Snapshot }) {
     <div className="space-y-6">
       <Card>
         <CardTitle>{t('studio.files.storage', undefined, 'Storage')}</CardTitle>
-        <div className="mb-2 flex items-baseline justify-between text-sm">
-          <span>
-            <strong className="font-serif text-2xl">{formatBytes(used)}</strong> {solo ? t('studio.files.used', undefined, 'used') : t('studio.files.shared', undefined, 'shared with your chamber')}
-          </span>
-          <span className="text-ink-soft">{t('studio.files.of', { size: formatBytes(PLAN_BYTES) }, `of ${formatBytes(PLAN_BYTES)}`)}</span>
-        </div>
-        <div className="h-2.5 overflow-hidden rounded-full bg-line/60" role="img" aria-label={t('studio.files.pct', { pct }, `${pct}% of storage used`)}>
-          <div className="h-full rounded-full bg-bronze" style={{ width: `${Math.max(pct, used ? 2 : 0)}%` }} />
-        </div>
+        <p className="text-sm">
+          <strong className="font-serif text-2xl">{formatBytes(used)}</strong> {solo ? t('studio.files.used', undefined, 'used') : t('studio.files.shared', undefined, 'shared with your chamber')}
+        </p>
         <div className="mt-5 flex flex-wrap gap-2">
           <Link href="/app/documents/" className={btn.bronze}>
             <FolderOpen className="h-4 w-4" /> {t('studio.files.uploadPdf', undefined, 'Upload PDFs and files')}
@@ -672,6 +728,7 @@ function Files({ db }: { db: Snapshot }) {
           </ul>
         </Card>
       )}
+      {toast.node}
     </div>
   );
 }
@@ -694,7 +751,7 @@ function StudioBody({ db }: { db: Snapshot }) {
             aria-selected={tab === id}
             onClick={() => setTab(id)}
             className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition ${
-              tab === id ? 'border-bronze bg-bronze text-ivory shadow-sm' : 'border-line bg-paper text-ink hover:border-bronze/40'
+              tab === id ? 'border-bronze bg-bronze text-ivory dark:text-paper shadow-sm' : 'border-line bg-paper text-ink hover:border-bronze/40'
             }`}
           >
             <Icon className="h-4 w-4" aria-hidden /> {t(`studio.tab.${id}`, undefined, label)}

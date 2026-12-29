@@ -4,7 +4,7 @@ import type { Backend, Kind } from '../../src/lib/cloud/sync';
 import { getSyncStatus, resetPatchSupport, startSync, stopSync, uploadLocal } from '../../src/lib/cloud/sync';
 import { applyPatch, type HalfPatch } from '../../src/lib/cloud/patch';
 import type { Half } from '../../src/lib/cloud/split';
-import { getDb, getMode, readCloudCache, startFresh, updateDb } from '../../src/lib/store';
+import { getDb, getMode, startFresh, updateDb } from '../../src/lib/store';
 import type { Case, Role } from '../../src/types';
 
 const kase = (id: string): Case => ({ ...structuredClone(seed.cases[0]), id, title: `Case ${id}` });
@@ -124,7 +124,7 @@ describe('cloud sync', () => {
     await vi.advanceTimersByTimeAsync(800);
 
     expect(getSyncStatus().status).toBe('offline');
-    expect(readCloudCache()?.cases.map((c) => c.id)).toContain('OFF');
+    expect(JSON.stringify({ ...window.localStorage })).toContain('Case OFF');
     expect(ids(srv.rows.data.data)).toEqual(['A']);
 
     srv.net.offline = false;
@@ -134,18 +134,18 @@ describe('cloud sync', () => {
     expect(getSyncStatus().status).toBe('saved');
   });
 
-  it('offline across a reload: unsynced edits in the cache are merged and pushed on the next start', async () => {
+  it('offline across a reload: unsynced edits kept on the device are merged and pushed on the next start', async () => {
     const srv = fakeServer('senior');
     await startSync('c1', { backend: srv.be });
     srv.net.offline = true;
     updateDb((db) => void db.cases.push(kase('KEEP')));
     await vi.advanceTimersByTimeAsync(800);
-    // "Reload": engine state is gone, but the cloud cache + last agreed base stay on the device.
-    const cache = readCloudCache();
-    stopSyncKeepingCache();
+    // "Reload": engine state is gone, what the browser keeps stays on the device.
+    const kept = { ...window.localStorage };
+    stopSync();
+    for (const [k, v] of Object.entries(kept)) window.localStorage.setItem(k, v);
     srv.otherSaves('data', (d) => void (d.cases as Case[]).push(kase('R')));
     srv.net.offline = false;
-    window.localStorage.setItem('lb.cloud.cache.v1', JSON.stringify(cache));
     await startSync('c1', { backend: srv.be });
     await vi.advanceTimersByTimeAsync(10);
     expect(ids(srv.rows.data.data)).toEqual(['A', 'KEEP', 'R']);
@@ -161,14 +161,27 @@ describe('cloud sync', () => {
     expect(ids(srv.rows.data.data)).toEqual(['MINE']);
     expect(srv.rows.billing.version).toBe(2);
   });
+
+  it('what belonged to the person of this device belongs to their account in the new chamber', async () => {
+    startFresh();
+    updateDb((db) => {
+      db.cases.push({ ...kase('MINE'), assignedTo: ['me'], work: [{ id: 'w', date: '2026-12-01', minutes: 30, note: 'Drafting', by: 'me' }] });
+      db.tasks.push({ id: 't', title: 'File the reply', assigneeId: 'me', done: false, createdAt: '2026-12-01T09:00:00Z' });
+      db.diary.push({ id: 'd', date: '2026-12-01', authorId: 'me', text: 'Note' });
+    });
+    window.localStorage.setItem('lb.auth', JSON.stringify({ access_token: 'a.e30.c', refresh_token: 'r', user: { id: 'u1' } }));
+    const srv = fakeServer('senior');
+    srv.rows.data = { data: {}, version: 1 };
+    srv.rows.billing = { data: {}, version: 1 };
+    await uploadLocal('c1', { backend: srv.be });
+    expect(srv.rows.data.data).toMatchObject({ cases: [{ assignedTo: ['u1'], work: [{ by: 'u1' }] }], tasks: [{ assigneeId: 'u1' }], diary: [{ authorId: 'u1' }] });
+    // Run again after a lost answer: the copy already there is the same one.
+    await expect(uploadLocal('c1', { backend: srv.be })).resolves.toBeTruthy();
+    // The practice on this device itself is left as it was.
+    expect(getDb().tasks[0].assigneeId).toBe('me');
+  });
 });
 
-/** Simulate closing the tab: drop the in-memory engine but keep what localStorage holds. */
-function stopSyncKeepingCache() {
-  const meta = window.localStorage.getItem('lb.cloud.meta.v1');
-  stopSync();
-  if (meta) window.localStorage.setItem('lb.cloud.meta.v1', meta);
-}
 
 describe('role rules in sync', () => {
   it('a clerk\u2019s forbidden edit is undone and never sent, while an allowed one is saved', async () => {
@@ -183,7 +196,8 @@ describe('role rules in sync', () => {
     expect(ids(srv.rows.data.data)).toEqual(['A']);
     expect((srv.rows.data.data.diary as unknown[]).length).toBe(1);
     expect(getDb().cases.map((c) => c.id)).toEqual(['A']);
-    expect(getSyncStatus().undone).toEqual(['cases']);
+    expect(getSyncStatus().undone).toEqual([]);
+    expect(getSyncStatus().cases).toEqual([{ id: 'NEW', title: 'Case NEW', why: 'gone' }]);
     expect(getSyncStatus().status).toBe('saved');
   });
 });

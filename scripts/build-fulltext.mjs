@@ -6,11 +6,14 @@
  *   node scripts/build-fulltext.mjs            (npm run fulltext)
  *
  * Reads public/caselaw/<court>/<id>.json (header + body) and writes public/search/fulltext/:
- *   docs.json     { v, shards, common, ids: [...], len: [...] }  judgment number → id, and its length in words
- *   <n>.json      { "<word>": "<base64 postings>" }               one file per shard; a word lives in shardOf(word)
+ *   docs.json     { v, b, shards, common, ids: [...], len: [...] }  judgment number → id, and its length in words
+ *   <n>.json      { "_": b, "<word>": "<base64 postings>" }          one file per shard; a word lives in shardOf(word)
+ * `b` marks the build (a hash of the index, so an unchanged library gives the same files): the app compares it, as a
+ * piece of one build read with the list of another would name the wrong judgments.
  * Words found in more than COMMON of all judgments ("court", "petition"…) are left out and listed in `common`:
  * they would match nearly everything.
  */
+import { createHash } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { encodePostings, shardOf, textWords } from '../src/lib/fulltextTokens.mjs';
@@ -70,17 +73,22 @@ for (const [w, p] of postings) {
   kept++;
 }
 
+common.sort();
+const mark = createHash('sha256').update(JSON.stringify([ids, len, common]));
+shards.forEach((s) => mark.update(JSON.stringify(s)));
+const b = mark.digest('hex').slice(0, 12);
+
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
 let bytes = 0;
 let biggest = 0;
 shards.forEach((s, n) => {
-  const body = JSON.stringify(s);
+  const body = JSON.stringify({ _: b, ...s });
   bytes += body.length;
   biggest = Math.max(biggest, body.length);
   writeFileSync(join(OUT, `${n}.json`), body);
 });
-const docs = JSON.stringify({ v: 1, shards: SHARDS, common: common.sort(), ids, len });
+const docs = JSON.stringify({ v: 2, b, shards: SHARDS, common, ids, len });
 writeFileSync(join(OUT, 'docs.json'), docs);
 console.log(
   `[fulltext] ${ids.length} judgments, ${kept} words (${common.length} too common), ${SHARDS} shards: ` +

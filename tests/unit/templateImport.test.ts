@@ -205,6 +205,31 @@ describe('reading uploaded drafts', () => {
     expect(docxXmlToText(xml)).toBe('Keep\n next <line>\n');
   });
 
+  it('a text box does not swallow the paragraph it is attached to, and its words come once, after it', () => {
+    const run = (s: string) => `<w:r><w:t xml:space="preserve">${s}</w:t></w:r>`;
+    const box = (...ps: string[]) => `<w:txbxContent>${ps.map((p) => `<w:p><w:pPr><w:jc w:val="center"/></w:pPr>${run(p)}</w:p>`).join('')}</w:txbxContent>`;
+    // Word writes the box twice: once for new versions, once (Fallback) for old ones
+    const modern = (...ps: string[]) =>
+      `<w:r><mc:AlternateContent><mc:Choice Requires="wps"><w:drawing><wps:txbx>${box(...ps)}</wps:txbx></w:drawing></mc:Choice><mc:Fallback><w:pict><v:textbox>${box(...ps)}</v:textbox></w:pict></mc:Fallback></mc:AlternateContent></w:r>`;
+    const old = (...ps: string[]) => `<w:r><w:pict><v:shape><v:textbox>${box(...ps)}</v:textbox></v:shape></w:pict></w:r>`;
+    const next = `<w:p>${run('Next.')}</w:p>`;
+    const text = (p: string) => docxXmlToText(`<w:body>${p}${next}</w:body>`).split('\n');
+    expect(text(`<w:p>${run('Before')}${modern('Court fee', 'Rs. 500')}${run(' that the petitioner is a law-abiding citizen.')}</w:p>`)).toEqual([
+      'Before that the petitioner is a law-abiding citizen.',
+      'Court fee',
+      'Rs. 500',
+      'Next.',
+    ]);
+    // anchored at the start of the paragraph, and the older form with no wrapper
+    expect(text(`<w:p>${modern('Stamp')}${run('1. That the facts are these.')}</w:p>`)).toEqual(['1. That the facts are these.', 'Stamp', 'Next.']);
+    expect(text(`<w:p>${old('Stamp')}${run('1. That the facts are these.')}</w:p>`)).toEqual(['1. That the facts are these.', 'Stamp', 'Next.']);
+  });
+
+  it('custom tab stops are layout, not typed tabs', () => {
+    const stops = '<w:pPr><w:tabs><w:tab w:val="left" w:pos="720"/><w:tab w:val="left" w:pos="1440"/><w:tab w:val="right" w:pos="9000"/></w:tabs></w:pPr>';
+    expect(docxXmlToText(`<w:body><w:p>${stops}<w:r><w:t>IN THE LAHORE</w:t><w:tab/><w:t>HIGH COURT</w:t></w:r></w:p></w:body>`)).toBe('IN THE LAHORE\tHIGH COURT');
+  });
+
   it('cleanText keeps Urdu joiners but drops zero-width spaces and non-breaking spaces', () => {
     expect(cleanText('a​b c‌d\n\n\n\n\ne')).toBe('ab c‌d\n\n\ne');
   });

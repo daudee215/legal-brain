@@ -6,12 +6,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { Badge, btn, Card, EmptyState, inputCls, Notice } from '../../../components/ui';
 import { Loading } from '../../../components/ui/Loading';
 import { useToast } from '../../../components/ui/Toast';
-import { libraryCourt, loadOfficialJudgments, officialHref, type OfficialJudgment } from '../../../lib/caselaw';
+import { useJudgmentRows } from '../../../components/caselaw/useJudgmentLists';
+import { libraryCourt, officialHref } from '../../../lib/caselaw';
 import { normaliseCitation } from '../../../lib/citations';
 import { formatDate } from '../../../lib/dates';
 import { useLang } from '../../../lib/i18n';
 import { addPrecedent } from '../../../lib/mutations';
-import { courtOfCitation, journalsOf, loadCitedPrecedents, searchCited, type CitedIndex, type CitedPrecedent, type TreatmentCounts } from '../../../lib/precedents';
+import { courtOfCitation, journalsOf, loadCitedPrecedents, searchCited, unlistedCitation, type CitedIndex, type CitedPrecedent, type TreatmentCounts } from '../../../lib/precedents';
 import type { Precedent } from '../../../types';
 
 const PAGE = 25;
@@ -27,11 +28,12 @@ function initialQuery() {
   }
 }
 
-function CitingList({ p, judgments }: { p: CitedPrecedent; judgments: Map<string, OfficialJudgment> | null }) {
+function CitingList({ p }: { p: CitedPrecedent }) {
   const { t } = useLang();
+  const { rows: judgments, loading } = useJudgmentRows(p.citedBy);
   return (
     <div className="mt-3 border-t border-line pt-3">
-      {!judgments ? (
+      {loading && judgments.size === 0 ? (
         <Loading />
       ) : (
         <ul className="space-y-1.5 text-sm">
@@ -64,14 +66,12 @@ function CitedRow({
   open,
   onToggle,
   onSave,
-  judgments,
 }: {
   p: CitedPrecedent;
   saved: boolean;
   open: boolean;
   onToggle: () => void;
   onSave: () => void;
-  judgments: Map<string, OfficialJudgment> | null;
 }) {
   const { t } = useLang();
   const court = courtOfCitation(p);
@@ -121,7 +121,7 @@ function CitedRow({
           </button>
         )}
       </div>
-      {open && <CitingList p={p} judgments={judgments} />}
+      {open && <CitingList p={p} />}
     </Card>
   );
 }
@@ -136,7 +136,6 @@ export function CitedView({ bank }: { bank: Precedent[] }) {
   const [journal, setJournal] = useState('');
   const [shown, setShown] = useState(PAGE);
   const [open, setOpen] = useState<Set<string>>(new Set());
-  const [judgments, setJudgments] = useState<Map<string, OfficialJudgment> | null>(null);
 
   useEffect(() => {
     setQ(initialQuery());
@@ -145,17 +144,10 @@ export function CitedView({ bank }: { bank: Precedent[] }) {
       .catch(() => setFailed(true));
   }, []);
 
-  // titles of citing judgments, loaded the first time a list is opened
-  useEffect(() => {
-    if (open.size === 0 || judgments) return;
-    loadOfficialJudgments()
-      .then((all) => setJudgments(new Map(all.map((j) => [j.id, j]))))
-      .catch(() => setJudgments(new Map()));
-  }, [open, judgments]);
-
   useEffect(() => setShown(PAGE), [q, journal]);
 
   const rows = useMemo(() => (idx ? searchCited(idx.list, q, journal) : []), [idx, q, journal]);
+  const unlisted = useMemo(() => (idx ? unlistedCitation(idx.list, q) : null), [idx, q]);
   const journals = useMemo(() => (idx ? journalsOf(idx.list) : []), [idx]);
   const savedKeys = useMemo(() => new Set(bank.map((b) => bankKey(b.citation))), [bank]);
 
@@ -191,8 +183,13 @@ export function CitedView({ bank }: { bank: Precedent[] }) {
           ))}
         </select>
       </div>
+      {unlisted && rows.length > 0 && (
+        <p className="mb-3 text-sm" role="status">
+          {t('prec.unlisted', { cite: unlisted, n: fmt(idx.meta.minCount) })} {t('prec.unlistedSimilar')}
+        </p>
+      )}
       {rows.length === 0 ? (
-        <EmptyState title={t('prec.emptyTitle')} body={t('prec.emptyBody')} />
+        <EmptyState title={t('prec.emptyTitle')} body={unlisted ? t('prec.unlisted', { cite: unlisted, n: fmt(idx.meta.minCount) }) : t('prec.emptyBody')} />
       ) : (
         <>
           <p className="mb-3 text-xs text-ink-soft" aria-live="polite">
@@ -207,7 +204,6 @@ export function CitedView({ bank }: { bank: Precedent[] }) {
                 open={open.has(p.citation)}
                 onToggle={() => toggle(p.citation)}
                 onSave={() => save(p)}
-                judgments={judgments}
               />
             ))}
           </div>

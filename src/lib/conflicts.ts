@@ -4,7 +4,8 @@
  */
 import type { Case, Client, Db } from '../types';
 
-export type Side = 'petitioner' | 'respondent';
+/** 'unknown' when the title does not say where one side ends and the other begins ("In re: Estate of …"). */
+export type Side = 'petitioner' | 'respondent' | 'unknown';
 
 export interface ClientHit {
   client: Client;
@@ -15,6 +16,7 @@ export interface PartyHit {
   side: Side;
   /** The party text as written in the title, e.g. 'Mst. Rukhsana'. */
   party: string;
+  /** Our client in that case; left out when the side is unknown, because nobody can say whether it is the same one. */
   ourClient?: Client;
   /** True when the name is on the side opposite our client — the real conflict. */
   opposing: boolean;
@@ -24,23 +26,26 @@ export interface ConflictResult {
   parties: PartyHit[];
 }
 
-const NOISE = new Set(['mst', 'mr', 'mrs', 'ms', 'miss', 'm/s', 'ms/', 'pvt', 'private', 'ltd', 'limited', 'the', 'v', 'vs', 'versus', 'and', 'of', '&']);
+const NOISE = new Set(['mst', 'mr', 'mrs', 'ms', 'miss', 'm/s', 'ms/', 'pvt', 'private', 'ltd', 'limited', 'the', 'v', 'vs', 'versus', 'بنام', 'and', 'of', '&']);
 
 /** Lower-case word tokens with honorifics, 'v.', '(Pvt) Ltd' etc. removed. */
 export function tokens(s: string): string[] {
   return s
     .toLowerCase()
-    .replace(/m\/s\.?/g, ' ')
+    .replace(/m\/s\.?|\bv\s?\/\s?s\b\.?/g, ' ')
     .replace(/[^\p{L}\p{N}\s]/gu, ' ')
     .split(/\s+/)
     .filter((t) => t && !NOISE.has(t));
 }
 
-/** 'A v. B (Maintenance)' → ['A', 'B']. Returns one side when there is no 'v.'. */
+/** What stands between the parties: v., vs, versus, V/S, -Vs- (a hyphen never counts beside a bare v), or بنام. */
+const BETWEEN = /\s+(?:v(?!\s*\/)|vs|versus)\.?\s+|[\s\-–—]+(?:vs|versus|v\s?\/\s?s)\.?[\s\-–—]+|\s+بنام\s+/i;
+
+/** 'A v. B (Maintenance)' → ['A', 'B']. Returns one side when nothing stands between two parties. */
 export function splitTitle(title: string): string[] {
   return title
     .replace(/\((?!pvt\))[^)]*\)\s*$/i, '')
-    .split(/\s+(?:v|vs|versus)\.?\s+/i)
+    .split(BETWEEN)
     .map((s) => s.trim())
     .filter(Boolean);
 }
@@ -62,12 +67,17 @@ export function conflictCheck(name: string, db: Pick<Db, 'clients' | 'cases'>): 
   const parties: PartyHit[] = [];
   for (const c of db.cases) {
     const sides = splitTitle(c.title);
-    if (sides.length < 2) continue;
     const ourClient = db.clients.find((x) => x.id === c.clientId);
+    if (sides.length < 2) {
+      // Our own client's name in their own case is not news.
+      if (matches(q, c.title) && !(ourClient && matches(q, ourClient.name))) parties.push({ case: c, side: 'unknown', party: c.title, opposing: false });
+      continue;
+    }
     const ourSide = ourClient ? sides.findIndex((s) => matches(tokens(ourClient.name), s)) : -1;
-    sides.slice(0, 2).forEach((party, i) => {
+    // more than two parts ("A v. The State V/S B"): all after the first are against it
+    sides.forEach((party, i) => {
       if (!matches(q, party)) return;
-      parties.push({ case: c, side: i === 0 ? 'petitioner' : 'respondent', party, ourClient, opposing: ourSide !== -1 && ourSide !== i });
+      parties.push({ case: c, side: i === 0 ? 'petitioner' : 'respondent', party, ourClient, opposing: ourSide !== -1 && (ourSide === 0) !== (i === 0) });
     });
   }
   parties.sort((a, b) => Number(b.opposing) - Number(a.opposing));

@@ -138,6 +138,15 @@ describe('answer cache rules', () => {
     expect(k).not.toBe(cacheKeyText('what is bail', 'en', DEFAULT_MODEL, [{ ...P, citation: 'PLD 2099 SC 1' }]));
     expect(k).not.toBe(cacheKeyText('what is bail', 'en', DEFAULT_MODEL, [{ ...P, href: 'https://example.com' }]));
   });
+  it('an answer whose passages were tagged differently is filed apart: its [P1] would open another source', async () => {
+    const Q: Passage = { ...P, tag: 'P2', id: 'sc-2', citation: 'Bilal v. The State, 2021 SCMR 2', text: 'Bail refused.' };
+    expect(cacheKeyText('what is bail', 'en', DEFAULT_MODEL, [P, Q])).not.toBe(cacheKeyText('what is bail', 'en', DEFAULT_MODEL, [{ ...P, tag: 'P2' }, { ...Q, tag: 'P1' }]));
+    const { d, callModel } = deps();
+    const send = (passages: Passage[]) => handle(post({ action: 'ask', question: 'What is bail?', passages, cacheable: true }), d);
+    await send([{ ...P, tag: 'P2' }, { ...Q, tag: 'P1' }]);
+    expect((await (await send([P, Q])).json()).cached).toBe(false);
+    expect(callModel).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe('handle', () => {
@@ -189,6 +198,12 @@ describe('handle', () => {
     expect(db.row.balance).toBe(4);
     expect(db.usage.at(-1)).toEqual({ credits: 0, cached: true });
   });
+  it('says which passages it used, also for a shared answer', async () => {
+    const { d } = deps();
+    const passages = [P, { ...P, tag: 'P2', id: 'DROP TABLE' }, { ...P, tag: 'P3', id: 'gbsac-1' }];
+    for (const cached of [false, true])
+      expect(await (await handle(post({ action: 'ask', question: 'What is bail?', passages, cacheable: true }), d)).json()).toMatchObject({ cached, used: ['P1', 'P3'] });
+  });
   it('never caches a question that names someone from the practice', async () => {
     const { d, db, callModel } = deps();
     await handle(ask('What is bail?', false), d);
@@ -230,6 +245,18 @@ describe('handle', () => {
     const body = await (await handle(ask('What is khula?', false), refusing.d)).json();
     expect(body.refused).toBe(true);
     expect(refusing.db.row.balance).toBe(5);
+  });
+  it('still gives a finished answer when the credit record cannot be updated', async () => {
+    const db = fakeDb();
+    const settleDown = async (fn: string, a: Record<string, unknown>) => (fn === 'ai_settle' ? { data: null, error: { message: 'down' } } : db.rpc(fn, a));
+    // Written now, then the same answer from the shared cache: one credit in all.
+    for (const cached of [false, true]) {
+      const r = await handle(ask(), deps({ rpc: settleDown }).d);
+      expect(r.status).toBe(200);
+      expect(await r.json()).toMatchObject({ cached, answer: expect.stringContaining('[P1]'), refused: false, credits: { balance: 4 } });
+    }
+    const refusing = deps({ rpc: settleDown, callModel: async () => ({ text: '', stopReason: 'refusal', inputTokens: 10, outputTokens: 0 }) });
+    expect(await (await handle(ask('What is khula?', false), refusing.d)).json()).toMatchObject({ refused: true, credits: { balance: 3 } });
   });
   it('does not cache an answer that was cut short', async () => {
     const { d, db } = deps({ callModel: async () => ({ text: 'partial', stopReason: 'max_tokens', inputTokens: 10, outputTokens: 3000 }) });

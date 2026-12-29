@@ -15,6 +15,28 @@ const STOP = new Set(
   ).split(' '),
 );
 
+/** The law a section belongs to, or the kind of case. A judgment may write these in full, or not at all. */
+const LAW_OR_CASE = ['cr.p.c', 'p.p.c', 'c.p.c', 'q.s.o', 'c.n.s.a', 'a.t.a', 'w.p', 'c.p', 'i.c.a', 'r.f.a', 'f.a.o', 'c.m.a'];
+/** Other abbreviations courts write both with and without the dots: the FIR, the SHO and the law reports. */
+const OTHER = ['f.i.r', 's.h.o', 's.c.m.r', 'p.l.d', 'y.l.r', 'm.l.d', 'c.l.c', 'p.l.j', 'p.cr.l.j'];
+const bare = (a) => a.replace(/\./g, '');
+const LAW_OR_CASE_WORDS = new Set(LAW_OR_CASE.map(bare));
+const JOINED_WORDS = new Set([...LAW_OR_CASE, ...OTHER].map(bare));
+/** Any spelling of one of these ("Cr.P.C.", "Cr. PC", "C P C"), longest first. A known list, so people's initials are left alone. */
+const ABBREVIATION = new RegExp(
+  `(^|[^a-z0-9])(${[...LAW_OR_CASE, ...OTHER]
+    .sort((a, b) => b.length - a.length)
+    // before an "a" a space alone does not join: "at a" is not the ATA
+    .map((a) => a.replace(/\.(.)/g, (_, next) => `${next === 'a' ? '(?:\\.\\s?)?' : '[.\\s]{0,2}'}${next}`))
+    .join('|')})(?![a-z0-9])`,
+  'g',
+);
+
+/** "crpc", "wp": names the law or the kind of case, so a search must not leave out a judgment that lacks it. */
+export const isLawOrCase = (w) => LAW_OR_CASE_WORDS.has(w);
+/** "crpc", "scmr": the judgment may write it with dots, so it can't be looked up in the text as it stands. */
+export const isJoined = (w) => JOINED_WORDS.has(w);
+
 /** "appeals" → "appeal", "parties" → "party"; numbers and short words are left alone. */
 export function foldWord(w) {
   if (/^\d/.test(w) || w.length <= 3) return w;
@@ -24,7 +46,7 @@ export function foldWord(w) {
 }
 
 /**
- * Index words of a text, in order, repeats kept.
+ * Index words of a text, in order, repeats kept. "Cr.P.C." and "CrPC" are one word.
  * @param {string} text
  * @returns {string[]}
  */
@@ -34,6 +56,7 @@ export function textWords(text) {
       .toLowerCase()
       .normalize('NFKD')
       .replace(/[̀-ͯ]/g, '')
+      .replace(ABBREVIATION, (_, before, a) => before + a.replace(/[^a-z]/g, ''))
       .match(/[a-z0-9]+/g) ?? [];
   const out = [];
   for (const w of raw) {

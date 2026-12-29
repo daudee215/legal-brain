@@ -20,6 +20,23 @@ describe('built-in drafting templates', () => {
     expect(fillTemplate(t.body, t.fields, {})).not.toMatch(/\{\{/);
   });
 
+  // CPC Order VI, rules 14 and 15: a plaint and a written statement are signed and verified; Order XXI, rule 11(2): so is an application for execution.
+  it.each(['t-declaration', 't-ws', 't-specific-performance', 't-possession-suit', 't-partition-punjab', 't-execution-o21'])('%s ends with a verification for the party to sign', (id) => {
+    const body = templates.find((t) => t.id === id)!.body;
+    expect(body).toMatch(/\nVERIFICATION\nVerified on oath at [^\n]+true and correct to the best of my knowledge and belief[^\n]+\n\s+Deponent$/);
+  });
+
+  it('the execution application, whose items are lettered, is not verified as "paragraphs"', () => {
+    const body = templates.find((x) => x.id === 't-execution-o21')!.body;
+    expect(body).toContain('that the contents of the above application are true and correct');
+    expect(body).not.toContain('paragraphs');
+  });
+
+  it.each(['t-declaration', 't-partition-punjab'])('%s states its value for court fee and jurisdiction', (id) => {
+    const t = templates.find((x) => x.id === id)!;
+    expect(fillTemplate(t.body, t.fields, { amount: '500,000' })).toContain('valued at Rs. 500,000 for the purposes of court fee and jurisdiction');
+  });
+
   it('search matches every word in the title or court, within the chosen area', () => {
     const titles = (q: string, cat: '' | (typeof CASE_CATEGORIES)[number] = '') => templates.filter((t) => templateMatches(t, q, cat)).map((t) => t.id);
     expect(titles('pre-arrest bail')).toEqual(['t-pre-arrest-bail']);

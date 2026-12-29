@@ -93,7 +93,7 @@ export interface PrepInput {
   court: string;
   judge: string;
   stage: string;
-  status: string;
+  status: Case['status'];
   nextHearing?: string;
   clientName: string;
   clientPhone?: string;
@@ -170,7 +170,9 @@ export async function hearingPrepPdf(p: PrepInput, opts: PdfBuildOpts = {}): Pro
   w.text('HEARING PREPARATION SHEET', { size: 12, font: f.bold, color: BRONZE, align: 'center', gap: 0 });
   w.text(`Prepared ${formatPk(p.date)}`, { size: 8.5, font: f.italic, color: SOFT, align: 'center', gap: 4 });
 
-  const next = p.nextHearing ? `${formatPk(p.nextHearing)}${/T/.test(p.nextHearing) ? `, ${formatTime(p.nextHearing)}` : ''}` : 'Not fixed';
+  // A decided or disposed case is not coming up, whatever date it still holds.
+  const fixed = p.nextHearing && !(isClosed(p) && pktDateKey(p.nextHearing) >= p.date);
+  const next = p.nextHearing && fixed ? `${formatPk(p.nextHearing)}${/T/.test(p.nextHearing) ? `, ${formatTime(p.nextHearing)}` : ''}` : 'Not fixed';
   await kvRow(w, f, [['Case', clip(p.caseTitle, 120)]]);
   await kvRow(w, f, [
     ['Case No.', p.caseNo],
@@ -188,7 +190,7 @@ export async function hearingPrepPdf(p: PrepInput, opts: PdfBuildOpts = {}): Pro
     ['Client', p.clientName],
     ['Phone', p.clientPhone || '-'],
   ]);
-  if (p.fee) await kvRow(w, f, [['Fee', `Agreed ${rupees(p.fee.agreed)}  |  Received ${rupees(p.fee.received)}  |  Outstanding ${rupees(p.fee.outstanding)}`]]);
+  if (p.fee) await kvRow(w, f, [['Fee', `Agreed ${p.fee.agreed > 0 ? rupees(p.fee.agreed) : 'not fixed'}  |  Received ${rupees(p.fee.received)}  |  Outstanding ${rupees(p.fee.outstanding)}`]]);
 
   await heading(w, f, 'Last hearings');
   const hs = lastHearings(p.hearings, 3);
@@ -309,7 +311,8 @@ export function practiceStats(db: Pick<Db, 'cases' | 'courts' | 'fees'>, month: 
   });
   const byDate = (a: ReportRow, b: ReportRow) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.caseNo.localeCompare(b.caseNo));
 
-  const filed = db.cases.filter((c) => inMonth(c.filedOn, month)).map((c) => row(c, pktDateKey(c.filedOn))).sort(byDate);
+  // With no filing date given, filedOn is only the day the case was typed in.
+  const filed = db.cases.filter((c) => !c.filedOnUnknown && inMonth(c.filedOn, month)).map((c) => row(c, pktDateKey(c.filedOn))).sort(byDate);
   const heard = db.cases
     .map((c) => ({ c, hs: c.hearings.filter((h) => inMonth(h.date, month)) }))
     .filter((x) => x.hs.length)

@@ -4,15 +4,15 @@ import { CheckCircle2, Clock, XCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { btn, Card, CardTitle, inputCls } from '../../../components/ui';
 import { friendlyError } from '../../../lib/cloud/client';
+import { errorText } from '../../../components/ui/errorText';
 import {
   billingInfo, myPayments, PAY_METHODS, priceFor, rupees, submitPayment, TERMS,
   type BillingInfo, type Payment, type PayMethod,
 } from '../../../lib/cloud/payments';
+import { formatDate } from '../../../lib/dates';
 import { useLang } from '../../../lib/i18n';
 import { PLAN_IDS, PLANS, planTooSmall, type Plan } from '../../../lib/plans';
 import { useInPlayApp } from '../../../lib/playStore';
-
-const day = (iso: string) => new Date(iso).toLocaleDateString('en-PK', { day: 'numeric', month: 'short', year: 'numeric' });
 
 /**
  * Pay for the plan by Easypaisa, JazzCash or bank transfer: the lawyer sends the money to the account the
@@ -22,8 +22,9 @@ const day = (iso: string) => new Date(iso).toLocaleDateString('en-PK', { day: 'n
 export function PayCard({ chamberId, plan, members, senior }: { chamberId: string; plan: Plan; members: number; senior: boolean }) {
   const { t } = useLang();
   const [info, setInfo] = useState<BillingInfo | null>(null);
-  const [paidUntil, setPaidUntil] = useState<string | null>(null);
-  const [payments, setPayments] = useState<Payment[]>([]);
+  /** What this chamber has paid; null until the server has said so once. */
+  const [paid, setPaid] = useState<{ paidUntil: string | null; payments: Payment[] } | null>(null);
+  const [failed, setFailed] = useState(false);
   const [pick, setPick] = useState<Plan>(plan);
   const [months, setMonths] = useState(1);
   const [method, setMethod] = useState<PayMethod>('easypaisa');
@@ -32,26 +33,34 @@ export function PayCard({ chamberId, plan, members, senior }: { chamberId: strin
   const [err, setErr] = useState('');
   const [sent, setSent] = useState(false);
   const play = useInPlayApp();
+  const planName = (p: Plan) => t(`plan.${p}`, undefined, PLANS[p].name);
+  const monthsText = (n: number) => (n === 1 ? t('lim.month') : t('lim.months', { n }));
 
+  // What could not be fetched keeps its last known value: never "nothing paid yet" because of a dropped connection.
   const load = async () => {
-    const [b, mine] = await Promise.all([billingInfo(), myPayments(chamberId)]);
-    setInfo(b);
-    setPaidUntil(mine.paidUntil);
-    setPayments(mine.payments);
+    const [b, mine] = await Promise.allSettled([billingInfo(), myPayments(chamberId)]);
+    if (b.status === 'fulfilled') setInfo(b.value);
+    if (mine.status === 'fulfilled') setPaid(mine.value);
+    setFailed(b.status === 'rejected' || mine.status === 'rejected');
   };
 
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chamberId]);
+  // The plan was changed on the card above: pay for that one.
+  useEffect(() => setPick(plan), [plan]);
 
   const forSale = PLAN_IDS.filter((p) => info?.prices[p]);
   if (play || !info || !forSale.length) return null;
 
   const terms = TERMS.filter((m) => info.terms[String(m)] !== undefined);
   const amount = priceFor(info, pick, months);
-  const tooSmall = planTooSmall(pick, members);
+  const tooSmall = planTooSmall(pick, members, t);
+  const smaller = PLANS[pick].seats < PLANS[plan].seats;
+  const paidUntil = paid?.paidUntil;
   const active = paidUntil && new Date(paidUntil) > new Date();
+  const payments = paid?.payments ?? [];
   const pending = payments.filter((p) => p.status === 'pending');
 
   const send = async () => {
@@ -63,7 +72,7 @@ export function PayCard({ chamberId, plan, members, senior }: { chamberId: strin
       setSent(true);
       await load();
     } catch (x) {
-      setErr(friendlyError(x));
+      setErr(errorText(friendlyError(x), t));
     } finally {
       setBusy(false);
     }
@@ -72,11 +81,21 @@ export function PayCard({ chamberId, plan, members, senior }: { chamberId: strin
   return (
     <Card>
       <CardTitle>{t('pay.title', undefined, 'Pay for your plan')}</CardTitle>
-      <p className="text-sm text-ink-soft">
-        {active
-          ? t('pay.paidUntil', { date: day(paidUntil) }, `Paid until ${day(paidUntil)}.`)
-          : t('pay.notPaid', undefined, 'Pay by Easypaisa, JazzCash or bank transfer. We switch your plan on as soon as we have checked the payment, usually the same day.')}
-      </p>
+      {paid && (
+        <p className="text-sm text-ink-soft">
+          {active
+            ? t('pay.paidUntil', { date: formatDate(paidUntil) })
+            : t('pay.notPaid', undefined, 'Pay by Easypaisa, JazzCash or bank transfer. We switch your plan on as soon as we have checked the payment, usually the same day.')}
+        </p>
+      )}
+      {failed && (
+        <p role="alert" className="mt-2 text-sm text-danger">
+          {t('pay.loadFailed')}{' '}
+          <button type="button" className="font-medium underline" onClick={() => void load()}>
+            {t('pay.retry')}
+          </button>
+        </p>
+      )}
 
       {payments.length > 0 && (
         <ul className="mt-3 space-y-1.5 text-sm" aria-label={t('pay.history', undefined, 'Your payments')}>
@@ -84,16 +103,14 @@ export function PayCard({ chamberId, plan, members, senior }: { chamberId: strin
             <li key={p.id} className="flex items-start gap-2">
               {p.status === 'approved' ? (
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-ok" aria-hidden />
-              ) : p.status === 'rejected' ? (
+              ) : p.status !== 'pending' ? (
                 <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger" aria-hidden />
               ) : (
                 <Clock className="mt-0.5 h-4 w-4 shrink-0 text-bronze" aria-hidden />
               )}
               <span>
-                {rupees(p.amount)} · {PLANS[p.plan].name}, {p.months} {p.months === 1 ? 'month' : 'months'} · {day(p.createdAt)} ·{' '}
-                <span className="font-medium">
-                  {p.status === 'pending' ? 'being checked' : p.status === 'approved' ? 'approved' : 'not accepted'}
-                </span>
+                {rupees(p.amount)} · {planName(p.plan)} · {monthsText(p.months)} · {formatDate(p.createdAt)} ·{' '}
+                <span className="font-medium">{t(`pay.status.${p.status}`)}</span>
                 {p.note && <span className="block text-xs text-ink-soft">{p.note}</span>}
               </span>
             </li>
@@ -101,7 +118,7 @@ export function PayCard({ chamberId, plan, members, senior }: { chamberId: strin
         </ul>
       )}
 
-      {senior ? (
+      {!paid ? null : senior ? (
         <div className="mt-4 space-y-3">
           <div>
             <p className="mb-1 text-sm font-medium">{t('pay.plan', undefined, 'Plan')}</p>
@@ -114,11 +131,16 @@ export function PayCard({ chamberId, plan, members, senior }: { chamberId: strin
                   className={`rounded-lg border px-3 py-1.5 text-sm ${pick === p ? 'border-bronze bg-bronze/10 font-semibold' : 'border-line'}`}
                   onClick={() => setPick(p)}
                 >
-                  {PLANS[p].name} · {rupees(info.prices[p] ?? 0)}/{t('pay.month', undefined, 'month')}
+                  {planName(p)} · {rupees(info.prices[p] ?? 0)}/{t('pay.month', undefined, 'month')}
                 </button>
               ))}
             </div>
-            {tooSmall && <p className="mt-1 text-xs text-danger">{tooSmall}</p>}
+            {tooSmall ? (
+              <p className="mt-1 text-xs text-danger">{tooSmall}</p>
+            ) : (
+              smaller && <p className="mt-1 text-xs text-danger">{t('pay.smaller', { now: planName(plan), plan: planName(pick) })}</p>
+            )}
+            {active && pick !== plan && !tooSmall && <p className="mt-1 text-xs text-ink-soft">{t('pay.moves')}</p>}
           </div>
 
           <div>
@@ -132,7 +154,7 @@ export function PayCard({ chamberId, plan, members, senior }: { chamberId: strin
                   className={`rounded-lg border px-3 py-1.5 text-sm ${months === m ? 'border-bronze bg-bronze/10 font-semibold' : 'border-line'}`}
                   onClick={() => setMonths(m)}
                 >
-                  {m} {m === 1 ? 'month' : 'months'}
+                  {monthsText(m)}
                   {info.terms[String(m)] ? ` (−${info.terms[String(m)]}%)` : ''}
                 </button>
               ))}
@@ -153,14 +175,14 @@ export function PayCard({ chamberId, plan, members, senior }: { chamberId: strin
             <select className={inputCls} value={method} onChange={(e) => setMethod(e.target.value as PayMethod)}>
               {PAY_METHODS.map((m) => (
                 <option key={m.id} value={m.id}>
-                  {m.name}
+                  {t(`pay.method.${m.id}`, undefined, m.name)}
                 </option>
               ))}
             </select>
           </label>
           <label className="block text-sm">
             <span className="mb-1 block font-medium">{t('pay.reference', undefined, 'Transaction ID (TID) from your receipt')}</span>
-            <input className={inputCls} value={reference} maxLength={60} onChange={(e) => setReference(e.target.value)} placeholder="e.g. 012345678901" />
+            <input className={inputCls} value={reference} maxLength={60} onChange={(e) => setReference(e.target.value)} placeholder={t('pay.referenceEg')} />
           </label>
           {err && (
             <p role="alert" className="text-xs text-danger">

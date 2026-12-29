@@ -50,18 +50,6 @@ export function setMemberAccess(memberId: string, actions: Action[] | null) {
   saveSettings({ memberAccess: Object.keys(cur).length ? cur : undefined });
 }
 
-export function resetAccess() {
-  updateDb((db) => {
-    const cur = db.settings?.[0];
-    if (!cur) return;
-    const { access: _drop, memberAccess: _drop2, ...rest } = cur;
-    void _drop;
-    void _drop2;
-    db.settings = [{ ...rest, updatedOn: todayKey() }];
-  });
-}
-
-
 const clean = (s?: string) => (s ?? '').replace(/\s+/g, ' ').trim();
 
 /** Save the letterhead, tax and payment details (blank fields are dropped; the logo and invoice count stay). */
@@ -89,6 +77,12 @@ export function invoiceIssued(n: number, year: number) {
   const cur = { ...(settingsOf(getDb())?.profile ?? {}) };
   if (cur.invoiceYear === year && (cur.nextInvoice ?? 1) > n) return;
   saveSettings({ profile: { ...cur, nextInvoice: n + 1, invoiceYear: year } });
+}
+
+/** Set by hand in Settings: the only way the number can go down. */
+export function setNextInvoice(n: number, year: number) {
+  if (!Number.isInteger(n) || n < 1 || n > 99999) return;
+  saveSettings({ profile: { ...(settingsOf(getDb())?.profile ?? {}), nextInvoice: n, invoiceYear: year } });
 }
 
 /** Shrink a chosen image to a small PNG so it stays light inside the shared chamber data. */

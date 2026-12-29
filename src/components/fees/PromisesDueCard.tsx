@@ -10,10 +10,9 @@ import { promisesDue } from '../../lib/promisesStore';
 import { getDb } from '../../lib/store';
 import { useData } from '../../lib/useData';
 import { waLink } from '../../lib/whatsapp';
-import { pkr } from '../dashboard/widgets';
 import { useRole } from '../shell/RoleProvider';
 import { Badge, btn, Card, CardTitle } from '../ui';
-import { daysLate, useStatusLabel } from './PromisedPayments';
+import { daysLate, PromiseAmount, useStatusLabel } from './PromisedPayments';
 
 /** Today screen: clients who promised to pay today or earlier. Hidden for non-billing roles and when nothing is due. */
 export function PromisesDueCard() {
@@ -32,18 +31,18 @@ export function PromisesDueCard() {
           <HandCoins className="h-5 w-5 text-bronze" /> {t('promises.today.title', undefined, 'Promised payments due')}
         </span>
       </CardTitle>
-      <p className="-mt-2 mb-3 text-sm text-ink-soft">{t('promises.today.sub', undefined, 'Clients who promised to pay today or earlier. Send a polite reminder in English and Urdu.')}</p>
+      <p className="-mt-2 mb-3 text-sm text-ink-soft">{t('promises.today.sub', undefined, 'Clients who promised to pay today or earlier. Send a polite reminder, in the language set for each client.')}</p>
       <ul className="divide-y divide-line">
-        {data.rows.map(({ promise: p, case: c, client }) => {
+        {data.rows.map(({ promise: p, left, case: c, client }) => {
           const { s, label: chip } = label(p, today);
           const late = s === 'overdue' ? daysLate(p.dueOn, today) : 0;
-          const text = promiseReminderText({ clientName: client?.name, caseTitle: c.title, caseNo: c.caseNo, amount: p.amount, dueOn: p.dueOn, chamberName: data.chamber }, 'both');
+          const text = promiseReminderText({ clientName: client?.name, caseTitle: c.title, caseNo: c.caseNo, amount: p.amount, left, dueOn: p.dueOn, chamberName: data.chamber }, client?.msgLang);
           return (
             <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
               <div className="min-w-0 flex-1 basis-48">
                 <p className="flex flex-wrap items-center gap-2 font-medium">
                   <span>{client?.name ?? c.title}</span>
-                  <span className="tabular-nums">{pkr(p.amount)}</span>
+                  <PromiseAmount amount={p.amount} left={left} />
                   <Badge tone={s === 'overdue' ? 'danger' : 'bronze'}>{chip}</Badge>
                 </p>
                 <p className="truncate text-xs text-ink-soft">

@@ -51,7 +51,7 @@ saves them time every day.
 - [~] Case-status lookup: Lahore HC cases link straight to the court's last-hearing record for their number (10 Dec); Sindh HC cases to cases.shc.gov.pk's search for the number and year, with last hearing and next date (11 Dec). IHC uses hidden form calls (no plain link); Peshawar HC has no public search by case number. Auto-filling the next date would need fetching from Pakistan.
 
 ## Month 7 (Jun): Urdu
-- [~] Full Urdu interface (RTL), switchable per user. Urdu drafts. 11 Dec: the pages used every day are fully Urdu: Today, Cases, a case's page, Add case, Daily Cause List, Diary, Tasks and Limitation deadlines, plus every page's section label. Later the same day: Clients and the conflict check, Data & Backup with the Excel import and cloud cards, Case Law and the Precedents bank too. Dates and times on screen are Urdu too ("11 دسمبر 2026، صبح 9:00"); PDFs, file names and WhatsApp messages keep English dates. Also the Record outcome dialog and News. Still English: only the owner-only Admin page.
+- [~] Full Urdu interface (RTL), switchable per user. Urdu drafts. 11 Dec: the pages used every day are fully Urdu: Today, Cases, a case's page, Add case, Daily Cause List, Diary, Tasks and Limitation deadlines, plus every page's section label. Later the same day: Clients and the conflict check, Data & Backup with the Excel import and cloud cards, Case Law and the Precedents bank too. Dates and times on screen are Urdu too ("11 دسمبر 2026، صبح 9:00"); PDFs, file names and WhatsApp messages keep English dates. Also the Record outcome dialog and News. Still English: the sign-in, sign-up and public pages, the owner-only Admin page, and parts of the judgment reader, a law's page, the Paper Book, the drafting editor and the search box.
 
 ## Month 8 (Jul): research depth
 - [x] Full-text search inside judgments (11 Dec): a word index of all 15,792 judgments (public/search/fulltext, 23 MB in 512 pieces of ~20 kB; `npm run fulltext`, rebuilt by the weekly refresh). A search downloads only the pieces it needs, works with the court / year / subject / statute filters, shows how often each word appears, and opening a judgment highlights the rarest word. No text is in the index, so locked judgments stay locked.
@@ -68,7 +68,8 @@ saves them time every day.
 - [~] Referral credits (a lawyer who brings a lawyer gets a free month). 11 Dec: built (supabase/referrals.sql,
       Chamber page card for seniors, link wakeelpropk.com/signup/?ref=CODE). The month is given when the referred
       chamber's first payment is approved, so fake sign-ups earn nothing; the admin payment list says when approving
-      will give a free month. Live once referrals.sql and then payments.sql are run.
+      will give a free month. Live once referrals.sql and then payments.sql are run, or referrals.sql alone once
+      stage1-2026-12.sql has been run.
 - [ ] Bar association demos; landing page with real pilot testimonials (with permission).
 - [~] Security review and a restore drill from the off-site backup. 11 Dec: review done (docs/security-review-2026-12.md); four fixes, all live on 11 Dec. The restore drill was done 10 Dec.
 

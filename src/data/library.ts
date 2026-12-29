@@ -178,6 +178,7 @@ Advocate High Court`,
       { key: 'defendant', label: 'Defendant', type: 'text' },
       { key: 'property', label: 'Suit property', type: 'textarea' },
       { key: 'facts', label: 'Facts', type: 'textarea' },
+      { key: 'amount', label: 'Value of the suit (Rs.)', type: 'text' },
       { key: 'advocate', label: 'Advocate', type: 'text' },
     ],
     body: `IN THE COURT OF {{court}}
@@ -196,14 +197,19 @@ Respectfully Sheweth:
 2. FACTS:
 {{facts}}
 
-3. That the cause of action arose within the territorial jurisdiction of this Honourable Court.
+3. That the cause of action arose within the territorial jurisdiction of this Honourable Court. The suit is valued at Rs. {{amount}} for the purposes of court fee and jurisdiction, and the requisite court fee is affixed.
 
 PRAYER
 It is prayed that a decree for declaration be passed in favour of the plaintiff, and the defendant be permanently restrained from interfering with the suit property.
 
 Through
 {{advocate}}
-Advocate`,
+Advocate
+
+VERIFICATION
+Verified on oath at __________ on this ____ day of __________ 20__ that the contents of the above paragraphs are true and correct to the best of my knowledge and belief and nothing has been concealed.
+
+                                                  Deponent`,
   },
   {
     id: 't-vakalatnama', title: 'Vakalatnama', category: 'Civil', court: 'Any Court',
@@ -258,7 +264,12 @@ It is prayed that the suit may be dismissed with costs.
 
 Through
 {{advocate}}
-Advocate`,
+Advocate
+
+VERIFICATION
+Verified on oath at __________ on this ____ day of __________ 20__ that the contents of the above preliminary objections and reply on facts are true and correct to the best of my knowledge and belief and nothing has been concealed.
+
+                                                  Deponent`,
   },
   {
     id: 't-writ', title: 'Writ Petition under Article 199', category: 'Constitutional', court: 'High Court',

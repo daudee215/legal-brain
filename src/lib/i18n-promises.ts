@@ -1,6 +1,6 @@
 import type { Entry } from './i18n-dict';
 
-/** English and Urdu strings for the promises feature. Keys are prefixed `promises.`. */
+/** English and Urdu strings for promised payments (`promises.`) and for a case's payments and expenses (`money.`). */
 export const PROMISES = {
   'promises.title': { en: 'Promised payments', ur: 'وعدہ شدہ ادائیگیاں' },
   'promises.intro': {
@@ -30,8 +30,43 @@ export const PROMISES = {
   'promises.deleted': { en: 'Promise removed', ur: 'وعدہ ہٹا دیا گیا' },
   'promises.today.title': { en: 'Promised payments due', ur: 'واجب الادا وعدہ شدہ ادائیگیاں' },
   'promises.today.sub': {
-    en: 'Clients who promised to pay today or earlier. Send a polite reminder in English and Urdu.',
-    ur: 'جن موکلوں نے آج یا اس سے پہلے ادائیگی کا وعدہ کیا تھا۔ انگریزی اور اردو میں شائستہ یاد دہانی بھیجیں۔',
+    en: 'Clients who promised to pay today or earlier. Send a polite reminder, in the language set for each client.',
+    ur: 'جن موکلوں نے آج یا اس سے پہلے ادائیگی کا وعدہ کیا تھا۔ ہر موکل کے لیے مقرر زبان میں شائستہ یاد دہانی بھیجیں۔',
   },
+  'promises.leftOf': { en: '{left} left of {total}', ur: '{total} میں سے {left} باقی' },
   'promises.openCase': { en: 'Open case', ur: 'کیس کھولیں' },
+
+  'money.eg': { en: 'e.g. {n}', ur: 'مثلاً {n}' },
+  'money.notePh': { en: 'Retainer, instalment…', ur: 'پیشگی فیس، قسط…' },
+  'money.need': { en: 'Enter an amount received or the agreed fee', ur: 'وصول شدہ رقم یا طے شدہ فیس لکھیں' },
+  'money.recorded': { en: '{amount} recorded', ur: '{amount} درج ہو گئے' },
+  'money.err.Amount must be more than zero': { en: 'Amount must be more than zero', ur: 'رقم صفر سے زیادہ ہونی چاہیے' },
+  'money.err.Fee must be a positive amount': { en: 'Fee must be a positive amount', ur: 'فیس کی رقم درست نہیں' },
+  'money.err.Payment date is required': { en: 'Payment date is required', ur: 'ادائیگی کی تاریخ درج کریں' },
+  'money.err.Date is required': { en: 'Date is required', ur: 'تاریخ درج کریں' },
+  'money.err.Choose the date it was promised for': { en: 'Choose the date it was promised for', ur: 'وعدے کی تاریخ چنیں' },
+  'money.save': { en: 'Save', ur: 'محفوظ کریں' },
+  'money.exp.title': { en: 'Expenses', ur: 'اخراجات' },
+  'money.exp.add': { en: 'Add expense', ur: 'خرچہ درج کریں' },
+  'money.exp.added': { en: 'Expense added', ur: 'خرچہ درج ہو گیا' },
+  'money.exp.save': { en: 'Save expense', ur: 'خرچہ محفوظ کریں' },
+  'money.exp.owed': { en: 'To recover', ur: 'موکل سے لینے ہیں' },
+  'money.exp.spent': { en: 'Spent in total', ur: 'کل خرچ' },
+  'money.exp.optional': { en: 'optional', ur: 'اختیاری' },
+  'money.exp.none': { en: 'No expenses yet', ur: 'ابھی کوئی خرچہ درج نہیں' },
+  'money.exp.noneBody': {
+    en: 'Record court fee, stamp paper, photocopies and the like to recover them from the client.',
+    ur: 'کورٹ فیس، اسٹامپ پیپر، فوٹو کاپی وغیرہ کے خرچے درج کریں تاکہ موکل سے وصول کیے جا سکیں۔',
+  },
+  'money.exp.paid': { en: 'Reimbursed', ur: 'وصول ہو گیا' },
+  'money.exp.unpaid': { en: 'Unpaid', ur: 'باقی ہے' },
+  'money.exp.markPaid': { en: 'Mark as reimbursed', ur: 'وصول شدہ لکھیں' },
+  'money.exp.markUnpaid': { en: 'Mark as not reimbursed', ur: 'باقی لکھیں' },
+  'money.kind.Court fee': { en: 'Court fee', ur: 'کورٹ فیس' },
+  'money.kind.Stamp paper': { en: 'Stamp paper', ur: 'اسٹامپ پیپر' },
+  'money.kind.Photocopies': { en: 'Photocopies', ur: 'فوٹو کاپی' },
+  'money.kind.Certified copy': { en: 'Certified copy', ur: 'مصدقہ نقل' },
+  'money.kind.Travel': { en: 'Travel', ur: 'سفر خرچ' },
+  'money.kind.Munshi': { en: 'Munshi', ur: 'منشی' },
+  'money.kind.Other': { en: 'Other', ur: 'دیگر' },
 } satisfies Record<string, Entry>;

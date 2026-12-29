@@ -4,13 +4,15 @@ import { Check, Loader2, Wallet, X } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { friendlyError } from '../../lib/cloud/client';
 import {
-  adminDecidePayment, adminPayments, adminSetBilling, billingInfo, PAY_METHODS, rupees, TERMS,
+  adminDecidePayment, adminPayments, adminSetBilling, adminUndoPayment, billingInfo, PAY_METHODS, paidUntilAfter, rupees, TERMS,
   type AdminPayment, type BillingInfo,
 } from '../../lib/cloud/payments';
 import { PLAN_IDS, PLANS } from '../../lib/plans';
 import { btn, Card, CardTitle, inputCls } from '../ui';
+import { ConfirmDialog, type Confirm } from '../ui/ConfirmDialog';
 
 const methodName = (id: string) => PAY_METHODS.find((m) => m.id === id)?.name ?? id;
+const STATUS: Record<AdminPayment['status'], string> = { pending: 'Waiting', approved: 'Approved', rejected: 'Not accepted', refunded: 'Undone' };
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('en-PK', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
 
 /** Operator: prices, where lawyers pay, and the queue of "I have paid" claims to check against the account. */
@@ -26,27 +28,41 @@ export function AdminPaymentsCard() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
+  /** The prices or the list could not be fetched just now; what is on the screen may be old. */
+  const [stale, setStale] = useState({ settings: false, queue: false });
+  const [confirm, setConfirm] = useState<Confirm | null>(null);
 
-  const load = useCallback(async () => {
-    const b = await billingInfo();
-    if (!b) {
-      setMissing(true);
-      return;
+  // The prices and the list load apart, so a new list never replaces prices that are typed but not saved yet.
+  const loadSettings = useCallback(async () => {
+    try {
+      const b = await billingInfo();
+      setMissing(!b);
+      if (b) {
+        setInfo(b);
+        setPrices(Object.fromEntries(PLAN_IDS.map((p) => [p, b.prices[p] ? String(b.prices[p]) : ''])));
+        setTerms(Object.fromEntries(TERMS.map((m) => [String(m), b.terms[String(m)] !== undefined ? String(b.terms[String(m)]) : ''])));
+        setPayTo(b.payTo);
+      }
+      setStale((s) => ({ ...s, settings: false }));
+    } catch {
+      setStale((s) => ({ ...s, settings: true }));
     }
-    setInfo(b);
-    setPrices(Object.fromEntries(PLAN_IDS.map((p) => [p, b.prices[p] ? String(b.prices[p]) : ''])));
-    setTerms(Object.fromEntries(TERMS.map((m) => [String(m), b.terms[String(m)] !== undefined ? String(b.terms[String(m)]) : ''])));
-    setPayTo(b.payTo);
+  }, []);
+  const loadQueue = useCallback(async () => {
     try {
       setQueue(await adminPayments(show));
-    } catch (x) {
-      setErr(friendlyError(x));
+      setStale((s) => ({ ...s, queue: false }));
+    } catch {
+      setStale((s) => ({ ...s, queue: true }));
     }
   }, [show]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    void loadSettings();
+  }, [loadSettings]);
+  useEffect(() => {
+    void loadQueue();
+  }, [loadQueue]);
 
   const saveSettings = async () => {
     setBusy(true);
@@ -59,7 +75,7 @@ export function AdminPaymentsCard() {
       if (Object.values(t).some((v) => !Number.isFinite(v) || v < 0 || v > 50)) throw new Error('Discounts must be 0 to 50 percent.');
       await adminSetBilling({ prices: p, payTo: payTo.trim(), terms: t });
       setMsg('Saved. Lawyers see these prices on their Chamber page.');
-      await load();
+      await loadSettings();
     } catch (x) {
       setErr(friendlyError(x));
     } finally {
@@ -67,20 +83,111 @@ export function AdminPaymentsCard() {
     }
   };
 
-  const decide = async (id: number, approve: boolean) => {
+  /** Do one thing to a payment, say what happened, then fetch the list again (which may fail without undoing what was said). */
+  const act = async (p: AdminPayment, status: AdminPayment['status'], run: () => Promise<string>) => {
     setBusy(true);
     setErr('');
     setMsg('');
     try {
-      await adminDecidePayment(id, approve, notes[id] ?? '');
-      setMsg(approve ? 'Approved: the plan is on and the paid-until date moved forward.' : 'Marked as not accepted; the lawyer sees your note.');
-      await load();
+      setMsg(await run());
+      setQueue((all) => all.map((x) => (x.id === p.id ? { ...x, status } : x)).filter((x) => show === 'all' || x.status === 'pending'));
+      await loadQueue();
     } catch (x) {
-      setErr(friendlyError(x));
+      const tooBig = /too many members/i.test(x instanceof Error ? x.message : '');
+      setErr(
+        tooBig
+          ? `Not approved: ${p.chamber} has more people than the ${PLANS[p.plan].name} plan allows. Ask them to remove members or pay for the bigger plan.`
+          : friendlyError(x),
+      );
     } finally {
       setBusy(false);
     }
   };
+
+  const decide = (p: AdminPayment, approve: boolean) =>
+    act(p, approve ? 'approved' : 'rejected', async () => {
+      await adminDecidePayment(p.id, approve, notes[p.id] ?? '');
+      return approve ? 'Approved: the plan is on and the paid-until date moved forward.' : 'Marked as not accepted; the lawyer sees your note.';
+    });
+
+  const what = (p: AdminPayment) => (
+    <p>
+      <strong>{p.chamber}</strong> ({p.payer} {p.email}): {rupees(p.amount)} by {methodName(p.method)}, TID <span className="font-mono">{p.reference}</span>
+    </p>
+  );
+
+  /** What to look at before approving a waiting payment. */
+  const warnings = (p: AdminPayment) => (
+    <>
+      {p.chamberGone && <p className="font-medium text-danger">This chamber was deleted, so there is no plan to switch on. Reject the payment and send the money back.</p>}
+      {p.usedBefore?.map((u) => (
+        <p key={u.id} className="font-medium text-danger">
+          This transaction ID was used before: {u.chamber}, {day(u.createdAt)}, {STATUS[u.status]} (TID <span className="font-mono">{u.reference}</span>).
+        </p>
+      ))}
+      {p.currentPlan && p.currentPlan !== p.plan && p.paidUntil && Date.parse(p.paidUntil) > Date.now() && (
+        <p className="font-medium text-danger">All the time already paid for moves to the new plan.</p>
+      )}
+    </>
+  );
+
+  const askApprove = (p: AdminPayment) => {
+    const now = p.currentPlan && PLANS[p.currentPlan];
+    setConfirm({
+      title: 'Approve this payment?',
+      body: (
+        <>
+          {what(p)}
+          <p>
+            Plan: {PLANS[p.plan].name} for {p.months} {p.months === 1 ? 'month' : 'months'}. Paid until: now {day(p.paidUntil)}, then {day(paidUntilAfter(p.paidUntil, p.months))}.
+          </p>
+          {now && PLANS[p.plan].seats < now.seats && (
+            <p className="font-medium text-danger">
+              This moves them down from {now.name} to {PLANS[p.plan].name}.
+            </p>
+          )}
+          {warnings(p)}
+          <p>{p.refundedAt === undefined ? 'This cannot be undone from here.' : 'You can undo it later from "Show all".'}</p>
+        </>
+      ),
+      confirm: 'Approve',
+      run: () => void decide(p, true),
+    });
+  };
+
+  const askUndo = (p: AdminPayment) =>
+    setConfirm({
+      title: 'Undo this approval?',
+      body: (
+        <>
+          {what(p)}
+          <p>For money you have sent back, or a payment approved by mistake. It takes back the time this payment added, puts the plan back, and takes back free days given for it. The lawyer sees it as refunded.</p>
+        </>
+      ),
+      confirm: 'Undo approval',
+      danger: true,
+      run: () =>
+        void act(p, 'refunded', async () => {
+          const r = await adminUndoPayment(p.id);
+          return `Undone. Paid until: ${day(r.paidUntil)}.${r.plan ? ` Plan now: ${PLANS[r.plan].name}.` : ''}${r.referrerDaysTaken ? ` Free days taken back from the chamber that referred them: ${r.referrerDaysTaken}.` : ''}`;
+        }),
+    });
+
+  const reload = (stale.settings || stale.queue) && (
+    <p role="alert" className="mt-2 text-sm text-danger">
+      Could not load the payments just now.{' '}
+      <button
+        type="button"
+        className="underline"
+        onClick={() => {
+          if (stale.settings) void loadSettings();
+          if (stale.queue) void loadQueue();
+        }}
+      >
+        Try again
+      </button>
+    </p>
+  );
 
   if (missing) {
     return (
@@ -90,7 +197,13 @@ export function AdminPaymentsCard() {
       </Card>
     );
   }
-  if (!info) return null;
+  if (!info)
+    return stale.settings ? (
+      <Card>
+        <CardTitle>Payments</CardTitle>
+        {reload}
+      </Card>
+    ) : null;
 
   return (
     <Card>
@@ -152,8 +265,10 @@ export function AdminPaymentsCard() {
                     {rupees(p.amount)} · {methodName(p.method)} · TID <span className="font-mono">{p.reference}</span>
                   </p>
                   <p className="text-xs text-ink-soft">
-                    {p.chamber} ({p.payer} {p.email}) · {PLANS[p.plan].name}, {p.months} mo · now {PLANS[p.currentPlan]?.name ?? p.currentPlan}, paid until {day(p.paidUntil)} · {day(p.createdAt)}
+                    {p.chamber} ({p.payer} {p.email}) · {PLANS[p.plan].name}, {p.months} mo ·{' '}
+                    {p.currentPlan ? `now ${PLANS[p.currentPlan]?.name ?? p.currentPlan}, paid until ${day(p.paidUntil)}` : 'chamber deleted'} · {day(p.createdAt)}
                   </p>
+                  {p.status === 'pending' && <div className="mt-1 space-y-1 text-xs">{warnings(p)}</div>}
                   {p.status === 'pending' && p.referrer ? (
                     <p className="mt-1 text-xs font-medium text-ok">
                       Referred by {p.referrer}
@@ -170,16 +285,23 @@ export function AdminPaymentsCard() {
                         value={notes[p.id] ?? ''}
                         onChange={(e) => setNotes({ ...notes, [p.id]: e.target.value })}
                       />
-                      <button type="button" className={btn.bronze} disabled={busy} onClick={() => void decide(p.id, true)} aria-label={`Approve payment ${p.reference}`}>
-                        <Check className="h-4 w-4" aria-hidden /> Approve
-                      </button>
-                      <button type="button" className={btn.ghost} disabled={busy} onClick={() => void decide(p.id, false)} aria-label={`Reject payment ${p.reference}`}>
+                      {!p.chamberGone && (
+                        <button type="button" className={btn.bronze} disabled={busy} onClick={() => askApprove(p)} aria-label={`Approve payment ${p.reference}`}>
+                          <Check className="h-4 w-4" aria-hidden /> Approve
+                        </button>
+                      )}
+                      <button type="button" className={btn.ghost} disabled={busy} onClick={() => void decide(p, false)} aria-label={`Reject payment ${p.reference}`}>
                         <X className="h-4 w-4" aria-hidden /> Reject
                       </button>
                     </div>
                   ) : (
                     <p className="text-xs">
-                      {p.status === 'approved' ? 'Approved' : 'Not accepted'} {day(p.decidedAt)} {p.note && `· ${p.note}`}
+                      {STATUS[p.status]} {day(p.refundedAt ?? p.decidedAt)} {p.note && `· ${p.note}`}
+                      {p.status === 'approved' && p.refundedAt !== undefined && (
+                        <button type="button" className="ms-2 text-bronze underline" disabled={busy} onClick={() => askUndo(p)} aria-label={`Undo payment ${p.reference}`}>
+                          Undo
+                        </button>
+                      )}
                     </p>
                   )}
                 </li>
@@ -193,6 +315,8 @@ export function AdminPaymentsCard() {
       {busy && <Loader2 className="mt-2 h-4 w-4 animate-spin" aria-label="Working" />}
       {msg && <p role="status" className="mt-2 text-sm text-ok">{msg}</p>}
       {err && <p role="alert" className="mt-2 text-sm text-danger">{err}</p>}
+      {reload}
+      <ConfirmDialog c={confirm} onClose={() => setConfirm(null)} />
     </Card>
   );
 }

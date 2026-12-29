@@ -1,3 +1,6 @@
+import { pktIso, todayKey } from '../../src/lib/dates';
+import { nextCourtDay } from '../../src/lib/reminders';
+import { buildSamplePractice, PRACTICE_KEY, savedSamplePractice } from '../fixtures/samplePractice';
 import { expect, test } from './fixtures';
 
 test('recording an outcome on Today saves on this device and survives a reload', async ({ page }) => {
@@ -12,6 +15,29 @@ test('recording an outcome on Today saves on this device and survives a reload',
   await expect(page.getByText('Outcome recorded').first()).toBeVisible();
   // Not signed in: the banner says the practice lives only in this browser.
   await expect(page.getByText(/saved only in this browser/)).toBeVisible();
+});
+
+test('"Send next" opens WhatsApp for the same client it marks as reminded', async ({ page, context }) => {
+  // Two clients on the day the card is about: tomorrow, or Monday when tomorrow is a Sunday.
+  const db = buildSamplePractice();
+  for (const c of db.cases) if (c.id === 'k4' || c.id === 'k5') c.nextHearing = pktIso(nextCourtDay(todayKey()), c.id === 'k4' ? '09:30' : '11:00');
+  await page.addInitScript(({ key, raw }) => window.localStorage.setItem(key, raw), { key: PRACTICE_KEY, raw: savedSamplePractice(db) });
+  await context.route('https://wa.me/**', (r) => r.fulfill({ contentType: 'text/html', body: 'WhatsApp' })); // nothing leaves this computer
+  const numbers: Record<string, string> = { '923332223344': 'Sana Iqbal', '923459988776': 'Haji Abdul Ghafoor' };
+
+  await page.goto('/app/today/');
+  const card = page.locator('#reminders');
+  const opened: string[] = [];
+  for (const count of ['1 of 2 reminded', '2 of 2 reminded']) {
+    const [tab] = await Promise.all([context.waitForEvent('page'), card.getByRole('link', { name: 'Send next' }).click()]);
+    await tab.waitForURL(/^https:\/\/wa\.me\//);
+    const name = numbers[new URL(tab.url()).pathname.slice(1)];
+    await tab.close();
+    opened.push(name);
+    await expect(card.getByText(count)).toBeVisible();
+    await expect(card.getByRole('listitem').filter({ hasText: name }).getByText('Reminded', { exact: true })).toBeVisible();
+  }
+  expect(opened.sort()).toEqual(['Haji Abdul Ghafoor', 'Sana Iqbal']);
 });
 
 test('pasted cause-list text finds the case with its serial number', async ({ page }) => {

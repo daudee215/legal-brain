@@ -25,6 +25,7 @@ test('an empty case title is refused with a message', async ({ page }) => {
   await dialog.getByLabel('Case title').fill('   ');
   await dialog.getByRole('button', { name: 'Save changes' }).click();
   await expect(dialog.getByRole('alert')).toHaveText('Write the case title.');
+  page.once('dialog', (d) => d.accept()); // "What you typed here is not saved. Close without saving?"
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
 });

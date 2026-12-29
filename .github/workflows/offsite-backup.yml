@@ -13,6 +13,7 @@ on:
 
 permissions:
   contents: read
+  actions: read # to read the last backup
 
 concurrency:
   group: offsite-backup
@@ -40,16 +41,25 @@ jobs:
           [ -n "$PASS" ] || missing="$missing BACKUP_PASSPHRASE"
           [ -n "$URL" ] || missing="$missing NEXT_PUBLIC_SUPABASE_URL"
           if [ -n "$missing" ]; then echo "::error::Missing:$missing (see docs/backups.md)"; exit 1; fi
+      # Documents that have not changed are taken from the last backup, not downloaded from Supabase again: its monthly
+      # traffic allowance is shared with the app. When no last backup can be had, everything is downloaded.
+      - name: Get the last backup
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run list --repo "$GITHUB_REPOSITORY" --workflow offsite-backup.yml --branch main --limit 10 \
+            --json databaseId,number --jq '.[] | "\(.databaseId) \(.number)"' > last-runs.txt || true
+          while read -r id number; do
+            if [ "$id" = "$GITHUB_RUN_ID" ]; then continue; fi
+            if gh run download "$id" --repo "$GITHUB_REPOSITORY" --name "wakeel-pro-backup-$number" --dir backup-last < /dev/null; then break; fi
+            rm -rf backup-last
+          done < last-runs.txt
       - name: Export and encrypt
         env:
           SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
           BACKUP_TOKEN: ${{ secrets.BACKUP_TOKEN }}
           BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
-        run: node scripts/backup/offsite-backup.mjs backup-out
-      - name: Check the backup opens and is whole
-        env:
-          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
-        run: node scripts/backup/check-backup.mjs backup-out
+        run: node scripts/backup/offsite-backup.mjs backup-out backup-last
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: wakeel-pro-backup-${{ github.run_number }}
@@ -57,3 +67,8 @@ jobs:
           retention-days: 90
           if-no-files-found: error
           compression-level: 0 # already compressed and encrypted
+      # Last, so a backup with something missing is still kept while the failed run tells the owner.
+      - name: Check the backup opens and is whole
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: node scripts/backup/check-backup.mjs backup-out

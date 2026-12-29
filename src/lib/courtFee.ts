@@ -36,6 +36,8 @@ export interface CourtFee {
   basis: string;
   /** A civil suit of up to Rs 25,000: the 1983 Ordinance may abolish the fee. */
   mayBeExempt: boolean;
+  /** Islamabad only: s.35A of the federal Act makes the fee on this suit 15% less or more. Not applied to `fee`. */
+  s35A?: 'less' | 'more';
 }
 
 export function punjabCourtFee(value: number, kind: FeeKind): CourtFee {
@@ -76,6 +78,17 @@ export const ICT_COURT_FEES = {
   ] as const,
 };
 
+/**
+ * S. 35A(1): the fees "leviable on the institution of suits specified in Schedule I … shall be reduced by fifteen per-centum where the value …
+ * exceeds two thousand rupees but does not exceed fifteen thousand rupees; and shall be increased by fifteen per centum where the value …
+ * exceeds fifteen thousand rupees." Only flagged, not worked out: how the filing office applies it, and whether it goes above the Rs 3,000
+ * maximum, is not yet confirmed.
+ */
+function s35A(value: number, kind: FeeKind): CourtFee['s35A'] {
+  if ((kind !== 'plaint' && kind !== 'possession-s9') || value <= 2_000) return undefined;
+  return value <= 15_000 ? 'less' : 'more';
+}
+
 /** Sch. I numbering in the federal text: No. 2 possession, No. 4 late review, No. 5 early review. */
 export const ICT_FEE_BASIS: Record<FeeKind, string> = {
   plaint: 'Sch. I, No. 1',
@@ -97,7 +110,7 @@ export function islamabadCourtFee(value: number, kind: FeeKind): CourtFee {
   const capped = raw > ICT_COURT_FEES.cap;
   const fullFee = Math.min(raw, ICT_COURT_FEES.cap); // exact: annas are sixteenths of a rupee
   const half = kind === 'possession-s9' || kind === 'review-early';
-  return { fee: half ? fullFee / 2 : fullFee, fullFee, capped, basis: ICT_FEE_BASIS[kind], mayBeExempt: false };
+  return { fee: half ? fullFee / 2 : fullFee, fullFee, capped, basis: ICT_FEE_BASIS[kind], mayBeExempt: false, s35A: s35A(value, kind) };
 }
 
 /**

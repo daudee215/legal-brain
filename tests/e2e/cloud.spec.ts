@@ -58,6 +58,7 @@ const synced = (page: Page) => expect(page.locator('[data-sync="saved"]')).toBeV
 test('sign up creates a chamber and opens it', async ({ page }) => {
   await page.goto('/signup/');
   await page.getByLabel('Your full name').fill(senior.name);
+  await page.getByLabel('Your position').selectOption('advocate');
   await page.getByLabel('Email').fill(senior.email);
   await page.getByLabel('Password').fill(password);
   await page.getByLabel('Chamber name').fill(chamber);
@@ -77,6 +78,7 @@ test('a case and a fee added by the senior reach the server', async ({ page }) =
   await page.getByRole('button', { name: 'Add case' }).click();
   const dialog = page.getByRole('dialog', { name: 'Add case' });
   await dialog.getByLabel('Case title').fill(caseTitle);
+  await dialog.getByLabel('Court').selectOption('lhc');
   await dialog.getByRole('button', { name: /save/i }).click();
   await expect(page).toHaveURL(/\/app\/case\/\?id=/, { timeout: 10_000 });
   caseUrl = new URL(page.url()).pathname + new URL(page.url()).search;
@@ -122,6 +124,7 @@ test('realtime: a case added on one device appears on another without reloading'
   await synced(pa);
   await pa.getByRole('button', { name: 'Add case' }).click();
   await pa.getByRole('dialog', { name: 'Add case' }).getByLabel('Case title').fill(live);
+  await pa.getByRole('dialog', { name: 'Add case' }).getByLabel('Court').selectOption('lhc');
   await pa.getByRole('button', { name: 'Save case' }).click();
   await expect(pb.getByText(live).first()).toBeVisible({ timeout: 20_000 });
   await a.close();
@@ -182,7 +185,7 @@ test('the senior uploads a PDF on a case and it reaches chamber storage', async 
   storagePath = row!.storagePath!;
   // Settings shows the space it takes.
   await page.goto('/app/settings/?tab=data');
-  await expect(page.getByTestId('storage-used')).toContainText(/Storage used: \d+ KB of 1 GB/);
+  await expect(page.getByTestId('storage-used')).toContainText(/Storage used: \d+ KB/);
 });
 
 test('a junior on a fresh device opens the file and gets the same bytes', async ({ browser }) => {

@@ -4,11 +4,13 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { AuthCard } from '../../components/marketing/AuthCard';
-import { DeviceNote, Field, FormError, NotConfigured } from '../../components/marketing/AuthBits';
+import { DeviceNote, Field, FormError, NotConfigured, okToSignOut } from '../../components/marketing/AuthBits';
 import { btn } from '../../components/ui';
 import { currentUser, signIn, signOut } from '../../lib/cloud/chamber';
 import { cloudEnabled, friendlyError } from '../../lib/cloud/client';
 import { needsMfa } from '../../lib/cloud/mfa';
+import { keptUnsent } from '../../lib/cloud/sync';
+import { ACCOUNT } from '../../lib/i18n-account';
 import { MfaChallenge } from '../../components/shell/MfaChallenge';
 
 export default function LoginPage() {
@@ -19,8 +21,10 @@ export default function LoginPage() {
   const [err, setErr] = useState('');
   const [signedIn, setSignedIn] = useState<string | null>(null);
   const [needCode, setNeedCode] = useState(false);
+  const [unsent, setUnsent] = useState(false);
 
   useEffect(() => {
+    setUnsent(keptUnsent().length > 0);
     if (cloudEnabled) void currentUser().then((u) => setSignedIn(u?.email ?? null));
   }, []);
 
@@ -82,7 +86,9 @@ export default function LoginPage() {
               type="button"
               className={btn.ghost}
               onClick={async () => {
+                if (!okToSignOut()) return;
                 await signOut();
+                setUnsent(keptUnsent().length > 0);
                 setSignedIn(null);
               }}
             >
@@ -92,6 +98,14 @@ export default function LoginPage() {
         </div>
       ) : (
         <form className="space-y-4" onSubmit={submit}>
+          {unsent && (
+            <div role="status" className="space-y-1 rounded-lg bg-bronze/10 px-3 py-2 text-sm">
+              <p>{ACCOUNT['acct.unsentNote'].en}</p>
+              <p dir="rtl" lang="ur" className="urdu">
+                {ACCOUNT['acct.unsentNote'].ur}
+              </p>
+            </div>
+          )}
           <Field label="Email" type="email" required placeholder="you@chamber.pk" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
           <Field label="Password" type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
           <p className="-mt-2 text-end text-sm">

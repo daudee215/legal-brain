@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 // Play the part of a signed-in senior on whichever plan the test sets.
@@ -34,10 +34,19 @@ describe('Settings', () => {
   });
 });
 
+describe('morning emails without an account', () => {
+  it('cannot be switched on: nothing can be sent from a practice kept on this device', async () => {
+    plan.current = 'chamber';
+    render(<SettingsPage />);
+    fireEvent.click(await screen.findByRole('tab', { name: /Reminders/ }));
+    expect(await screen.findByRole('checkbox', { name: 'Send morning hearing emails' })).toBeDisabled();
+    expect(screen.getByText(/Available once you are signed in/)).toBeInTheDocument();
+  });
+});
+
 describe('Solo wording inside the Studio', () => {
   it('Files, Reminders and Safety talk to one person, not a chamber', async () => {
     plan.current = 'solo';
-    const { fireEvent } = await import('@testing-library/react');
     render(<SettingsPage />);
     fireEvent.click(await screen.findByRole('tab', { name: /Files and storage/ }));
     expect(await screen.findByText('used')).toBeInTheDocument();

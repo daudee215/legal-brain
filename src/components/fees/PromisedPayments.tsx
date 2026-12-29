@@ -4,11 +4,12 @@ import { Check, HandCoins, MessageCircle, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { todayKey, formatDate } from '../../lib/dates';
 import { useLang } from '../../lib/i18n';
-import { openPromises, promiseReminderText, promiseStatus, type PromiseStatus } from '../../lib/promises';
+import { moneyError, pkr } from '../../lib/money';
+import { autoKeep, openPromises, promiseLeft, promiseReminderText, promiseStatus, type PromiseStatus } from '../../lib/promises';
 import { addFeePromise, deleteFeePromise } from '../../lib/promisesStore';
+import { getDb } from '../../lib/store';
 import { waLink } from '../../lib/whatsapp';
 import type { Client, FeePromise } from '../../types';
-import { pkr } from '../dashboard/widgets';
 import { Badge, btn, Card, CardTitle, inputCls } from '../ui';
 
 const TONE: Record<PromiseStatus, 'neutral' | 'bronze' | 'ok' | 'danger'> = { kept: 'ok', overdue: 'danger', today: 'bronze', upcoming: 'neutral' };
@@ -25,7 +26,16 @@ export function useStatusLabel() {
   };
 }
 
-/** What the client promised to pay on one case: add, remind on WhatsApp, mark received, delete. */
+/** "Rs 50,000", or "Rs 5,000 left of Rs 50,000" after a part payment. */
+export function PromiseAmount({ amount, left }: { amount: number; left: number }) {
+  const { t } = useLang();
+  return <span className="tabular-nums">{left < amount ? t('promises.leftOf', { left: pkr(left), total: pkr(amount) }) : pkr(amount)}</span>;
+}
+
+/**
+ * What the client promised to pay on one case: add, remind on WhatsApp, mark received, delete.
+ * `onMarkReceived` gets the promise with what is still to come on it as its amount.
+ */
 export function PromisedPayments({
   caseId,
   promises,
@@ -54,8 +64,12 @@ export function PromisedPayments({
   const [note, setNote] = useState('');
   const [err, setErr] = useState('');
 
-  const open = openPromises({ promises });
-  const kept = (promises ?? []).filter((p) => p.keptOn).sort((a, b) => (a.keptOn! < b.keptOn! ? 1 : -1));
+  // Worked out again, as on the Today card: a payment and a promise noted on two devices only meet when they sync.
+  const payments = getDb().fees.find((f) => f.caseId === caseId)?.payments ?? [];
+  const now = autoKeep({ payments, promises });
+  const open = openPromises({ promises: now });
+  const leftOn = promiseLeft({ payments, promises: now });
+  const kept = now.filter((p) => p.keptOn).sort((a, b) => (a.keptOn! < b.keptOn! ? 1 : -1));
   const all = [...open, ...kept];
 
   const submit = (e: React.FormEvent) => {
@@ -68,7 +82,7 @@ export function PromisedPayments({
       setAdding(false);
       notify(t('promises.saved', undefined, 'Promise noted'));
     } catch (x) {
-      setErr((x as Error).message);
+      setErr(moneyError(t, (x as Error).message));
     }
   };
 
@@ -119,12 +133,13 @@ export function PromisedPayments({
           {all.map((p) => {
             const { s, label: chip } = label(p, today);
             const late = s === 'overdue' ? daysLate(p.dueOn, today) : 0;
-            const text = promiseReminderText({ clientName: client?.name, caseTitle, caseNo, amount: p.amount, dueOn: p.dueOn, chamberName }, 'both');
+            const left = leftOn.get(p.id) ?? p.amount;
+            const text = promiseReminderText({ clientName: client?.name, caseTitle, caseNo, amount: p.amount, left, dueOn: p.dueOn, chamberName }, client?.msgLang);
             return (
               <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
                 <div className="min-w-0 flex-1 basis-48">
                   <p className="flex flex-wrap items-center gap-2 font-medium">
-                    <span className="tabular-nums">{pkr(p.amount)}</span>
+                    <PromiseAmount amount={p.amount} left={left} />
                     <Badge tone={TONE[s]}>{chip}</Badge>
                   </p>
                   <p className="text-xs text-ink-soft">
@@ -140,7 +155,7 @@ export function PromisedPayments({
                       <a href={waLink(client?.phone, text)} target="_blank" rel="noopener noreferrer" className={`${btn.ghost} min-h-11 px-3 text-xs`}>
                         <MessageCircle className="h-4 w-4 text-ok" /> {t('promises.remind', undefined, 'Remind on WhatsApp')}
                       </a>
-                      <button onClick={() => onMarkReceived(p, t('promises.receivedNote', undefined, 'Promised payment'))} className={`${btn.primary} min-h-11 px-3 text-xs`}>
+                      <button onClick={() => onMarkReceived({ ...p, amount: left }, t('promises.receivedNote', undefined, 'Promised payment'))} className={`${btn.primary} min-h-11 px-3 text-xs`}>
                         <Check className="h-4 w-4" /> {t('promises.markReceived', undefined, 'Mark received')}
                       </button>
                     </>

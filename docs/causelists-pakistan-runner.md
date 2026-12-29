@@ -8,11 +8,26 @@ day. It downloads the lists and hands them to the normal deploy, which publishes
 
 You need one of these:
 
-- **A Windows PC in Pakistan** that is switched on and online in the evening (around 6–9:30 pm) and early morning
-  (around 6:30 am). An office desktop is ideal.
+- **A Windows PC in Pakistan** that stays on and online all day and night if possible, and is not set to sleep (see
+  "When the job runs" below). An office desktop is ideal.
 - **Or a cheap Pakistani VPS** (any Pakistani hosting company's smallest Linux or Windows server, 1 GB RAM is enough).
 
 The Lahore High Court adapter reads the regular, supplementary and urgent lists for the principal seat and all three benches. The public Punjab district form requires a CAPTCHA for each lookup. Use the app’s Cause List screen to import a court PDF for a district case.
+
+### When the job runs
+
+GitHub usually starts a scheduled job 5 to 6½ hours after its set time (measured 22–26 December 2026). So the job is set
+five times a day, and the lists arrive in time whether GitHub is late or not:
+
+| Set for (Pakistan time) | Usually starts around |
+| --- | --- |
+| 1:37 pm | 7:30 pm |
+| 6 pm | midnight |
+| 9 pm | 2 am |
+| 12:37 am, Monday to Friday | 6:30 am |
+| 6:30 am, Monday to Friday | 12:30 pm |
+
+That is why a PC that is on only in the evening and at 6:30 am misses some runs. A run takes up to 45 minutes.
 
 ---
 

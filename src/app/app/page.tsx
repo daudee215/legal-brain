@@ -10,10 +10,12 @@ import {
   FeesCard,
   FeesHiddenCard,
   KpiTile,
+  pickNextUp,
   TodayHearings,
   UpcomingList,
   WelcomeHero,
 } from '../../components/dashboard/widgets';
+import { DeadlinesDueCard } from '../../components/dashboard/DeadlinesDue';
 import { MonthlyReport } from '../../components/dashboard/MonthlyReport';
 import { Stagger, StaggerItem } from '../../components/motion';
 import { useRole } from '../../components/shell/RoleProvider';
@@ -30,6 +32,7 @@ import { caseStats, feeSummary, hearingLoad, hearingsOn, listCases, listClients,
 import { getDb } from '../../lib/store';
 import { FirstSteps } from '../../components/dashboard/FirstSteps';
 import { useData } from '../../lib/useData';
+import { useToday } from '../../lib/useToday';
 import { setHidden, usePersonal } from '../../lib/personal';
 
 export default function DashboardPage() {
@@ -38,6 +41,7 @@ export default function DashboardPage() {
   const toast = useToast();
   const personal = usePersonal();
   const schedule = useSchedule();
+  const day = useToday();
   const data = useData(async () => {
     const t = todayKey();
     // Hearings follow the schedule this person picked (Chamber and Firm); the practice totals stay whole.
@@ -56,20 +60,18 @@ export default function DashboardPage() {
     const remindDay = nextCourtDay(t);
     const remindLeft = remindersFor(remindDay, await hearingsOn(remindDay, db), await listClients()).filter((r) => !r.sent).length;
     return { t, today, week, stats, courts, load, fees, activity, cases, nextUp, remindDay, remindLeft };
-  }, [schedule.available, schedule.view, member.id]);
+  }, [schedule.available, schedule.view, member.id, day]);
 
   if (!data) return <Loading label={tr('dash.loading')} />;
   const { t, today, week, stats, courts, load, fees, activity, cases, nextUp, remindDay, remindLeft } = data;
   const active = stats.byStatus.pending + stats.byStatus.adjourned + stats.byStatus.reserved;
-  const nowIso = new Date().toISOString();
-  const nextCase = nextUp.find((c) => c.nextHearing! >= nowIso) ?? nextUp[0];
+  const nextCase = pickNextUp(nextUp);
   const counts = load.map((d) => d.count);
   const past = counts.slice(16, 31);
   const ahead = counts.slice(30, 45);
   const seeFees = can(role, 'billing');
   const feesHidden = personal.hidden.includes('fees');
   const showFeeTile = seeFees && !feesHidden;
-  const weekTotal = counts.slice(30, 37).reduce((a, b) => a + b, 0);
 
   return (
     <div className="space-y-6">
@@ -93,6 +95,8 @@ export default function DashboardPage() {
         </Link>
       )}
 
+      <DeadlinesDueCard />
+
       <FirstSteps />
 
       <ScheduleToggle />
@@ -105,7 +109,7 @@ export default function DashboardPage() {
           <KpiTile id="today" label={tr('dash.hearingsToday')} value={today.length} hint={tr('dash.acrossCourts')} icon={CalendarDays} href="/app/cause-list/" />
         </StaggerItem>
         <StaggerItem>
-          <KpiTile id="week" label={tr('dash.listingsWeek')} value={weekTotal} hint={tr('dash.next7')} icon={CalendarClock} spark={ahead} />
+          <KpiTile id="week" label={tr('dash.listingsWeek')} value={week.length} hint={tr('dash.next7')} icon={CalendarClock} spark={ahead} />
         </StaggerItem>
         <StaggerItem>
           {showFeeTile ? (

@@ -14,8 +14,9 @@ export const isStatusToken = (t: string | null | undefined): t is string => type
 /** The expiry choices offered in the app. The server clamps any value to 1..90 days anyway. */
 export const EXPIRY_DAYS = [7, 30, 90] as const;
 
-export function statusUrl(token: string, origin: string): string {
-  return `${origin.replace(/\/+$/, '')}/status/?t=${token}`;
+/** `lang: 'ur'`: the page opens in Urdu. The token stays last. */
+export function statusUrl(token: string, origin: string, lang?: 'ur'): string {
+  return `${origin.replace(/\/+$/, '')}/status/?${lang === 'ur' ? 'lang=ur&' : ''}t=${token}`;
 }
 
 function fill(s: string, vars: Record<string, string | number>): string {
@@ -35,10 +36,12 @@ export function shareText(p: { chamberName: string; caseTitle: string; url: stri
   return lang === 'ur' ? `${ur}\n\n${en}` : `${en}\n\n${ur}`;
 }
 
-/** Whole days from today (Pakistan time) to the day of `iso`; negative when it has passed. */
+/** Whole days from today (Pakistan time) to the day of `iso`; negative when it has passed, 0 when it cannot be read as a date. */
 export function daysUntil(iso: string, now: Date = new Date()): number {
+  const day = pktDateKey(iso);
+  if (!day) return 0;
   const [y1, m1, d1] = todayKey(now).split('-').map(Number);
-  const [y2, m2, d2] = pktDateKey(iso).split('-').map(Number);
+  const [y2, m2, d2] = day.split('-').map(Number);
   return Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 86400000);
 }
 

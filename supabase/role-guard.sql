@@ -1,7 +1,15 @@
 -- Real data protection: the server refuses a save that breaks the role rules.
 -- Mirrors src/lib/roleGuard.ts (rule table: tests/unit/roleGuard.test.ts). Keep both in step.
--- Safe to run more than once. Run in the Supabase SQL editor.
--- role_allows and data_change_problem were tightened in hardening-2026-12.sql (run after this file).
+-- Run once, on a new project, in the Supabase SQL editor. Later files replace parts of it: safety.sql (save_chamber_doc),
+-- hardening-2026-12.sql (role_allows, data_change_problem) and stage1-2026-12.sql (cases_outcome_only).
+
+-- All or nothing, and never over a newer version: stop if later files have already replaced parts of this one.
+begin;
+do $$ begin
+  if to_regprocedure('public.mfa_ok()') is not null then
+    raise exception 'Not run: later files have replaced parts of this one, and running it again would undo them. To change something, put the new version in a new file and run that.';
+  end if;
+end $$;
 
 -- Older signatures (before rights for one person existed) are dropped so nothing can call them.
 drop function if exists public.data_change_problem(text, jsonb, jsonb);
@@ -142,3 +150,5 @@ grant execute on function public.save_chamber_doc(uuid, text, jsonb, bigint) to 
 --   -- one person's own rights (u1 may edit cases, u2 may not):
 --   select public.data_change_problem('clerk', '{"settings":[{"memberAccess":{"00000000-0000-0000-0000-000000000001":["cases.edit"]}}]}', '{"settings":[{"memberAccess":{"00000000-0000-0000-0000-000000000001":["cases.edit"]}}],"cases":[{"id":"a"}]}', '00000000-0000-0000-0000-000000000001') is null;
 --   select public.data_change_problem('clerk', '{"settings":[{"memberAccess":{"00000000-0000-0000-0000-000000000001":["cases.edit"]}}]}', '{"settings":[{"memberAccess":{"00000000-0000-0000-0000-000000000001":["cases.edit"]}}],"cases":[{"id":"a"}]}', '00000000-0000-0000-0000-000000000002') = 'cases';
+
+commit;

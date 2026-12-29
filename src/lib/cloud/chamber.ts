@@ -1,31 +1,47 @@
 /**
  * Accounts and chamber membership (everything except the practice data itself, which sync.ts handles).
- * The chosen chamber is remembered on this device under `lb.chamber`.
+ * The chosen chamber is remembered on this device under `lb.chamber`, with who chose it under `lb.chamber.by`.
  */
 import type { Role } from '../../types';
 import { forgetCaselawKeys } from './caselawKeys';
 import type { Plan } from '../plans';
 import type { Position } from '../positions';
-import { supabase } from './client';
+import { currentSubscription } from '../push';
+import { dropStoredLogin, liveUserId, storedLogin, supabase } from './client';
 import { claimPendingReferral } from './referrals';
-import { flushSync, hasUnsyncedChanges, stopSync } from './sync';
-import { forgetOnSignOut } from './forgetOnSignOut';
-import { pendingOps } from './storage';
-import { flushPrivate, hasUnsyncedPrivate } from '../privateData';
+import { flushSync, hasUnsyncedChanges, stopSync, unfinishedCopy } from './sync';
+import { filesToKeep, forgetOnSignOut } from './forgetOnSignOut';
+import { filesWaiting, retryPending } from './storage';
+import { flushPrivate, hasUnsyncedPrivate, privateStatus } from '../privateData';
 
 const CHOSEN = 'lb.chamber';
+const CHOSEN_BY = 'lb.chamber.by';
 
+/** The chamber to open for the signed-in person, or null when nothing was chosen here (or somebody else chose it). */
 export function chosenChamber(): string | null {
   try {
-    return window.localStorage.getItem(CHOSEN);
+    return chosenBySomeoneElse() ? null : window.localStorage.getItem(CHOSEN);
   } catch {
     return null;
   }
 }
+/** True when the last person to open a chamber in this browser is not the one signed in now (their login ended by itself). */
+export function chosenBySomeoneElse(): boolean {
+  try {
+    const by = window.localStorage.getItem(CHOSEN_BY);
+    const me = storedLogin()?.id;
+    return !!by && !!me && by !== me;
+  } catch {
+    return false;
+  }
+}
 export function chooseChamber(id: string | null) {
   try {
+    const me = storedLogin()?.id;
     if (id) window.localStorage.setItem(CHOSEN, id);
     else window.localStorage.removeItem(CHOSEN);
+    if (id && me) window.localStorage.setItem(CHOSEN_BY, me);
+    else window.localStorage.removeItem(CHOSEN_BY);
   } catch {
     /* ignore */
   }
@@ -36,10 +52,15 @@ function check<T>(r: { data: T; error: unknown }): T {
   return r.data;
 }
 
+/** Who is signed in on this device, also when the login cannot be renewed just now (no signal). */
 export async function currentUser(): Promise<{ id: string; email: string; name: string } | null> {
-  const { data } = await supabase().auth.getSession();
-  const u = data.session?.user;
-  return u ? { id: u.id, email: u.email ?? '', name: String(u.user_metadata?.name ?? '') } : null;
+  if (!(navigator.onLine === false && storedLogin()?.expired)) {
+    const { data } = await supabase().auth.getSession();
+    const u = data.session?.user;
+    if (u) return { id: u.id, email: u.email ?? '', name: String(u.user_metadata?.name ?? '') };
+  }
+  const kept = storedLogin();
+  return kept && { id: kept.id, email: kept.email, name: kept.name };
 }
 
 export async function signIn(email: string, password: string) {
@@ -68,23 +89,70 @@ export async function setNewPassword(password: string) {
   if (error) throw error;
 }
 
-/** Push anything pending, stop syncing, sign out and forget the chosen chamber. */
-export async function signOut(): Promise<void> {
-  if (hasUnsyncedChanges() || hasUnsyncedPrivate()) {
-    await Promise.race([Promise.all([flushSync(), flushPrivate()]), new Promise((r) => setTimeout(r, 4000))]);
+/** Wait for `p`, but no longer than `ms`; how it ended does not matter. */
+const within = (ms: number, p: Promise<unknown>) => Promise.race([p.catch(() => {}), new Promise((r) => setTimeout(r, ms))]);
+
+/** Send what is still waiting, shared and private, for up to `ms`. True when everything reached the server. */
+export async function sendWaiting(ms = 4000): Promise<boolean> {
+  if (hasUnsyncedChanges() || hasUnsyncedPrivate()) await within(ms, Promise.all([flushSync(), flushPrivate()]));
+  return !hasUnsyncedChanges() && !hasUnsyncedPrivate();
+}
+
+/**
+ * Stop hearing reminders in this browser: they are about the cases of the person who switched them on.
+ * Dropping the browser's own subscription is the part that matters (it works without signal or a login);
+ * the server then finds the address dead and forgets it, if the delete here does not get through.
+ */
+export async function stopRemindersHere(): Promise<void> {
+  const sub = await currentSubscription().catch(() => null);
+  if (!sub) return;
+  await Promise.allSettled([sub.unsubscribe(), supabase().from('push_subscriptions').delete().eq('endpoint', sub.endpoint)]);
+  try {
+    window.localStorage.removeItem('lb.push.nudge.hidden'); // offer reminders again to whoever signs in next
+  } catch {
+    /* ignore */
   }
-  const unsent = { unsentShared: hasUnsyncedChanges(), unsentPrivate: hasUnsyncedPrivate(), pendingUploads: pendingOps().length };
+}
+
+/** End the login in this browser, with or without signal. */
+async function endLogin() {
+  const kept = storedLogin();
+  // The library first tries to renew an expired login, for half a minute, before it signs out: pointless with no signal.
+  if (!(kept?.expired && navigator.onLine === false)) await within(5000, (async () => supabase().auth.signOut({ scope: 'local' }))());
+  dropStoredLogin();
+  if (storedLogin()) throw new Error('Could not sign out on this device. Please try again.');
+}
+
+/**
+ * Send anything waiting, stop syncing and sign out of this browser. What could not be sent stays on this device for
+ * the same person (lib/cloud/sync.ts). `everywhere` also ends this person's logins on their other devices first.
+ */
+export async function signOut(opts: { everywhere?: boolean } = {}): Promise<void> {
+  if (opts.everywhere) {
+    await liveUserId(); // without signal, say so at once
+    const { error } = await supabase().auth.signOut({ scope: 'others' });
+    if (error) throw error;
+  }
+  await sendWaiting();
+  await within(3000, stopRemindersHere());
+  const files = filesToKeep(); // while the chamber's document list is still here
   stopSync();
   chooseChamber(null);
   forgetCaselawKeys();
-  await supabase().auth.signOut();
-  await forgetOnSignOut(unsent);
+  await forgetOnSignOut(files);
+  await endLogin();
 }
 
-export async function myChambers(): Promise<{ id: string; name: string; role: Role }[]> {
-  const u = await currentUser();
-  if (!u) return [];
-  const rows = check(await supabase().from('members').select('chamber_id, role, chambers(name)').eq('user_id', u.id).order('joined_at')) as unknown as {
+export interface MyChamber {
+  id: string;
+  name: string;
+  role: Role;
+}
+/** Every chamber this person is in, oldest first. Throws when the server cannot be asked: an empty list means "none". */
+export async function myChambers(): Promise<MyChamber[]> {
+  const me = await liveUserId();
+  if (!me) return [];
+  const rows = check(await supabase().from('members').select('chamber_id, role, chambers(name)').eq('user_id', me).order('joined_at')) as unknown as {
     chamber_id: string;
     role: Role;
     chambers: { name: string } | null;
@@ -98,6 +166,10 @@ export async function sendMyDigest(chamberId: string): Promise<'sent' | 'nothing
 }
 
 export async function createChamber(name: string, myName: string, plan: Plan = 'chamber'): Promise<string> {
+  // A second press after the reply was lost, or after the copy of this device's cases stopped half way, must not make a second chamber.
+  const mine = await myChambers();
+  const made = mine.find((c) => c.id === unfinishedCopy()) ?? mine.find((c) => c.role === 'senior' && c.name === name.trim());
+  if (made) return made.id;
   const args = { p_name: name.trim(), p_my_name: myName.trim() };
   const r = await supabase().rpc('create_chamber', { ...args, p_plan: plan });
   // Until supabase/plans.sql is run the server only knows the two-argument version: fall back to it.
@@ -173,6 +245,13 @@ export async function removeMember(chamberId: string, userId: string) {
 export async function leaveChamber(chamberId: string) {
   const u = await currentUser();
   if (!u) return;
+  // Once the membership is gone the server takes nothing more, so everything must be there first. (Private items on a
+  // server without a private store are only on this device, and stay on it.)
+  await within(8000, retryPending());
+  await sendWaiting(8000);
+  if (hasUnsyncedChanges() || (hasUnsyncedPrivate() && privateStatus() !== 'device') || filesWaiting())
+    throw new Error('Some of your changes are not saved online yet. Check your connection and try again, so nothing is lost when you leave.');
+  await within(4000, retryPending()); // files of documents deleted just now: only a member can remove them
   check(await supabase().from('members').delete().eq('chamber_id', chamberId).eq('user_id', u.id));
   stopSync();
   chooseChamber(null);

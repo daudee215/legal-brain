@@ -5,7 +5,7 @@
  * Errors are thrown as `MfaError`: `key` is an i18n key (`mfa.err*`, or '' for messages we pass through) and
  * `message` is the English text, so callers can show `t(e.key, undefined, e.message)`.
  */
-import { friendlyError, supabase } from './client';
+import { friendlyError, storedLogin, supabase } from './client';
 
 export interface TotpFactor {
   id: string;
@@ -56,7 +56,7 @@ export function toMfaError(e: unknown): MfaError {
     return new MfaError('mfa.errCode', MFA_ERR.code);
   if (/mfa_.*not_enabled/.test(code) || /enroll is disabled|verification is disabled|mfa.*disabled/i.test(m)) return new MfaError('mfa.errDisabled', MFA_ERR.disabled);
   if (code === 'over_request_rate_limit' || err?.status === 429 || /rate limit|too many/i.test(m)) return new MfaError('mfa.errRate', MFA_ERR.rate);
-  if (/Failed to fetch|NetworkError|network/i.test(m)) return new MfaError('mfa.errNetwork', MFA_ERR.network);
+  if (/Failed to fetch|NetworkError|network|Load failed/i.test(m)) return new MfaError('mfa.errNetwork', MFA_ERR.network);
   return new MfaError('', friendlyError(e));
 }
 
@@ -118,8 +118,13 @@ export async function aal(): Promise<{ current: string | null; next: string | nu
   return { current: data.currentLevel, next: data.nextLevel };
 }
 
-/** True when this person has two-step sign-in on and has not entered a code in this session yet. */
+/**
+ * True when this person has two-step sign-in on and has not entered a code in this session yet. Read from the login
+ * kept in this browser, so an expired login without signal still asks for the code instead of letting them past.
+ */
 export async function needsMfa(): Promise<boolean> {
+  const kept = storedLogin();
+  if (kept) return kept.needsCode;
   const a = await aal();
   return a.current === 'aal1' && a.next === 'aal2';
 }

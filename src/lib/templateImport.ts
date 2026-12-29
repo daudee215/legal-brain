@@ -173,11 +173,41 @@ function marker(fmt: string, n: number): string {
   }
 }
 
+/**
+ * Text boxes sit inside the paragraph they are attached to. Move each box's paragraphs to just after that
+ * paragraph, and drop the second copy Word keeps for old versions (mc:Fallback), so no words are lost or doubled.
+ */
+function liftTextBoxes(xml: string): string {
+  // One level per open text box or fallback: its text so far, and the boxes waiting for its paragraph to end.
+  const levels = [{ out: '', boxes: '' }];
+  let at = 0;
+  for (const m of xml.matchAll(/<(\/?)(w:p|w:txbxContent|mc:Fallback)(?=[\s/>])[^>]*>/g)) {
+    const [tag, close, name] = m;
+    const top = levels[levels.length - 1];
+    top.out += xml.slice(at, m.index);
+    at = m.index + tag.length;
+    if (name === 'w:p') {
+      top.out += tag;
+      if (!close) continue;
+      top.out += top.boxes;
+      top.boxes = '';
+    } else if (!close) {
+      if (!tag.endsWith('/>')) levels.push({ out: '', boxes: '' });
+    } else if (levels.length > 1) {
+      levels.pop();
+      if (name === 'w:txbxContent') levels[levels.length - 1].boxes += top.out + top.boxes;
+    }
+  }
+  levels[levels.length - 1].out += xml.slice(at);
+  return levels.map((l) => l.out + l.boxes).join('');
+}
+
 /** The words of word/document.xml, one line per paragraph, with list numbers written out. */
 export function docxXmlToText(xml: string, numberingXml = ''): string {
   const numbering = readNumbering(numberingXml);
   const counters = new Map<string, number[]>();
-  const body = xml.match(/<w:body\b[^>]*>([\s\S]*)<\/w:body>/)?.[1] ?? xml;
+  // w:tabs holds the paragraph's tab stops (layout), not tabs that were typed.
+  const body = liftTextBoxes((xml.match(/<w:body\b[^>]*>([\s\S]*)<\/w:body>/)?.[1] ?? xml).replace(/<w:tabs>[\s\S]*?<\/w:tabs>/g, ''));
   const lines: string[] = [];
   for (const p of body.matchAll(/<w:p\b[^>]*?(?:\/>|>([\s\S]*?)<\/w:p>)/g)) {
     const inner = p[1] ?? '';

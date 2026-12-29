@@ -43,7 +43,8 @@ test('Legal News is not in the menu and says it is coming soon; the AI Assistant
   await page.goto('/app/news/');
   await expect(page.getByText('Legal news is coming soon.')).toBeVisible();
   await page.goto('/app/news/?tab=notifications');
-  await expect(page.getByText('No notifications')).toBeVisible();
+  await expect(page.getByText('Legal news is coming soon.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Notifications', exact: true })).toHaveCount(0);
   await page.goto('/app/assistant/');
   await expect(page.getByText('Sign in to use the AI assistant')).toBeVisible();
 });

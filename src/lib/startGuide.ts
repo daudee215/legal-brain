@@ -51,7 +51,7 @@ export const START_GUIDE: { en: Guide; ur: Guide } = {
       },
       {
         h: 'Put your letterhead on',
-        p: 'Settings → Chamber profile: your address, phone and logo go on receipts, reports and invoices. Add NTN and sales tax there if you are registered.',
+        p: 'Settings → Chamber profile (Look and feel if you work alone): your address, phone and logo go on receipts, reports and invoices. Add NTN and sales tax there if you are registered.',
       },
       {
         h: 'Bring in your junior and clerk',
@@ -100,7 +100,7 @@ export const START_GUIDE: { en: Guide; ur: Guide } = {
       },
       {
         h: 'اپنا لیٹر ہیڈ لگائیں',
-        p: 'ترتیبات ← چیمبر پروفائل: آپ کا پتہ، فون اور لوگو رسیدوں، رپورٹس اور انوائس پر آتا ہے۔ اگر رجسٹرڈ ہیں تو وہیں این ٹی این اور سیلز ٹیکس لکھیں۔',
+        p: 'ترتیبات ← چیمبر کا تعارف (اکیلے کام کرتے ہیں تو ظاہری شکل): آپ کا پتہ، فون اور لوگو رسیدوں، رپورٹس اور انوائس پر آتا ہے۔ اگر رجسٹرڈ ہیں تو وہیں این ٹی این اور سیلز ٹیکس لکھیں۔',
       },
       {
         h: 'اپنے جونیئر اور منشی کو شامل کریں',

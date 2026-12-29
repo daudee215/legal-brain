@@ -1,20 +1,23 @@
 'use client';
 
-import { Copy, Link2, LogOut, MessageCircle, Trash2, UserMinus, UserPlus } from 'lucide-react';
+import { Copy, Link2, MessageCircle, Trash2, UserMinus, UserPlus } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
-import { useCloud } from '../../../components/shell/CloudProvider';
 import { Badge, btn, Card, CardTitle, DataTable, inputCls, PageHeader } from '../../../components/ui';
 import { ConfirmDialog, type Confirm } from '../../../components/ui/ConfirmDialog';
 import { useToast } from '../../../components/ui/Toast';
-import { createInvite, inviteLink, leaveChamber, listInvites, removeMember, revokeInvite, setMemberRole, type Invite } from '../../../lib/cloud/chamber';
+import { setMemberAccess, settingsOf } from '../../../lib/chamberSettings';
+import { createInvite, inviteLink, listInvites, removeMember, revokeInvite, setMemberRole, type Invite } from '../../../lib/cloud/chamber';
 import { friendlyError } from '../../../lib/cloud/client';
-import { refreshSync } from '../../../lib/cloud/sync';
+import { errorText } from '../../../components/ui/errorText';
+import { flushSync, hasUnsyncedChanges, refreshSync } from '../../../lib/cloud/sync';
 import { formatDate } from '../../../lib/dates';
 import { useLang } from '../../../lib/i18n';
-import { ROLE_LABEL } from '../../../lib/permissions';
+import { accessOf, ROLE_LABEL } from '../../../lib/permissions';
 import type { Snapshot } from '../../../lib/repo';
 import { PLANS, planOf } from '../../../lib/plans';
 import type { Member, Role } from '../../../types';
+import { useEndLinks } from './EndLinks';
+import { LeaveCard } from './LeaveCard';
 import { PayCard } from './PayCard';
 import { ReferCard } from './ReferCard';
 import { PlanCard } from './PlanCard';
@@ -38,16 +41,16 @@ export function CloudChamber({ db, matrix }: { db: Snapshot; matrix: React.React
   const shareText = (chamber: string, role: Role, link: string) =>
     t('chamber.shareText', { chamber, role: roleName(role), link }, "You're invited to join {chamber} on Wakeel Pro as {role}. Open this link to join: {link}");
   const toast = useToast();
-  const cloud = useCloud();
   const me = db.me;
   const senior = me.role === 'senior';
   const chamberId = db.chamber.id;
   const members = db.chamber.members;
-  const seniors = members.filter((m) => m.role === 'senior').length;
+  const ownRights = settingsOf(db)?.memberAccess;
   const plan = planOf(db.chamber);
   const full = members.length >= PLANS[plan].seats;
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [err, setErr] = useState('');
+  const links = useEndLinks(toast.show, setErr);
   const [invites, setInvites] = useState<Invite[]>([]);
   const [newRole, setNewRole] = useState<Role>('junior');
   const [note, setNote] = useState('');
@@ -59,23 +62,54 @@ export function CloudChamber({ db, matrix }: { db: Snapshot; matrix: React.React
     try {
       setInvites(await listInvites(chamberId));
     } catch (x) {
-      setErr(friendlyError(x));
+      setErr(errorText(friendlyError(x), t));
     }
-  }, [chamberId, senior]);
+  }, [chamberId, senior, t]);
   useEffect(() => {
     void loadInvites();
     void refreshSync(); // pick up members who joined since the app opened
   }, [loadInvites]);
 
+  /** What `fn` returns, if it is words, is shown instead of `done`. */
   const act = async (fn: () => Promise<unknown>, done: string) => {
     setErr('');
     try {
-      await fn();
+      const said = await fn();
       await refreshSync();
-      toast.show(done);
+      toast.show(typeof said === 'string' ? said : done);
     } catch (x) {
-      setErr(friendlyError(x));
+      setErr(errorText(friendlyError(x), t));
     }
+  };
+
+  /**
+   * Rights given to one person come before their role, on the server too, and stay on their name after they leave.
+   * So a new role, or removing them, ends those rights.
+   */
+  const endOwnRights = async (m: Member) => {
+    setMemberAccess(m.id, null);
+    await flushSync();
+  };
+
+  const changeRole = async (m: Member, role: Role) => {
+    const access = settingsOf(db)?.access;
+    const stops = accessOf(m.role, access, ownRights?.[m.id]).has('cases.edit') && !accessOf(role, access).has('cases.edit');
+    await setMemberRole(chamberId, m.id, role);
+    if (stops) void links.offer(chamberId, [m]);
+    if (!ownRights?.[m.id]) return;
+    await endOwnRights(m);
+    // Not done until that is saved online: until then the server still lets them do what they could before.
+    if (hasUnsyncedChanges()) {
+      await refreshSync().catch(() => {});
+      throw new Error(t('chamber.ownNotEnded', { name: m.name }));
+    }
+    return t('chamber.nowRoleOwn', { name: m.name, role: roleName(role) });
+  };
+
+  const remove = async (m: Member) => {
+    await removeMember(chamberId, m.id);
+    void links.offer(chamberId, [m]);
+    if (ownRights?.[m.id]) await endOwnRights(m);
   };
 
   const makeInvite = async (e: React.FormEvent) => {
@@ -88,42 +122,13 @@ export function CloudChamber({ db, matrix }: { db: Snapshot; matrix: React.React
       setNote('');
       await loadInvites();
     } catch (x) {
-      setErr(friendlyError(x));
+      setErr(errorText(friendlyError(x), t));
     } finally {
       setBusy(false);
     }
   };
 
   const copyLink = async (code: string) => toast.show((await copy(inviteLink(code))) ? t('chamber.linkCopied', undefined, 'Invite link copied') : t('chamber.linkSelectCopy', undefined, 'Select the link and copy it'));
-
-  const leave = () => {
-    if (senior && seniors === 1 && members.length > 1) {
-      setErr(t('chamber.leaveOnlySenior', undefined, 'You are the only senior. Make another member senior before leaving, so someone can still manage the chamber.'));
-      return;
-    }
-    setConfirm({
-      title: t('chamber.leaveConfirmTitle', { chamber: db.chamber.name }, 'Leave {chamber}?'),
-      body: (
-        <>
-          <p>{t('chamber.leaveConfirmBody', undefined, 'You will stop seeing this chamber’s cases on every device. A senior can invite you again later.')}</p>
-          {members.length === 1 && (
-            <p className="text-danger">{t('chamber.leaveLastMember', undefined, 'You are the last member — nobody will be able to open this chamber after you leave.')}</p>
-          )}
-        </>
-      ),
-      confirm: t('chamber.leave', undefined, 'Leave chamber'),
-      danger: true,
-      run: () =>
-        void (async () => {
-          try {
-            await leaveChamber(chamberId);
-            cloud.restart();
-          } catch (x) {
-            setErr(friendlyError(x));
-          }
-        })(),
-    });
-  };
 
   if (plan === 'solo') {
     return (
@@ -176,23 +181,26 @@ export function CloudChamber({ db, matrix }: { db: Snapshot; matrix: React.React
                 header: t('chamber.col.role', undefined, 'Role'),
                 cell: (m) =>
                   senior && m.id !== me.id ? (
-                    <select
-                      className="rounded-lg border border-line bg-paper px-2 py-1 text-sm"
-                      aria-label={t('chamber.roleOf', { name: m.name }, 'Role of {name}')}
-                      value={m.role}
-                      onChange={(e) =>
-                        void act(
-                          () => setMemberRole(chamberId, m.id, e.target.value as Role),
-                          t('chamber.nowRole', { name: m.name, role: roleName(e.target.value as Role) }, '{name} is now {role}'),
-                        )
-                      }
-                    >
-                      {ROLES.map((r) => (
-                        <option key={r} value={r}>
-                          {roleName(r)}
-                        </option>
-                      ))}
-                    </select>
+                    <span className="inline-flex flex-wrap items-center gap-2">
+                      <select
+                        className="rounded-lg border border-line bg-paper px-2 py-1 text-sm"
+                        aria-label={t('chamber.roleOf', { name: m.name }, 'Role of {name}')}
+                        value={m.role}
+                        onChange={(e) =>
+                          void act(
+                            () => changeRole(m, e.target.value as Role),
+                            t('chamber.nowRole', { name: m.name, role: roleName(e.target.value as Role) }, '{name} is now {role}'),
+                          )
+                        }
+                      >
+                        {ROLES.map((r) => (
+                          <option key={r} value={r}>
+                            {roleName(r)}
+                          </option>
+                        ))}
+                      </select>
+                      {ownRights?.[m.id] && m.role !== 'senior' && <Badge tone="bronze">{t('studio.people.own', undefined, 'Own rights')}</Badge>}
+                    </span>
                   ) : (
                     <Badge tone={tone(m.role)}>{roleName(m.role)}</Badge>
                   ),
@@ -209,10 +217,15 @@ export function CloudChamber({ db, matrix }: { db: Snapshot; matrix: React.React
                       onClick={() =>
                         setConfirm({
                           title: t('chamber.removeConfirmTitle', { name: m.name }, 'Remove {name}?'),
-                          body: <p>{t('chamber.removeBody', { name: m.name }, '{name} will immediately lose access to this chamber’s cases on every device.')}</p>,
+                          body: (
+                            <>
+                              <p>{t('chamber.removeBody', { name: m.name }, '{name} will immediately lose access to this chamber’s cases on every device.')}</p>
+                              <p>{t('chamber.removePrivate', { name: m.name })}</p>
+                            </>
+                          ),
                           confirm: t('chamber.removeConfirm', undefined, 'Remove member'),
                           danger: true,
-                          run: () => void act(() => removeMember(chamberId, m.id), t('chamber.removed', { name: m.name }, '{name} removed')),
+                          run: () => void act(() => remove(m), t('chamber.removed', { name: m.name }, '{name} removed')),
                         })
                       }
                     >
@@ -336,18 +349,11 @@ export function CloudChamber({ db, matrix }: { db: Snapshot; matrix: React.React
               <p className="text-sm text-ink-soft">{t('chamber.onlySenior', undefined, 'Only a senior advocate can invite or remove members.')}</p>
             </Card>
           )}
-          <Card>
-            <CardTitle>{t('chamber.leave', undefined, 'Leave chamber')}</CardTitle>
-            <p className="text-sm text-ink-soft">
-              {t('chamber.leaveBody', { chamber: db.chamber.name }, 'Stop being a member of {chamber}. Your account stays; you can join or create another chamber.')}
-            </p>
-            <button type="button" className={`${btn.ghost} mt-3`} onClick={leave}>
-              <LogOut className="h-4 w-4" aria-hidden /> {t('chamber.leave', undefined, 'Leave chamber')}
-            </button>
-          </Card>
+          <LeaveCard db={db} />
         </div>
       </div>
       <ConfirmDialog c={confirm} onClose={() => setConfirm(null)} />
+      {links.node}
       {toast.node}
     </>
   );

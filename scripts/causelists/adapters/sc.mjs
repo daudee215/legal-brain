@@ -144,18 +144,23 @@ export function parseScPages(pages, { date, registry = 'isb' } = {}) {
 
 export async function fetchSc(date) {
   const html = await (await politeFetch(LIST_URL, { timeoutMs: 45_000 })).text();
-  const lists = parseScListPage(html).filter((l) => l.from <= date && date <= l.to);
+  const all = parseScListPage(html);
+  if (!all.length) throw new Error('no list could be found on the cause-list page');
+  const lists = all.filter((l) => l.from <= date && date <= l.to);
   if (!lists.length) {
     log('sc', `no list covering ${date} yet`);
     return null;
   }
   const entries = [];
+  let read = 0; // cases on any day: a week's list may well have none on this one
   for (const l of lists) {
     const bytes = new Uint8Array(await (await politeFetch(l.url, { timeoutMs: 180_000 })).arrayBuffer());
     const pages = await pdfItems(bytes);
     const found = parseScPages(pages, { date, registry: l.registry });
+    read += found.length || parseScPages(pages, { registry: l.registry }).length;
     log('sc', `${l.url.split('/').pop()}: ${pages.length} pages, ${found.length} entries for ${date}`);
     entries.push(...found);
   }
+  if (!read) throw new Error('a list is published, but no case in it could be read');
   return entries.length ? { source: LIST_URL, entries } : null;
 }

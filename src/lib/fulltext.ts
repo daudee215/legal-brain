@@ -4,13 +4,15 @@
  * search costs a few small files, not the 340 MB of judgments; nothing here unlocks or reads a judgment.
  *
  * Every word must appear in a judgment (common words such as "court" are skipped); results are ranked by BM25,
- * which favours judgments where the rarer words come up often.
+ * which favours judgments where the rarer words come up often. The name of a law or kind of case ("CrPC", "WP")
+ * only helps the ranking: many judgments write it in full.
  */
-import { decodePostings, shardOf, textWords } from './fulltextTokens.mjs';
+import { decodePostings, isJoined, isLawOrCase, shardOf, textWords } from './fulltextTokens.mjs';
 
 const BASE = '/search/fulltext';
 
-export type FullTextDocs = { v: number; shards: number; common: string[]; ids: string[]; len: number[] };
+/** `v` 2 and later: "Cr.P.C." is indexed as "crpc". `b` marks the build; every piece of it carries the same mark as `_`. */
+export type FullTextDocs = { v: number; b?: string; shards: number; common: string[]; ids: string[]; len: number[] };
 export type FullTextHit = { id: string; score: number; counts: Record<string, number> };
 export type FullTextResult = {
   hits: FullTextHit[];
@@ -20,24 +22,24 @@ export type FullTextResult = {
   common: string[];
   /** Words no judgment contains: with any of these there are no hits. */
   missing: string[];
-  /** The rarest searched word (to highlight when a judgment opens), or '' */
+  /** The rarest searched word the text holds as typed (to highlight when a judgment opens), or '' */
   rarest: string;
 };
 
-type Fetcher = (url: string) => Promise<Response>;
+type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;
 
 let docsPromise: Promise<FullTextDocs> | null = null;
 const shardCache = new Map<number, Promise<Record<string, string>>>();
 
-async function getJson<T>(url: string, fetchImpl: Fetcher): Promise<T> {
-  const r = await fetchImpl(url);
+async function getJson<T>(url: string, fetchImpl: Fetcher, init?: RequestInit): Promise<T> {
+  const r = await fetchImpl(url, init);
   if (!r.ok) throw new Error(`${url} ${r.status}`);
   return (await r.json()) as T;
 }
 
-export function loadFullTextDocs(fetchImpl: Fetcher = fetch): Promise<FullTextDocs> {
+export function loadFullTextDocs(fetchImpl: Fetcher = fetch, init?: RequestInit): Promise<FullTextDocs> {
   if (!docsPromise) {
-    docsPromise = getJson<FullTextDocs>(`${BASE}/docs.json`, fetchImpl).catch((e) => {
+    docsPromise = getJson<FullTextDocs>(`${BASE}/docs.json`, fetchImpl, init).catch((e) => {
       docsPromise = null;
       throw e;
     });
@@ -45,10 +47,14 @@ export function loadFullTextDocs(fetchImpl: Fetcher = fetch): Promise<FullTextDo
   return docsPromise;
 }
 
-function loadShard(n: number, fetchImpl: Fetcher) {
+/** The index was rebuilt after this tab read its list of judgments: the numbers in the new pieces mean other judgments. */
+class ChangedIndexError extends Error {}
+
+function loadShard(n: number, build: string | undefined, fetchImpl: Fetcher) {
   let p = shardCache.get(n);
   if (!p) {
-    p = getJson<Record<string, string>>(`${BASE}/${n}.json`, fetchImpl).catch((e) => {
+    // each build's pieces have their own address, so the browser never hands back an older one
+    p = getJson<Record<string, string>>(`${BASE}/${n}.json${build ? `?b=${build}` : ''}`, fetchImpl).catch((e) => {
       shardCache.delete(n);
       throw e;
     });
@@ -77,21 +83,39 @@ export const queryWords = (q: string) => [...new Set(textWords(q))];
  * Judgments containing every word of `q`, best first.
  * @param allow only judgments with these ids (the page's court / year / subject / statute filters); all when omitted
  */
-export async function searchFullText(q: string, { allow, limit = 500, fetchImpl = fetch }: { allow?: Set<string>; limit?: number; fetchImpl?: Fetcher } = {}): Promise<FullTextResult> {
+export async function searchFullText(q: string, { allow, fetchImpl = fetch }: { allow?: Set<string>; fetchImpl?: Fetcher } = {}): Promise<FullTextResult> {
+  try {
+    return await searchOnce(q, allow, fetchImpl);
+  } catch (e) {
+    if (!(e instanceof ChangedIndexError)) throw e;
+    resetFullTextCache();
+    await loadFullTextDocs(fetchImpl, { cache: 'reload' });
+    return searchOnce(q, allow, fetchImpl);
+  }
+}
+
+async function searchOnce(q: string, allow: Set<string> | undefined, fetchImpl: Fetcher): Promise<FullTextResult> {
   const docs = await loadFullTextDocs(fetchImpl);
   const all = queryWords(q);
   const commonSet = new Set(docs.common);
   const common = all.filter((w) => commonSet.has(w));
-  const words = all.filter((w) => !commonSet.has(w));
+  const known = all.filter((w) => !commonSet.has(w));
+  const notLaw = known.filter((w) => !isLawOrCase(w));
+  // an index before v2 holds "FIR" but not "F.I.R." as a word, so typed with its dots it can't be required
+  const typed = new Set(q.toLowerCase().match(/[a-z0-9]+/g) ?? []);
+  const plain = docs.v >= 2 ? notLaw : notLaw.filter((w) => !isJoined(w) || typed.has(w));
+  /** the words a judgment must have, and those that only help its rank (an index before v2 does not hold "Cr.P.C." as a word) */
+  const words = [plain, notLaw, known].find((l) => l.length) ?? [];
+  const helping = plain.length && docs.v >= 2 ? known.filter(isLawOrCase) : [];
   const empty: FullTextResult = { hits: [], words: all, common, missing: [], rarest: '' };
   if (!words.length) return empty;
 
-  const lists = await Promise.all(
-    words.map(async (w) => {
-      const shard = await loadShard(shardOf(w, docs.shards), fetchImpl);
-      return shard[w] ? decodePostings(fromBase64(shard[w])) : [];
-    }),
-  );
+  const listOf = async (w: string) => {
+    const shard = await loadShard(shardOf(w, docs.shards), docs.b, fetchImpl);
+    if (shard._ !== docs.b) throw new ChangedIndexError();
+    return shard[w] ? decodePostings(fromBase64(shard[w])) : [];
+  };
+  const lists = await Promise.all([...words, ...helping].map(listOf));
   const missing = words.filter((_, i) => lists[i].length === 0);
   if (missing.length) return { ...empty, missing };
 
@@ -107,7 +131,7 @@ export async function searchFullText(q: string, { allow, limit = 500, fetchImpl 
     const df = l.length / 2;
     return Math.log(1 + (N - df + 0.5) / (df + 0.5));
   });
-  const order = maps.map((m, i) => i).sort((a, b) => maps[a].size - maps[b].size);
+  const order = words.map((_, i) => i).sort((a, b) => maps[a].size - maps[b].size);
   const k1 = 1.2;
   const b = 0.75;
   const hits: FullTextHit[] = [];
@@ -118,13 +142,14 @@ export async function searchFullText(q: string, { allow, limit = 500, fetchImpl 
     let score = 0;
     const counts: Record<string, number> = {};
     maps.forEach((m, i) => {
-      const tf = m.get(doc)!;
-      counts[words[i]] = tf;
+      const tf = m.get(doc);
+      if (!tf) return;
+      counts[words[i] ?? helping[i - words.length]] = tf;
       score += (idf[i] * tf * (k1 + 1)) / (tf + k1 * (1 - b + (b * docs.len[doc]) / avg));
     });
     hits.push({ id, score, counts });
   }
   hits.sort((p, q2) => q2.score - p.score || (p.id < q2.id ? -1 : 1));
-  const rarest = words[order[0]];
-  return { hits: hits.slice(0, limit), words: all, common, missing: [], rarest };
+  const rarest = order.map((i) => words[i]).find((w) => !isJoined(w)) ?? '';
+  return { hits, words: all, common, missing: [], rarest };
 }

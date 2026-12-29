@@ -37,13 +37,33 @@ export function queryTerms(question: string): string[] {
   return [...out];
 }
 
+/**
+ * A term as a whole word: "rent" is not in "inherent". Singular or plural either way, and "pre-arrest", "489-f" with
+ * a hyphen, a space or neither. Group 1 is what stands before it.
+ */
+function wordSource(term: string): string {
+  const word = term.replace(/[-\s]+/g, '[-\\s]?');
+  let forms = `${word}(?:e?s)?`;
+  if (/\d/.test(term)) forms = word;
+  else if (term.length > 4 && /(?:ies|[^aeiou]y)$/.test(term)) forms = `${word.replace(/(?:ies|y)$/, '')}(?:y|ies)`;
+  else if (term.length > 3 && /es$/.test(term)) forms = `${word.slice(0, -2)}(?:es?|s)?`;
+  else if (term.length > 3 && /[^su]s$/.test(term)) forms = `${word.slice(0, -1)}s?`;
+  return `(^|[^a-z0-9])${forms}(?![a-z0-9])`;
+}
+const wordRes = new Map<string, RegExp>();
+function has(hay: string, term: string): boolean {
+  let re = wordRes.get(term);
+  if (!re) wordRes.set(term, (re = new RegExp(wordSource(term))));
+  return re.test(hay);
+}
+
 /** How rare each term is across the documents (rarer = more telling). */
 function weights(terms: string[], hays: string[]): Map<string, number> {
   const n = hays.length || 1;
   const w = new Map<string, number>();
   for (const t of terms) {
     let df = 0;
-    for (const h of hays) if (h.includes(t)) df++;
+    for (const h of hays) if (has(h, t)) df++;
     w.set(t, df ? Math.log(1 + n / df) : 0);
   }
   return w;
@@ -51,7 +71,7 @@ function weights(terms: string[], hays: string[]): Map<string, number> {
 
 function score(hay: string, w: Map<string, number>): number {
   let s = 0;
-  for (const [t, v] of w) if (v && hay.includes(t)) s += v;
+  for (const [t, v] of w) if (v && has(hay, t)) s += v;
   return s;
 }
 
@@ -71,17 +91,54 @@ export function rankJudgments(index: OfficialJudgment[], terms: string[], max = 
     .map((x) => x.j);
 }
 
-/** The paragraphs of a judgment that match best, joined and clipped to `limit` characters, in reading order. */
+/** Up to `size` characters of a paragraph, around the stretch that holds the most telling question words. */
+function windowOf(p: string, w: Map<string, number>, size: number): string {
+  if (p.length <= size) return p;
+  const low = p.toLowerCase();
+  const at = [...w]
+    .filter(([, v]) => v > 0)
+    .flatMap(([t, v]) => [...low.matchAll(new RegExp(wordSource(t), 'g'))].map((m) => ({ t, v, from: m.index! + m[1].length, to: m.index! + m[0].length })))
+    .sort((a, b) => a.from - b.from);
+  let best = { s: 0, from: 0, to: 0 };
+  at.forEach((first, i) => {
+    const seen = new Set<string>();
+    let s = 0;
+    let to = first.to;
+    for (let k = i; k < at.length && at[k].to - first.from <= size - 40; k++) {
+      if (seen.has(at[k].t)) continue;
+      seen.add(at[k].t);
+      s += at[k].v;
+      to = at[k].to;
+    }
+    if (s > best.s) best = { s, from: first.from, to };
+  });
+  const room = size - 2; // an "…" at each cut end
+  const start = Math.max(0, Math.min(Math.round((best.from + best.to - room) / 2), p.length - room));
+  let text = p.slice(start, start + room);
+  if (start > 0) text = `…${text.replace(/^\S{0,15}\s/, '')}`;
+  if (start + room < p.length) text = `${text.replace(/\s\S{0,15}$/, '')}…`;
+  return text;
+}
+
+const BEST_CHARS = 550;
+const GAP = ' … ';
+
+/**
+ * The two paragraphs of a judgment that match best, in reading order, within `limit` characters. The best one gets its
+ * space first, and a long paragraph is cut around the words that matched, not from its start.
+ */
 export function bestParagraphs(body: string[], terms: string[], limit = PASSAGE_CHARS): string {
   const w = weights(terms, body.map((p) => p.toLowerCase()));
-  const picked = body
-    .map((p, i) => ({ p, i, s: score(p.toLowerCase(), w) }))
+  const [best, second] = body
+    .map((p, i) => ({ p: p.replace(/\s+/g, ' ').trim(), i, s: score(p.toLowerCase(), w) }))
     .filter((x) => x.s > 0 && x.p.length > 40)
     .sort((a, b) => b.s - a.s)
-    .slice(0, 2)
-    .sort((a, b) => a.i - b.i);
-  const text = picked.map((x) => x.p.replace(/\s+/g, ' ').trim()).join(' … ');
-  return text.length > limit ? `${text.slice(0, limit - 1).trimEnd()}…` : text;
+    .slice(0, 2);
+  if (!best) return '';
+  if (!second) return windowOf(best.p, w, limit);
+  const first = windowOf(best.p, w, Math.max(BEST_CHARS, limit - GAP.length - second.p.length));
+  const rest = windowOf(second.p, w, limit - GAP.length - first.length);
+  return (best.i < second.i ? [first, rest] : [rest, first]).join(GAP);
 }
 
 export interface StatuteHit {
@@ -89,13 +146,27 @@ export interface StatuteHit {
   section: Statute['sections'][number];
 }
 
-export function rankStatuteSections(statutes: Statute[], terms: string[], max = MAX_STATUTES): StatuteHit[] {
+/** Said of any section, so they pick none out. */
+const EVERY_SECTION = new Set(['section', 'sections', 'article', 'articles', 'act', 'ordinance', 'code', 'provision', 'provisions']);
+
+/**
+ * The sections that best match. One word in passing is not enough: it must be in the section's number or heading, or
+ * be a word no other section has, or a second word must match too.
+ */
+export function rankStatuteSections(statutes: Statute[], question: string[], max = MAX_STATUTES): StatuteHit[] {
+  const terms = question.filter((t) => !EVERY_SECTION.has(t));
   if (!terms.length) return [];
   const all = statutes.flatMap((statute) => statute.sections.map((section) => ({ statute, section })));
   const hays = all.map(({ statute, section }) => `${statute.title} ${statute.year} section ${section.no} ${section.heading} ${section.heading} ${section.text}`.toLowerCase());
   const w = weights(terms, hays);
+  const rare = Math.log(1 + hays.length); // the weight of a word that only one section has
   return all
-    .map((h, i) => ({ h, s: score(hays[i], w) + (terms.includes(h.section.no.toLowerCase()) ? 3 : 0) }))
+    .map((h, i) => {
+      const inText = terms.filter((t) => has(hays[i], t));
+      const named = terms.includes(h.section.no.toLowerCase());
+      const told = named || inText.length > 1 || inText.some((t) => has(h.section.heading.toLowerCase(), t) || w.get(t)! >= rare);
+      return { h, s: told ? score(hays[i], w) + (named ? 3 : 0) : 0 };
+    })
     .filter((x) => x.s > 0)
     .sort((a, b) => b.s - a.s)
     .slice(0, max)

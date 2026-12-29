@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { cancelEnrol, confirmEnrol, disableTotp, listTotpFactors, startEnrol, toMfaError, type Enrolment, type TotpFactor } from '../../lib/cloud/mfa';
 import { useLang } from '../../lib/i18n';
+import { DialogFocus } from '../outcome/useDialogFocus';
 import { btn, inputCls } from '../ui';
 
 type Step = 'loading' | 'failed' | 'off' | 'setup' | 'done' | 'on' | 'disable';
@@ -50,6 +51,7 @@ export function TwoStepSettings({ open, onClose }: { open: boolean; onClose: () 
   const [copied, setCopied] = useState(false);
   const [notice, setNotice] = useState('');
   const titleId = useId();
+  const box = useRef<HTMLDivElement>(null);
   const pending = useRef<string | null>(null);
 
   const showErr = (e: unknown) => {
@@ -89,14 +91,6 @@ export function TwoStepSettings({ open, onClose }: { open: boolean; onClose: () 
     setCopied(false);
     setNotice('');
     void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && close();
-    document.addEventListener('keydown', esc);
-    return () => document.removeEventListener('keydown', esc);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
@@ -315,7 +309,8 @@ export function TwoStepSettings({ open, onClose }: { open: boolean; onClose: () 
   if (!open || typeof document === 'undefined') return null;
   return createPortal(
     <div className="fixed inset-0 z-[60] flex items-end justify-center overflow-y-auto bg-night/50 p-4 sm:items-center" onMouseDown={(e) => e.target === e.currentTarget && close()}>
-      <div role="dialog" aria-modal="true" aria-labelledby={titleId} className="w-full max-w-md rounded-2xl border border-line bg-paper p-6 text-ink shadow-2xl">
+      <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} className="w-full max-w-md rounded-2xl border border-line bg-paper p-6 text-ink shadow-2xl outline-none">
+        <DialogFocus box={box} onClose={close} />
         <div className="flex items-start justify-between gap-3">
           <h2 id={titleId} className="flex items-center gap-2 font-serif text-xl font-semibold">
             <ShieldCheck className="h-5 w-5 text-bronze" aria-hidden /> {t('mfa.menu')}

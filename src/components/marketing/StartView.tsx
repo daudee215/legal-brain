@@ -41,7 +41,7 @@ function View() {
         </div>
       </header>
 
-      <main className={`mx-auto max-w-3xl px-4 py-10 sm:py-14 print:py-4 ${ur ? 'urdu' : ''}`}>
+      <main className={`print-area mx-auto max-w-3xl px-4 py-10 sm:py-14 print:py-4 ${ur ? 'urdu' : ''}`}>
         <h1 className="font-display text-3xl font-semibold sm:text-4xl">{g.title}</h1>
         <p className="mt-4 leading-relaxed text-ink-soft">{g.intro}</p>
 

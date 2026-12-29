@@ -58,8 +58,12 @@ export const NAV: NavItem[] = [
   { href: '/app/settings/', label: 'Settings', icon: Settings, action: 'studio', group: 'Office', hint: 'Studio, data & backup' },
 ];
 
+/** The assistant cannot answer yet, so the menu says "soon". Make this false when its AI key is set. */
+const ASSISTANT_SOON = true;
+
 /** The translation key for a menu item: a firm's team page is called Firm. */
 export function navLabelKey(href: string, plan: Plan): string {
+  if (ASSISTANT_SOON && href === '/app/assistant/') return 'nav.assistantSoon';
   return plan === 'firm' && href === '/app/chamber/' ? 'nav.firm' : `nav.${href}`;
 }
 

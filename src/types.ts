@@ -64,10 +64,16 @@ export interface Client {
   private?: boolean;
 }
 export interface Hearing {
+  /** Tells it apart from the others once lists are merged. Older entries have none. */
+  id?: string;
   date: string;
   proceedings: string;
   nextDate?: string;
+  /** The case just before and just after this outcome was recorded, so deleting it can put the case back. Older entries have none. */
+  undo?: { before: HearingState; after: HearingState };
 }
+/** The parts of a case that recording a hearing changes. */
+export type HearingState = Pick<Case, 'status' | 'stage' | 'nextHearing' | 'result'>;
 /** Time spent on a case: who, which day, how long, what was done. */
 export interface WorkEntry {
   id: string;
@@ -89,6 +95,8 @@ export interface Case {
   stage: string;
   status: CaseStatus;
   filedOn: string;
+  /** The filing date was not given when the case was added: `filedOn` is only the day it was added. */
+  filedOnUnknown?: boolean;
   nextHearing?: string;
   clientId: string;
   assignedTo: string[];
@@ -108,6 +116,8 @@ export interface CauseListEntry {
   courtRoom: string;
   srNo: number;
   caseId: string;
+  /** When the automatic list it came from was fetched. */
+  fetchedAt?: string;
 }
 export interface Section {
   no: string;
@@ -279,6 +289,10 @@ export interface Db {
 }
 
 export interface FeePayment {
+  /** Tells it apart from the others once lists are merged. Older ones have none. */
+  id?: string;
+  /** Receipt number within the case, given once and never used again. Older ones have none: theirs is their place in the list. */
+  no?: number;
   date: string;
   amount: number;
   mode: 'Cash' | 'Cheque' | 'Bank transfer' | 'Online';
@@ -298,6 +312,8 @@ export interface FeeLedger {
   caseId: string;
   agreed: number;
   payments: FeePayment[];
+  /** Highest receipt number ever given on this case. */
+  lastReceipt?: number;
   promises?: FeePromise[];
 }
 export interface ActivityItem {

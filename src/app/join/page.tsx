@@ -4,10 +4,11 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { AuthCard } from '../../components/marketing/AuthCard';
-import { DeviceNote, Field, FormError, NotConfigured } from '../../components/marketing/AuthBits';
+import { DeviceNote, Field, FormError, NotConfigured, okToSignOut } from '../../components/marketing/AuthBits';
 import { btn } from '../../components/ui';
-import { acceptInvite, chooseChamber, currentUser, peekInvite, signIn, signOut, signUp, type InvitePeek } from '../../lib/cloud/chamber';
+import { acceptInvite, chooseChamber, currentUser, myChambers, peekInvite, signIn, signOut, signUp, type InvitePeek } from '../../lib/cloud/chamber';
 import { cloudEnabled, friendlyError } from '../../lib/cloud/client';
+import { ACCOUNT } from '../../lib/i18n-account';
 import { ROLE_LABEL } from '../../lib/permissions';
 
 type Load = { state: 'loading' } | { state: 'missing' } | { state: 'bad'; msg: string } | { state: 'ok'; invite: InvitePeek };
@@ -17,6 +18,7 @@ export default function JoinPage() {
   const [code, setCode] = useState('');
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [user, setUser] = useState<{ email: string; name: string } | null>(null);
+  const [hasOwn, setHasOwn] = useState(false);
   const [tab, setTab] = useState<'new' | 'existing'>('new');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -32,6 +34,7 @@ export default function JoinPage() {
     void currentUser().then((u) => {
       setUser(u);
       if (u?.name) setName(u.name);
+      if (u) myChambers().then((c) => setHasOwn(c.length > 0), () => {});
     });
     peekInvite(c)
       .then((inv) => {
@@ -89,6 +92,14 @@ export default function JoinPage() {
         </p>
       ) : (
         <form className="space-y-4" onSubmit={submit}>
+          {user && hasOwn && (
+            <div className="space-y-1 rounded-lg bg-bronze/10 px-3 py-2 text-sm">
+              <p>{ACCOUNT['acct.join.own'].en}</p>
+              <p dir="rtl" lang="ur" className="urdu">
+                {ACCOUNT['acct.join.own'].ur}
+              </p>
+            </div>
+          )}
           {user ? (
             <p className="flex flex-wrap items-center gap-x-2 text-sm">
               Joining as <strong>{user.email}</strong>
@@ -96,8 +107,10 @@ export default function JoinPage() {
                 type="button"
                 className="text-xs text-bronze hover:underline"
                 onClick={async () => {
+                  if (!okToSignOut()) return;
                   await signOut();
                   setUser(null);
+                  setHasOwn(false);
                 }}
               >
                 Not you?

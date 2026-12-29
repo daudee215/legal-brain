@@ -286,9 +286,11 @@ body {
   .print-area * {
     visibility: visible;
   }
+  /* No fixed bottom and no scrolling: either would cut a long draft off at the end of the first page. */
   .print-area {
     position: absolute;
-    inset: 0;
+    inset: 0 0 auto 0;
+    overflow: visible !important;
     box-shadow: none !important;
     border: 0 !important;
   }

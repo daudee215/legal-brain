@@ -4,15 +4,19 @@
  * device only (localStorage, keyed by their user id — never synced, never in a chamber backup).
  */
 import type { Credits, Passage } from '../../supabase/functions/assistant/core';
+import { splitTitle } from './conflicts';
 import { SUPPORT_EMAIL } from './legal';
 
 export type { Credits, Passage };
 
 export type Reply =
-  | { kind: 'ok'; credits: Credits; answer?: string; lang?: 'en' | 'ur'; cached?: boolean; truncated?: boolean; refused?: boolean }
+  /** `used`: the tags of the passages the function worked from (it may leave some out). An older function does not say. */
+  | { kind: 'ok'; credits: Credits; answer?: string; lang?: 'en' | 'ur'; cached?: boolean; truncated?: boolean; refused?: boolean; used?: string[] }
   | { kind: 'no_credits'; credits: Credits }
   /** The function isn't deployed, the API key isn't set, or ai.sql hasn't been run. */
   | { kind: 'not_configured' }
+  /** The connection failed. Before the first reply it may also mean the function isn't deployed. */
+  | { kind: 'unreachable' }
   | { kind: 'signed_out' }
   | { kind: 'offline' }
   | { kind: 'error'; credits?: Credits | null };
@@ -37,8 +41,8 @@ export async function callFunction(url: string, token: string, apikey: string, b
       body: JSON.stringify(body),
     });
   } catch {
-    // A function that isn't deployed answers without CORS headers, which the browser reports as a network failure.
-    return typeof navigator !== 'undefined' && navigator.onLine === false ? { kind: 'offline' } : { kind: 'not_configured' };
+    // A function that isn't deployed answers without CORS headers, which the browser reports as a network failure too.
+    return typeof navigator !== 'undefined' && navigator.onLine === false ? { kind: 'offline' } : { kind: 'unreachable' };
   }
   let data: Record<string, unknown> = {};
   try {
@@ -56,6 +60,7 @@ export async function callFunction(url: string, token: string, apikey: string, b
       cached: data.cached === true,
       truncated: data.truncated === true,
       refused: data.refused === true,
+      used: Array.isArray(data.used) ? data.used.filter((x): x is string => typeof x === 'string') : undefined,
     };
   }
   if (res.status === 402 && credits) return { kind: 'no_credits', credits };
@@ -69,10 +74,10 @@ export function practiceNames(db: { clients: { name: string }[]; cases: { title:
   const names = new Set<string>();
   const add = (s: string) => {
     const n = s.trim().toLowerCase();
-    if (n.length >= 4 && !/^(the state|state|government|federation of pakistan|province of punjab)$/.test(n)) names.add(n);
+    if (n.length >= 4 && !/^(the state|state|government|federation of pakistan|province of punjab|سرکار|ریاست)$/.test(n)) names.add(n);
   };
   for (const c of db.clients) add(c.name);
-  for (const k of db.cases) for (const side of k.title.split(/\s+(?:v\.?|vs\.?|versus)\s+/i)) add(side);
+  for (const k of db.cases) for (const side of splitTitle(k.title)) add(side);
   return [...names];
 }
 

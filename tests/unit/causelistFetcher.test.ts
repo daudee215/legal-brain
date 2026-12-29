@@ -2,8 +2,8 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync } from 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { parseCaseNo } from '../../src/lib/causeList';
-import { ihcBody, ihcDate, parseIhcResponse } from '../../scripts/causelists/adapters/ihc.mjs';
+import { matchEntries, parseCaseNo } from '../../src/lib/causeList';
+import { ihcBody, ihcDate, ihcSaysEmpty, parseIhcResponse } from '../../scripts/causelists/adapters/ihc.mjs';
 import { fccCaseNo, fccPdfsFor, fccTitleInfo, parseFccPages } from '../../scripts/causelists/adapters/fcc.mjs';
 import { PHC_BENCHES, parsePhcPages, parseResultPage, phcCaseNo } from '../../scripts/causelists/adapters/phc.mjs';
 import { chooseCourts, COURTS } from '../../scripts/causelists/fetch.mjs';
@@ -39,8 +39,12 @@ describe('IHC adapter (real response, trimmed)', () => {
     expect(JSON.stringify(entries)).not.toMatch(/Advocate A|Advocate B/);
   });
 
-  it('treats the "empty" answer as no list', () => {
+  it('treats the "empty" answer as no list, but not rows it cannot read', () => {
     expect(parseIhcResponse('{"d":"\\"empty\\""}')).toEqual([]);
+    expect(ihcSaysEmpty('{"d":"\\"empty\\""}')).toBe(true);
+    const renamed = JSON.stringify({ d: JSON.stringify([{ CASE_NUMBER: 5490, CASEYEAR: 2026 }]) });
+    expect(parseIhcResponse(renamed)).toEqual([]);
+    expect(ihcSaysEmpty(renamed)).toBe(false);
   });
 
   it('builds the request the court page sends', () => {
@@ -112,6 +116,17 @@ describe('FCC adapter (real listing and PDF text runs, trimmed)', () => {
     expect(fccTitleInfo('Notice')).toBeNull();
   });
 
+  it('reads a week over New Year that was printed with the old year twice', () => {
+    const title = 'FINAL CAUSE LIST NO. 3-Q (30.12.2026 TO 01.01.2026)';
+    expect(fccTitleInfo(title)).toEqual({ kind: 'final', number: '3-Q', from: '2026-12-30', to: '2027-01-01' });
+    const file = { sha256: 'a'.repeat(64), contentType: 'application/pdf' };
+    const one = JSON.stringify({ items: [{ body: { title, stationName: 'Quetta' }, listedAt: '2026-12-26', files: [file] }] });
+    const days = ['2026-12-29', '2026-12-30', '2027-01-01', '2027-01-02'].filter((d) => fccPdfsFor(one, d).length);
+    expect(days).toEqual(['2026-12-30', '2027-01-01']);
+    // Any other mistake is left as it is: a year added to it would keep an old list open for months.
+    expect(fccTitleInfo('FINAL CAUSE LIST NO. 4 (30.11.2026 TO 04.11.2026)')).toMatchObject({ from: '2026-11-30', to: '2026-11-04' });
+  });
+
   it('picks every list covering the day, and only the newest issue of a revised list', () => {
     const titles = (d: string) => fccPdfsFor(listing, d).map((p) => p.title);
     expect(titles('2026-11-30')).toEqual(['FINAL_CAUSE_LIST_NO. 47 (30.11.2026 TO 04.12.2026)']);
@@ -156,6 +171,25 @@ describe('FCC adapter (real listing and PDF text runs, trimmed)', () => {
     expect(JSON.stringify(entries)).not.toContain('Advocate X');
   });
 
+  it('always says at which registry a list outside Islamabad is heard, with or without a bench label', () => {
+    // A registry with one bench prints "BENCH -" at the top of the page, as on Lahore's list no. 10-L (28 Dec 2026).
+    const page = (label?: string) => [
+      [
+        ...(label ? [{ x: 536, y: 922, s: label }] : []),
+        { x: 498, y: 913, s: 'Monday, 28-Dec-2026' },
+        { x: 29, y: 895, s: '5' },
+        { x: 74, y: 895, s: 'F.C.P.L.A.252-L/2026' },
+        { x: 236, y: 895, s: 'A.B. v. Province of Punjab' },
+      ],
+    ];
+    const bench = (label?: string, station?: string) => parseFccPages(page(label), { station })[0].bench;
+    expect(bench('BENCH -', 'Lahore')).toBe('Lahore Registry — Bench');
+    expect(bench(undefined, 'Lahore')).toBe('Lahore Registry');
+    expect(bench('BENCH - I', 'Lahore')).toBe('Lahore Registry — Bench I');
+    expect(bench('BENCH - I')).toBe('Bench I');
+    expect(bench()).toBeUndefined();
+  });
+
   it('normalises a case-number line', () => {
     expect(fccCaseNo('C.P.L.A.421-L/2021')).toBe('C.P.L.A. 421-L/2021');
     expect(fccCaseNo('M.A.5014/2026 IN')).toBe('M.A. 5014/2026');
@@ -177,10 +211,55 @@ describe('Lahore High Court adapter (real response, trimmed)', () => {
       title: 'Shehnaz Akhtar v. Secretary Specialized Healthcare & Medical Education etc',
       stage: 'FC',
     });
-    expect(entries[2]).toMatchObject({ srNo: 2, caseNo: 'CM/1/69725/26' });
     expect(parseCaseNo(entries[1].caseNo)).toMatchObject({ family: 'wp', number: '69725', year: '2026' });
     expect(JSON.stringify(entries)).not.toMatch(/Advocate A|Advocate B/);
     expect(parseLhc(fx('lhc-2026-11-27.html'), '2026-11-30')).toEqual([]);
+  });
+
+  it('reads the bracketed numbers, the case types and the court rooms of the benches at Multan, Bahawalpur and Rawalpindi', () => {
+    const html = fx('lhc-multan-2026-12-28.html');
+    const entries = parseLhc(html, '2026-12-28', 'Multan');
+    expect(entries.map((e) => e.caseNo)).toEqual([
+      'Writ Petition 16360/2026',
+      'C.M. 1 in Crl. Appeal 502/2025',
+      'Crl. Misc. 8217-B/2026',
+      'Crl. Misc. 10118-H/2026',
+      'Writ Petition 7382/2026',
+      'C.M. 1 in Writ Petition 7382/2026',
+      'C.M. 5305 in RFA 9/2023',
+      'Crl. Original 1180-W/2026',
+      'F.A.O. 61/2026',
+    ]);
+    for (const e of entries) expect(parseCaseNo(e.caseNo), e.caseNo).not.toBeNull();
+    expect(entries[2]).toMatchObject({ bench: 'Mr. Justice First Judge (Multan)', courtRoom: '1', srNo: 2, title: 'APPLICANT THREE v. STATE ETC' });
+    expect(entries[4]).toMatchObject({ bench: 'Mr. Justice Second Judge, Mr. Justice Third Judge (Multan)', courtRoom: '3', srNo: 1 });
+    expect(JSON.stringify(entries)).not.toContain('Advocate A');
+    const hit = (caseNo: string) => matchEntries(entries, [{ id: 'c', caseNo, title: 'Someone Else v. Nobody' }])[0];
+    expect(hit('Crl. Misc. 8217-B/2026')).toMatchObject({ kind: 'matched', srNo: 2, courtRoom: '1' });
+    expect(hit('W.P. 7382/2026')).toMatchObject({ kind: 'matched', srNo: 1 });
+    expect(hit('Crl. A. 502/2025')).toMatchObject({ kind: 'matched', srNo: 1 });
+  });
+
+  it('gives an application (C.M.) the number and year of its own case, and never guesses the year', () => {
+    const row = (serial: string, category: string, no: string) => `<tr><td>${serial}</td><td>${category}</td><td>${no}</td><td>A.B. Vs C.D.</td><td>Advocate A</td><td>FC</td></tr>`;
+    const list = (...rows: string[]) =>
+      parseLhc(`<table><tr><th>24-12-2026<br />Single Bench<br />Mr. Justice First Judge<br />[ New Block - Court 5 ]</th></tr>${rows.join('')}</table>`, '2026-12-24').map((e) => e.caseNo);
+    // The case is under the same serial number, and is a year older than the application in it.
+    expect(list(row('3', 'Writ - Service', '51523/25'), row('and', 'Writ - Service', 'CM/1/51523/26'))).toEqual(['Writ Petition 51523/2025', 'C.M. 1 in Writ Petition 51523/2025']);
+    expect(list(row('3', 'Writ - Service', 'CM/1/51523/26'), row('and', 'Writ - Service', '51523/25'))[0]).toBe('C.M. 1 in Writ Petition 51523/2025');
+    // Another serial number is another case: nothing is borrowed from it, and the year is said to be the application's.
+    const alone = list(row('3', 'Writ - Service', '51523/25'), row('4', 'Writ - Service', 'CM/1/51523/26'))[1];
+    expect(alone).toBe('C.M. 1 in Writ Petition 51523 (C.M. filed 2026)');
+    expect(parseCaseNo(alone)).toBeNull();
+    // The longer form carries the year of the case itself.
+    expect(list(row('1', 'Civil - Civil Revision - Suit', 'CM/2/2427379.22036-16/17'), row('2', 'Writ - Land', 'CM/79-B/858913.2-B-07/12'), row('3', 'ICA - Service', '3106/26'))).toEqual([
+      'C.M. 2 in Civil Revision 22036/2016',
+      'C.M. 79-B in Writ Petition 2-B/2007',
+      'I.C.A. 3106/2026',
+    ]);
+    // None of these is a C.M. with the case's number.
+    const cm = [{ id: 'c', caseNo: 'C.M. 51523/2026', title: 'X v. Y' }];
+    expect(matchEntries([{ caseNo: alone }, { caseNo: 'C.M. 1 in Writ Petition 51523/2026' }], cm)).toEqual([]);
   });
 });
 
@@ -250,6 +329,15 @@ describe('Sindh district courts adapter (real answer, trimmed and anonymised)', 
     expect(districtDay('next', new Date('2026-11-28T14:00:00Z'))).toBe('2026-11-30'); // Saturday evening → Monday
     expect(districtDay('today', new Date('2026-11-30T01:00:00Z'))).toBe('2026-11-30');
     expect(districtDay('today', new Date('2026-11-29T01:00:00Z'))).toBe('2026-11-30'); // Sunday → Monday
+  });
+
+  it('still fetches the coming morning when GitHub starts the evening run after midnight in Pakistan', () => {
+    // Real start times: the Friday 25 Dec 2026 run began at 00:44 PKT on Saturday and fetched Monday.
+    expect(districtDay('next', new Date('2026-12-25T19:44:00Z'))).toBe('2026-12-26'); // Friday's run → Saturday
+    expect(districtDay('next', new Date('2026-12-27T19:44:00Z'))).toBe('2026-12-28'); // Sunday's run → Monday
+    expect(districtDay('next', new Date('2026-12-22T20:18:00Z'))).toBe('2026-12-23');
+    expect(districtDay('next', new Date('2026-12-28T04:00:00Z'))).toBe('2026-12-29'); // 9 am: the next day again
+    expect(districtDay('today', new Date('2026-12-25T19:44:00Z'))).toBe('2026-12-26');
   });
 
   it('runs the five Karachi districts only in their own group, under app court ids', () => {

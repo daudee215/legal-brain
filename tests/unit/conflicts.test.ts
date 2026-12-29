@@ -12,6 +12,11 @@ describe('conflict check helpers', () => {
     expect(splitTitle('A vs B')).toEqual(['A', 'B']);
     expect(splitTitle('A versus B')).toEqual(['A', 'B']);
   });
+  it('splits on V/S, hyphenated Vs and the Urdu بنام, but not on a hyphen beside a bare v', () => {
+    for (const t of ['A V/S B', 'A v/s. B', 'A V / S B', 'A-Vs-B', 'A - V/S - B', 'A Vs. B', 'A – vs – B']) expect(splitTitle(t), t).toEqual(['A', 'B']);
+    expect(splitTitle('علی رضا بنام بلال خان')).toEqual(['علی رضا', 'بلال خان']);
+    expect(splitTitle('Plot 12-V-3 Gulberg')).toEqual(['Plot 12-V-3 Gulberg']);
+  });
 });
 
 describe('conflictCheck', () => {
@@ -38,6 +43,39 @@ describe('conflictCheck', () => {
     const sides = r.parties.map((p) => `${p.case.id}:${p.side}`);
     expect(sides).toContain('k3:petitioner');
     expect(sides).toContain('k10:respondent');
+  });
+
+  it('finds the other side however the title separates the parties', () => {
+    const ours = { ...seed.clients[0], id: 'x1', name: 'Akram Shah', caseIds: ['kx'] };
+    for (const title of ['Akram Shah V/S Tariq Mehmood', 'Akram Shah v/s. Tariq Mehmood', 'Akram Shah-Vs-Tariq Mehmood', 'Akram Shah بنام Tariq Mehmood']) {
+      const r = conflictCheck('Tariq Mehmood', { clients: [ours], cases: [{ ...seed.cases[0], id: 'kx', title, clientId: 'x1' }] });
+      expect(r.parties, title).toHaveLength(1);
+      expect(r.parties[0], title).toMatchObject({ side: 'respondent', opposing: true, party: 'Tariq Mehmood' });
+    }
+  });
+
+  it('a title with no "v." is still searched, and the side is said to be unknown', () => {
+    const ours = { ...seed.clients[0], id: 'x1', name: 'Akram Shah', caseIds: ['kx'] };
+    const db = { clients: [ours], cases: [{ ...seed.cases[0], id: 'kx', title: 'In re: Estate of Tariq Mehmood', clientId: 'x1' }] };
+    const r = conflictCheck('Tariq Mehmood', db);
+    expect(r.parties).toHaveLength(1);
+    expect(r.parties[0]).toMatchObject({ side: 'unknown', opposing: false, party: 'In re: Estate of Tariq Mehmood' });
+    // no client on it, so no screen can call it "same side as our client": nobody knows which side the name is on
+    expect(r.parties[0].ourClient).toBeUndefined();
+  });
+
+  it('a third name in the title is searched too', () => {
+    const ours = { ...seed.clients[0], id: 'x1', name: 'Akram Shah', caseIds: ['kx'] };
+    const r = conflictCheck('Tariq Mehmood', { clients: [ours], cases: [{ ...seed.cases[0], id: 'kx', title: 'Akram Shah v. The State V/S Tariq Mehmood', clientId: 'x1' }] });
+    expect(r.parties).toHaveLength(1);
+    expect(r.parties[0]).toMatchObject({ side: 'respondent', opposing: true });
+  });
+
+  it("our own client's name in their own undivided title is not a second match", () => {
+    const ours = { ...seed.clients[0], id: 'x1', name: 'Tariq Mehmood', caseIds: ['kx'] };
+    const r = conflictCheck('Tariq Mehmood', { clients: [ours], cases: [{ ...seed.cases[0], id: 'kx', title: 'Estate of Tariq Mehmood', clientId: 'x1' }] });
+    expect(r.clients).toHaveLength(1);
+    expect(r.parties).toEqual([]);
   });
 
   it('returns nothing for an empty or noise-only query', () => {

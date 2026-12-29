@@ -4,13 +4,13 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { AuthCard } from '../../components/marketing/AuthCard';
-import { DeviceNote, Field, FormError, NotConfigured } from '../../components/marketing/AuthBits';
+import { DeviceNote, Field, FormError, NotConfigured, okToSignOut } from '../../components/marketing/AuthBits';
 import { btn, inputCls } from '../../components/ui';
 import { chooseChamber, createChamber, currentUser, signOut, signUp } from '../../lib/cloud/chamber';
 import { cloudEnabled, friendlyError } from '../../lib/cloud/client';
 import { bringSummary } from '../../lib/cloud/storage';
 import { rememberReferral } from '../../lib/cloud/referrals';
-import { uploadLocal } from '../../lib/cloud/sync';
+import { movedCopy, unfinishedCopy, uploadLocal } from '../../lib/cloud/sync';
 import { isPlan, PLAN_IDS, PLANS, type Plan } from '../../lib/plans';
 import { POSITIONS, type Position } from '../../lib/positions';
 import { getDb, getMode } from '../../lib/store';
@@ -51,6 +51,8 @@ export default function SignupPage() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [signedIn, setSignedIn] = useState<string | null>(null);
+  /** The account is there although something after it failed: the app is the way on, not this form again. */
+  const [made, setMade] = useState(false);
 
   useEffect(() => {
     // The pricing cards link here with ?plan=solo|chamber|firm
@@ -59,7 +61,7 @@ export default function SignupPage() {
     if (isPlan(p)) setPlan(p);
     if (getMode() === 'mine') {
       setMine({ cases: getDb().cases.length, files: getDb().docs.filter((d) => d.blobKey).length });
-      setBring(true);
+      setBring(!movedCopy()); // cases already moved into one account are not ticked for the next person
     }
     if (cloudEnabled) void currentUser().then((u) => setSignedIn(u?.email ?? null));
   }, []);
@@ -85,9 +87,11 @@ export default function SignupPage() {
       chooseChamber(id);
       router.push('/app/');
     } catch (x) {
+      // The app opens with "copy them now?" (CloudGate), so go there; a message here would be gone before it is read.
+      if (step === 'upload' && unfinishedCopy()) return router.push('/app/');
       const m = friendlyError(x);
-      setErr(step === 'account' ? m : step === 'chamber' ? `Your account was created, but the chamber was not: ${m} Open the app to try again.` : `Chamber created, but this device’s cases were not copied: ${m}`);
-      if (step === 'upload') router.push('/app/');
+      setMade(step !== 'account');
+      setErr(step === 'account' ? m : step === 'chamber' ? `Your account was created, but the chamber was not: ${m} Open the app to try again.` : `Chamber created, but this device’s cases were not copied: ${m} They are still on this device: you see them again when you sign out.`);
       setBusy(false);
     }
   };
@@ -123,6 +127,7 @@ export default function SignupPage() {
               type="button"
               className={btn.ghost}
               onClick={async () => {
+                if (!okToSignOut()) return;
                 await signOut();
                 setSignedIn(null);
               }}
@@ -193,7 +198,7 @@ export default function SignupPage() {
               <span>
                 Bring this device&apos;s cases into your new account
                 <span className="block text-xs text-ink-soft">
-                  {mine.cases} case{mine.cases === 1 ? '' : 's'} with their clients, diary, fees and tasks{mine.files ? `, and ${mine.files} uploaded file${mine.files === 1 ? '' : 's'}` : ''}. Your copy on this device is kept as it is.
+                  {mine.cases} case{mine.cases === 1 ? '' : 's'} with their clients, diary, fees and tasks{mine.files ? `, and ${mine.files} uploaded file${mine.files === 1 ? '' : 's'}` : ''}. The copy on this device stays until you remove it, and opens without logging in.
                 </span>
               </span>
             </label>
@@ -218,9 +223,15 @@ export default function SignupPage() {
               {progress}
             </p>
           )}
-          <button type="submit" disabled={busy} className={`${btn.primary} w-full py-2.5`}>
-            {busy ? COPY[plan].busy : COPY[plan].button}
-          </button>
+          {made ? (
+            <Link href="/app/" className={`${btn.primary} w-full py-2.5`}>
+              Open the app
+            </Link>
+          ) : (
+            <button type="submit" disabled={busy} className={`${btn.primary} w-full py-2.5`}>
+              {busy ? COPY[plan].busy : COPY[plan].button}
+            </button>
+          )}
         </form>
       )}
     </AuthCard>

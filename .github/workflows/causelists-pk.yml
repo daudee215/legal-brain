@@ -9,10 +9,14 @@ name: Cause lists (Pakistan runner)
 
 on:
   workflow_dispatch:
+  # GitHub starts these 5 to 6½ hours late (measured 22–26 Dec 2026), so the evening and the morning each have a slot that
+  # is on time when GitHub is late, and one that is on time when it is not.
   schedule:
-    - cron: '0 13 * * *' # 18:00 PKT
-    - cron: '0 16 * * *' # 21:00 PKT
-    - cron: '30 1 * * 1-5' # 06:30 PKT
+    - cron: '37 8 * * *' # 13:37 PKT, in practice about 19:30
+    - cron: '0 13 * * *' # 18:00 PKT, in practice after midnight
+    - cron: '0 16 * * *' # 21:00 PKT, in practice about 02:00
+    - cron: '37 19 * * 0-4' # 00:37 PKT Mon–Fri, in practice about 06:30
+    - cron: '30 1 * * 1-5' # 06:30 PKT, in practice about 12:30
 
 permissions:
   contents: read
@@ -25,7 +29,9 @@ jobs:
   fetch:
     if: github.event_name == 'workflow_dispatch' || vars.PK_RUNNER == 'on'
     runs-on: [self-hosted, pakistan]
-    timeout-minutes: 20
+    # Setting up takes up to 17 minutes on this PC (25 Dec 2026) and a day when the courts answer slowly up to 25 more. A run
+    # that is stopped here uploads nothing.
+    timeout-minutes: 45
     # The Windows PC runner blocks PowerShell scripts (execution policy); cmd works there and on any machine.
     defaults:
       run:

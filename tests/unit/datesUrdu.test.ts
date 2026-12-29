@@ -10,7 +10,9 @@ describe('dates in Urdu', () => {
 
   it('screen dates follow the app language; documents and messages stay English', () => {
     setScreenDateLang('ur');
-    expect(formatDate('2026-05-03')).toBe('3 مئی 2026');
+    // An invisible right-to-left mark keeps the day beside its month when the date follows English text.
+    expect(formatDate('2026-05-03')).toBe('\u200F3 مئی 2026');
+    expect(formatPkIn('2026-05-03', 'ur')).toBe('3 مئی 2026');
     expect(formatPk('2026-05-03')).toBe('3 May 2026');
     setScreenDateLang('en');
     expect(formatDate('2026-05-03')).toBe('3 May 2026');

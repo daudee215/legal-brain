@@ -21,6 +21,14 @@ export const FEES = {
   },
   'fee.rateIct': { en: 'Slab scale of the federal Schedule I, at most Rs 3,000', ur: 'وفاقی شیڈول اول کی سلیب شرح، زیادہ سے زیادہ 3,000 روپے' },
   'fee.cappedIct': { en: 'The Rs 3,000 maximum applies.', ur: '3,000 روپے کی حد لاگو ہے۔' },
+  'fee.s35aMore': {
+    en: 'Section 35A of the Act makes the fee 15% more on a suit above Rs 15,000. That is not added here: ask the filing office how it is applied before you pay.',
+    ur: 'ایکٹ کی دفعہ 35-اے کے تحت 15,000 روپے سے زیادہ مالیت کے دعوے کی فیس 15 فیصد زیادہ ہے۔ یہ یہاں شامل نہیں: ادائیگی سے پہلے دفتر سے پوچھ لیں کہ یہ کیسے لگتی ہے۔',
+  },
+  'fee.s35aLess': {
+    en: 'Section 35A of the Act makes the fee 15% less on a suit above Rs 2,000 and up to Rs 15,000. That is not taken off here: ask the filing office how it is applied before you pay.',
+    ur: 'ایکٹ کی دفعہ 35-اے کے تحت 2,000 روپے سے زیادہ اور 15,000 روپے تک مالیت کے دعوے کی فیس 15 فیصد کم ہے۔ یہ یہاں منہا نہیں کی گئی: ادائیگی سے پہلے دفتر سے پوچھ لیں کہ یہ کیسے لگتی ہے۔',
+  },
   'fee.sourceIct': {
     en: 'From the Court Fees Act, 1870, Schedule I, as published by Pakistan Code (the federal text, which applies in Islamabad), checked {date}. Check the current schedule before filing.',
     ur: 'کورٹ فیس ایکٹ 1870، شیڈول اول سے، جیسا کہ پاکستان کوڈ نے شائع کیا (وفاقی متن، جو اسلام آباد میں نافذ ہے)، تاریخِ جانچ {date}۔ دائر کرنے سے پہلے موجودہ شیڈول دیکھ لیں۔',

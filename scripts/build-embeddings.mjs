@@ -11,7 +11,6 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSy
 import { join, resolve } from 'node:path';
 import vm from 'node:vm';
 import ts from 'typescript';
-import { env, pipeline } from '@huggingface/transformers';
 import { CACHE_DIR, MODEL, PUBLIC_MODEL_DIR } from './search-model.mjs';
 import { decodeVectorSet, dequantize, encodeVectorSet } from '../src/lib/semantic/vectors.ts';
 
@@ -66,14 +65,14 @@ function statuteTexts() {
   return out.sort((a, b) => (a.id < b.id ? -1 : 1));
 }
 
-/** The summarised statutes in src/data/library.ts (type-stripped and run in a sandbox; only `statutes` is read). */
-function sectionTexts() {
+/** The summarised statutes in src/data/library.ts (type-stripped and run in a sandbox; only `statutes` is read, so whatever it imports may be empty). */
+export function sectionTexts() {
   const src = readFileSync('src/data/library.ts', 'utf8');
   const js = ts.transpileModule(src, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  const module = { exports: {} };
-  vm.runInNewContext(js, { module, exports: module.exports, require: () => ({ courts: [] }) });
+  const mod = { exports: {} };
+  vm.runInNewContext(js, { module: mod, exports: mod.exports, require: () => new Proxy({}, { get: () => [] }) });
   const out = [];
-  for (const st of module.exports.statutes) {
+  for (const st of mod.exports.statutes) {
     for (const sec of st.sections) {
       out.push({ id: `${st.id}#${sec.no}`, text: `${st.title}, ${st.year}. Section ${sec.no}: ${sec.heading}. ${clean(sec.text)}` });
     }
@@ -101,6 +100,7 @@ async function main() {
     console.error('The model is not downloaded yet: run `node scripts/fetch-search-model.mjs` first.');
     process.exit(1);
   }
+  const { env, pipeline } = await import('@huggingface/transformers');
   env.allowRemoteModels = false;
   env.localModelPath = `${resolve(CACHE_DIR)}/`;
   const extractor = await pipeline('feature-extraction', MODEL.id, { dtype: MODEL.dtype });
@@ -156,4 +156,4 @@ async function main() {
   console.log(`Smart search index written to ${OUT}:`, Object.entries(metaSets).map(([k, v]) => `${k} ${v.count} (${(v.bytes / 1e6).toFixed(2)} MB)`).join(', '));
 }
 
-main();
+if (process.argv[1]?.endsWith('build-embeddings.mjs')) main();

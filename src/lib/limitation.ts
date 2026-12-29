@@ -22,16 +22,21 @@ export interface Remedy {
   basis: string;
   /** When the period starts to run (column 3 of the First Schedule). */
   from: string;
-  /** Time spent getting certified copies is excluded (s.12(2), appeals, revisions and reviews). */
+  /** Time spent getting certified copies is excluded (s.12(2), appeals, revisions and reviews; s.12(4), setting aside an award). */
   copies: boolean;
+  /** A warning shown with the remedy and on its open countdowns: which cases it is not for. The text is `lim.warn.<warn>`. */
+  warn?: string;
 }
 
 /**
  * Our reading of the Limitation Act, 1908, First Schedule (official Pakistan Code text, read page by page) — an
  * advocate must check each period before relying on it. Left out on purpose: periods that differ by province
  * (money lent: the Punjab Loans Limitation Act, 1904), execution (s.48 CPC
- * and the omitted Art. 182), and periods courts read in different ways (dower, inheritance, mortgages). The one
- * provincial period kept, pre-emption in Punjab, is named as such.
+ * and the omitted Art. 182), and periods courts read in different ways (dower, inheritance, mortgages). The two
+ * provincial periods kept, pre-emption and consumer appeals in Punjab, are named as such.
+ * A special law's own period applies in place of the schedule's, with s.12 unless that law excludes it (s.29(2)). Only
+ * four special courts are listed; the general appeals carry a warning that there are others.
+ * Saved countdowns keep the remedy's id, so an id is never removed or given another meaning.
  */
 export const REMEDIES: Remedy[] = [
   {
@@ -46,11 +51,12 @@ export const REMEDIES: Remedy[] = [
   {
     id: 'appeal-hc-decree',
     kind: 'appeal',
-    label: 'Civil appeal from decree to High Court',
+    label: 'Civil appeal from decree to High Court under the CPC (not Banking or Consumer Court)',
     days: 90,
     basis: 'Limitation Act 1908, Art. 156',
     from: 'The date of the decree or order appealed from',
     copies: true,
+    warn: 'civilAppeal',
   },
   {
     id: 'civil-revision',
@@ -73,10 +79,64 @@ export const REMEDIES: Remedy[] = [
   {
     id: 'crim-appeal-hc',
     kind: 'appeal',
-    label: 'Criminal appeal to High Court against conviction',
+    // Art. 155: "Under the same Code to a High Court, except in the cases provided for by article 150 and article 157. Sixty days"
+    label: 'Criminal appeal to High Court against conviction under the CrPC (not a death sentence or a special court)',
     days: 60,
     basis: 'Limitation Act 1908, Art. 155',
     from: 'The date of the sentence or order appealed from',
+    copies: true,
+    warn: 'conviction',
+  },
+  {
+    id: 'crim-appeal-death',
+    kind: 'appeal',
+    // Art. 150: "from a sentence of death passed by a Court of Session … [Thirty days] .. The date of the sentence." (lhc-20201228, a 2020
+    // Lahore judgment, prints the older "Seven days", hence the warning.)
+    label: 'Criminal appeal to High Court against a death sentence by a Court of Session',
+    days: 30,
+    basis: 'Limitation Act 1908, Art. 150',
+    from: 'The date of the sentence',
+    copies: true,
+    warn: 'death',
+  },
+  {
+    id: 'appeal-ata-conviction',
+    kind: 'appeal',
+    // S. 25(3): "by a person sentenced by [an Anti-terrorism Court] to [a High Court] within [fifteen] days of the passing of the sentence."
+    label: 'Appeal to High Court by a person sentenced by an Anti-Terrorism Court',
+    days: 15,
+    basis: 'Anti-Terrorism Act 1997, s.25(3)',
+    from: 'The date of the sentence',
+    copies: true,
+  },
+  {
+    id: 'appeal-nab-court',
+    kind: 'appeal',
+    // S. 32(a): "within [thirty] days of the final Judgement and order of the [*] Court prefer an appeal to the High Court"
+    label: 'Appeal to High Court from an Accountability Court (NAB)',
+    days: 30,
+    basis: 'National Accountability Ordinance 1999, s.32(a)',
+    from: 'The date of the final judgment and order',
+    copies: true,
+  },
+  {
+    id: 'appeal-banking-court',
+    kind: 'appeal',
+    // S. 22(1): "within thirty days of such judgment, decree, sentence or final order prefer an appeal to the High Court."
+    label: 'Appeal to High Court from a Banking Court',
+    days: 30,
+    basis: 'Financial Institutions (Recovery of Finances) Ordinance 2001, s.22(1)',
+    from: 'The date of the judgment, decree, sentence or final order',
+    copies: true,
+  },
+  {
+    id: 'appeal-consumer-court-punjab',
+    kind: 'appeal',
+    // S. 33: "any final order of the Consumer Court may file an appeal in the Lahore High Court within 30 days of such order."
+    label: 'Appeal to Lahore High Court from a Consumer Court (Punjab)',
+    days: 30,
+    basis: 'Punjab Consumer Protection Act 2005, s.33',
+    from: 'The date of the final order',
     copies: true,
   },
   {
@@ -96,6 +156,8 @@ export const REMEDIES: Remedy[] = [
     basis: 'S. 417(2), (3) CrPC',
     from: 'The date of the order of acquittal',
     copies: true,
+    // Anti-Terrorism Act 1997, s.25(4B): on special leave, "the complainant may within thirty days present such an appeal to the High Court."
+    warn: 'acquittalComplaint',
   },
   {
     id: 'acquittal-appeal-government',
@@ -106,15 +168,22 @@ export const REMEDIES: Remedy[] = [
     basis: 'S. 417(1) CrPC; Limitation Act 1908, Art. 157',
     from: 'The date of the order appealed from',
     copies: true,
+    // Anti-Terrorism Act 1997, s.25(4): "file an appeal against an order of acquittal … within [thirty] days of such order."
+    // National Accountability Ordinance 1999, s.32(a): the Prosecutor General has "[thirty] days of the final Judgement and order".
+    warn: 'acquittal',
   },
   {
     id: 'cpla-sc',
     kind: 'appeal',
-    label: 'Petition for leave to appeal to Supreme Court',
+    // Art. 185(3), proviso: "no appeal shall lie to the Supreme Court in cases to which clause (1) of Article 175F applies." That clause
+    // sends Art. 199 judgments (by leave) and certified constitutional questions to the Federal Constitutional Court. The 60 days are from the
+    // 1980 Rules, since replaced by the Supreme Court Rules, 2025 (phc-3250378100433383284): a lawyer has yet to confirm the period.
+    label: 'Petition for leave to appeal to Supreme Court (not writ petitions or other Federal Constitutional Court matters)',
     days: 60,
-    basis: 'Art. 185(3) Constitution / SC Rules 1980',
+    basis: 'Art. 185(3) Constitution; Supreme Court Rules',
     from: 'The date of the judgment or order',
     copies: true,
+    warn: 'cpla',
   },
   {
     id: 'appeal-hc-original',
@@ -128,9 +197,32 @@ export const REMEDIES: Remedy[] = [
   {
     id: 'review',
     kind: 'appeal',
-    label: 'Review of judgment',
+    // Art. 173: "For a review of judgment except in the cases provided for by article 161 and article 162. Ninety days"
+    label: 'Review of judgment (not a High Court writ or original order, small causes or the Supreme Court)',
     days: 90,
     basis: 'Limitation Act 1908, Art. 173',
+    from: 'The date of the decree or order',
+    copies: true,
+    warn: 'review',
+  },
+  {
+    id: 'review-hc-original',
+    kind: 'appeal',
+    // Art. 162: "For a review of judgment by [a High Court] in the exercise of its original jurisdiction. Twenty days .. The date of the
+    // decree or order." A writ order counts as one (PLD 2013 Lahore 257; lhc-20123361, shc-222249, phc-15146589851807167569).
+    label: 'Review of a High Court order in a writ petition (Art. 199) or other original matter',
+    days: 20,
+    basis: 'Limitation Act 1908, Art. 162',
+    from: 'The date of the decree or order',
+    copies: true,
+  },
+  {
+    id: 'review-small-causes',
+    kind: 'appeal',
+    // Art. 161: "For a review of judgment by a … Court of Small Causes … [Fifteen days] The date of the decree or order."
+    label: 'Review of judgment by a Court of Small Causes',
+    days: 15,
+    basis: 'Limitation Act 1908, Art. 161',
     from: 'The date of the decree or order',
     copies: true,
   },
@@ -186,7 +278,8 @@ export const REMEDIES: Remedy[] = [
     days: 30,
     basis: 'Limitation Act 1908, Art. 158',
     from: 'The date of service of the notice of filing of the award',
-    copies: false,
+    // S. 12(4): "for an application to set aside an award, the time requisite for obtaining a copy of the award shall be excluded."
+    copies: true,
   },
   {
     id: 'suit-specific-performance',
@@ -471,6 +564,11 @@ export const REMEDIES: Remedy[] = [
     copies: false,
   },
 ];
+
+/** The period runs from something other than an order or decree: a death, service of a summons, a breach. */
+export function startsOutsideOrder(r: Pick<Remedy, 'from'>): boolean {
+  return !/\b(order|decree|judgment|decision|sentence|acquittal|dismissal)\b/i.test(r.from);
+}
 
 /** "90 days", "6 months", "3 years". */
 export function periodLabel(r: Pick<Remedy, 'days' | 'months' | 'years'>): string {

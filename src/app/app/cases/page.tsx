@@ -12,10 +12,11 @@ import { btn, DataTable, EmptyState, inputCls, PageHeader, StatusBadge } from '.
 import { Loading } from '../../../components/ui/Loading';
 import { LockBadge } from '../../../components/ui/Privacy';
 import { useToast } from '../../../components/ui/Toast';
-import { formatDate } from '../../../lib/dates';
+import { formatDate, pktDateKey, todayKey } from '../../../lib/dates';
 import { useLang } from '../../../lib/i18n';
 import { CourtOptions } from '../../../components/cases/CourtOptions';
 import { numberOldCases, updateCase } from '../../../lib/mutations';
+import { isClosed } from '../../../lib/nextHearing';
 import { can } from '../../../lib/permissions';
 import { listCases, listClients, listCourts, listMembers, type CaseFilter } from '../../../lib/repo';
 import { getDb } from '../../../lib/store';
@@ -23,6 +24,9 @@ import { getDb } from '../../../lib/store';
 const listCasesNow = (id: string) => getDb().cases.find((c) => c.id === id)?.fileNo;
 import { useData } from '../../../lib/useData';
 import { CASE_CATEGORIES, CASE_STATUSES, type Case, type CaseCategory, type CaseStatus } from '../../../types';
+
+/** Rows drawn at first, and added by each "Show more": thousands at once make the page and the search box freeze. */
+const ROWS = 100;
 
 function Tabs() {
   const { t } = useLang();
@@ -67,7 +71,20 @@ function CasesInner() {
     setF((prev) => ({ ...prev, q: urlQ }));
   }, [urlQ]);
 
-  const data = useData(async () => ({ rows: await listCases(f), courts: await listCourts(), clients: await listClients(), members: await listMembers() }), [f.q, f.status, f.category, f.courtId]);
+  const [most, setMost] = useState(ROWS);
+  useEffect(() => setMost(ROWS), [f]);
+
+  const data = useData(async () => {
+    const [courts, clients] = [await listCourts(), await listClients()];
+    return {
+      rows: await listCases(f),
+      courts,
+      clients,
+      members: await listMembers(),
+      courtName: new Map(courts.map((x) => [x.id, x.shortName])),
+      clientName: new Map(clients.map((x) => [x.id, x.name])),
+    };
+  }, [f.q, f.status, f.category, f.courtId]);
 
   return (
     <>
@@ -152,13 +169,17 @@ function CasesInner() {
           clients={data.clients}
           canEdit={can(role, 'cases.edit')}
           onMove={(c, to) => {
+            const status = t(`status.${to}`, undefined, to);
+            // Closing a case takes its next hearing off, so a card dropped by mistake is asked about first.
+            const waiting = isClosed({ status: to }) && !isClosed(c) && !!c.nextHearing && pktDateKey(c.nextHearing) >= todayKey();
+            if (waiting && !window.confirm(t('cases.closeAsk', { title: c.title, date: formatDate(c.nextHearing!), to: status }))) return false;
             updateCase(c.id, { status: to });
-            toast.show(t('cases.moved', { title: c.title, to: t(`status.${to}`, undefined, to) }));
+            toast.show(t('cases.moved', { title: c.title, to: status }));
           }}
         />
       ) : (
         <DataTable
-          rows={data.rows}
+          rows={data.rows.slice(0, most)}
           rowKey={(c) => c.id}
           empty={<EmptyState title={t('cases.none')} body={t('cases.noneBody')} />}
           columns={[
@@ -178,12 +199,12 @@ function CasesInner() {
                   <Link href={`/app/case/?id=${c.id}`} className="font-medium hover:text-bronze">
                     {c.title}
                   </Link>
-                  <p className="text-xs text-ink-soft">{data.clients.find((x) => x.id === c.clientId)?.name}</p>
+                  <p className="text-xs text-ink-soft">{data.clientName.get(c.clientId)}</p>
                 </div>
               ),
             },
             { header: t('cases.category'), cell: (c) => t(`cat.${c.category}`, undefined, c.category) },
-            { header: t('cases.court'), cell: (c) => data.courts.find((x) => x.id === c.courtId)?.shortName },
+            { header: t('cases.court'), cell: (c) => data.courtName.get(c.courtId) },
             { header: t('cases.next'), cell: (c) => <span className="whitespace-nowrap">{c.nextHearing ? formatDate(c.nextHearing) : '—'}</span> },
             {
               header: t('cases.status'),
@@ -215,6 +236,14 @@ function CasesInner() {
           ]}
         />
       )}
+      {data && view === 'table' && data.rows.length > most && (
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-3 text-sm text-ink-soft">
+          <span>{t('cases.showing', { n: most, total: data.rows.length })}</span>
+          <button type="button" className={btn.ghost} onClick={() => setMost(most + ROWS)}>
+            {t('cases.showMore')}
+          </button>
+        </div>
+      )}
       {editing && data && (
         <CaseFormModal
           initial={editing}
@@ -222,9 +251,9 @@ function CasesInner() {
           clients={data.clients}
           members={data.members}
           onClose={() => setEditing(null)}
-          onSaved={(c) => {
+          onSaved={(c, reopened) => {
             setEditing(null);
-            toast.show(t('edit.case.saved', { title: c.title }, `Saved changes to “${c.title}”`));
+            toast.show(t(reopened ? 'edit.case.reopened' : 'edit.case.saved', { title: c.title }, `Saved changes to “${c.title}”`));
           }}
         />
       )}

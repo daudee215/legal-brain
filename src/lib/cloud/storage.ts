@@ -8,22 +8,27 @@
  * - This device's IndexedDB (lib/files.ts) stays the cache: a file is read from it first, and a file
  *   downloaded from the chamber is put there under its synced `blobKey`.
  * - An upload that fails (offline, server trouble) is never lost: the bytes stay on this device, the
- *   document is queued in `lb.files.pending.v1` and retried when the connection returns or the app opens.
+ *   document is queued in `lb.files.pending.v1` and retried after growing waits, when the connection returns,
+ *   when the app is looked at again and when it opens. One the server refuses is tried again only when asked.
+ * - A queue entry says whose file it is. Another person using this browser never drops it; signing out keeps
+ *   the bytes of every queued file (lib/cloud/forgetOnSignOut.ts).
+ * - Deleting a document removes its file from the server only once the deletion itself has been saved there and
+ *   the document did not come back (a colleague was editing it).
  * - "new" and "mine" (this device only) modes never touch the server.
  *
  * Talks to storage only through the small `LocalFiles` / `RemoteFiles` interfaces so tests can inject fakes.
  */
 import type { DocFile } from '../../types';
 import { deleteFile as idbDelete, getFile as idbGet, putFileAt as idbPut } from '../files';
-import { getDb, getMode, privatePart, subscribe, updateDb } from '../store';
-import { friendlyError, supabase, supabaseKey, supabaseUrl } from './client';
+import { DOCS } from '../i18n-docs';
+import { privateStatus, subscribePrivate } from '../privateData';
+import { getDb, getMode, privatePart, privateReady, subscribe, updateDb } from '../store';
+import { friendlyError, storedLogin, supabase, supabaseKey, supabaseUrl } from './client';
+import { getSyncStatus, subscribeSync } from './sync';
 
 export const BUCKET = 'chamber-files';
 /** Per-file limit set on the bucket (supabase/storage.sql). */
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;
-/** Supabase free plan: 1 GB of file storage for the whole project. */
-export const PLAN_BYTES = 1024 * 1024 * 1024;
-export const WARN_BYTES = 900 * 1024 * 1024;
 
 export interface LocalFiles {
   get(key: string): Promise<Blob | undefined>;
@@ -40,14 +45,30 @@ export interface RemoteFiles {
 
 const idbLocal: LocalFiles = { get: idbGet, put: idbPut, remove: idbDelete };
 
-function storageError(e: unknown): Error {
+/** A sentence in the language chosen in the app. These messages are shown as they are, by pages and components alike. */
+function say(key: keyof typeof DOCS, vars: Record<string, string> = {}): string {
+  let lang: 'en' | 'ur' = 'en';
+  try {
+    if (window.localStorage.getItem('lb.lang') === 'ur') lang = 'ur';
+  } catch {
+    /* storage unavailable */
+  }
+  return Object.entries(vars).reduce((s, [k, v]) => s.split(`{${k}}`).join(v), DOCS[key][lang] as string);
+}
+
+/** `refused`: the server looked at it and said no, so trying the same again will not help. */
+type StorageProblem = Error & { notFound?: boolean; denied?: boolean; refused?: boolean };
+/** Each problem the app can explain has a sentence in English and Urdu (docs.err.* in lib/i18n-docs.ts). */
+function storageError(e: unknown): StorageProblem {
   const err = e as { message?: string; statusCode?: string | number; status?: number };
   const m = err?.message ?? String(e);
-  const code = Number(err?.statusCode ?? err?.status ?? 0);
-  if (code === 413 || /maximum allowed size|Payload too large|too large/i.test(m)) return new Error('This file is larger than the 25 MB the chamber storage accepts.');
-  if (code === 404 || /not found/i.test(m)) return Object.assign(new Error('This file is no longer on the chamber server.'), { notFound: true });
-  if (code === 403 || /row-level security|Unauthorized|permission/i.test(m)) return new Error('You do not have access to this file.');
-  return new Error(friendlyError(e));
+  const code = Number(err?.statusCode) || Number(err?.status) || 0;
+  if (/\bjwt\b|"exp" claim/i.test(m)) return new Error(say('docs.err.login')); // the login is being renewed
+  if (code === 413 || /maximum allowed size|Payload too large|too large/i.test(m)) return Object.assign(new Error(say('docs.err.tooBig')), { refused: true });
+  if (code === 404 || /not found/i.test(m)) return Object.assign(new Error(say('docs.err.gone')), { notFound: true });
+  if (code === 402 || /quota/i.test(m)) return Object.assign(new Error(say('docs.err.full')), { refused: true });
+  if (code === 403 || /row-level security|Unauthorized|permission/i.test(m)) return Object.assign(new Error(say('docs.err.denied')), { denied: true, refused: true });
+  return Object.assign(new Error(friendlyError(e)), { refused: code >= 400 && code < 500 && ![401, 408, 409, 423, 429].includes(code) });
 }
 
 /** Supabase Storage. Uploads go through XHR so we can show real progress; the rest through supabase-js. */
@@ -63,9 +84,9 @@ export function supabaseFiles(): RemoteFiles {
         onProgress?.(1);
         return;
       }
-      const { data } = await sb.auth.getSession();
+      const { data, error } = await sb.auth.getSession();
       const token = data.session?.access_token;
-      if (!token) throw new Error('Please log in again.');
+      if (!token) throw error ?? new Error('Please log in again.');
       const url = `${supabaseUrl}/storage/v1/object/${BUCKET}/${path.split('/').map(encodeURIComponent).join('/')}`;
       await new Promise<void>((resolve, reject) => {
         const xhr = new XMLHttpRequest();
@@ -75,7 +96,19 @@ export function supabaseFiles(): RemoteFiles {
         xhr.setRequestHeader('x-upsert', 'true');
         xhr.setRequestHeader('cache-control', 'max-age=3600');
         xhr.setRequestHeader('content-type', contentType);
+        // A big file on a slow line may take long, but one that stands still would hold up every file after it.
+        let still: ReturnType<typeof setTimeout>;
+        const moving = () => {
+          clearTimeout(still);
+          still = setTimeout(() => {
+            reject(new TypeError('Failed to fetch (timeout)'));
+            xhr.abort();
+          }, 60_000);
+        };
+        moving();
+        xhr.onloadend = () => clearTimeout(still);
         xhr.upload.onprogress = (e) => {
+          moving();
           if (e.lengthComputable && e.total) onProgress?.(e.loaded / e.total);
         };
         xhr.onload = () => {
@@ -89,10 +122,9 @@ export function supabaseFiles(): RemoteFiles {
           } catch {
             /* not JSON */
           }
-          reject(storageError({ message: body.message ?? body.error ?? `Upload failed (${xhr.status})`, statusCode: body.statusCode ?? xhr.status }));
+          reject(Object.assign(new Error(body.message ?? body.error ?? `Upload failed (${xhr.status})`), { statusCode: body.statusCode, status: xhr.status }));
         };
         xhr.onerror = () => reject(new TypeError('Failed to fetch'));
-        xhr.ontimeout = () => reject(new TypeError('Failed to fetch (timeout)'));
         xhr.send(blob);
       });
     },
@@ -173,7 +205,7 @@ export function formatBytes(n: number): string {
 /** A friendly sentence when a file is too big for the chamber storage, else null. Only applies in cloud mode. */
 export function tooBigMessage(file: { name: string; size: number }): string | null {
   if (!cloudChamberId() || file.size <= MAX_FILE_BYTES) return null;
-  return `“${file.name}” is ${formatBytes(file.size)} — shared chamber files can be up to 25 MB each. Compress or split the PDF (or scan at a lower resolution) and upload it again.`;
+  return say('docs.err.over', { name: file.name, size: formatBytes(file.size) });
 }
 
 /** Bytes this chamber's uploaded files take on the server. */
@@ -183,7 +215,13 @@ export function storageUsed(docs: DocFile[]): number {
 
 // ── Pending queue (survives reloads) ─────────────────────────────────────────
 const PENDING = 'lb.files.pending.v1';
-export type PendingOp = { op: 'upload'; chamberId: string; docId: string } | { op: 'delete'; chamberId: string; path: string };
+/**
+ * `userId` is whose it is, `blobKey` where the bytes are on this device and `private` that only its owner may send it;
+ * entries from before Dec 2026 have none of these.
+ */
+export type PendingOp =
+  | { op: 'upload'; chamberId: string; docId: string; userId?: string; blobKey?: string; private?: boolean }
+  | { op: 'delete'; chamberId: string; path: string; userId?: string };
 
 function readQueue(): PendingOp[] {
   try {
@@ -207,7 +245,9 @@ const sameOp = (a: PendingOp, b: PendingOp) =>
   a.op === b.op && a.chamberId === b.chamberId && (a.op === 'upload' ? a.docId === (b as typeof a).docId : a.path === (b as typeof a).path);
 function enqueue(op: PendingOp) {
   const q = readQueue();
-  if (!q.some((x) => sameOp(x, op))) writeQueue([...q, op]);
+  const had = q.find((x) => sameOp(x, op));
+  if (!had) writeQueue([...q, op]);
+  else if (!had.userId || had.userId === op.userId) writeQueue(q.map((x) => (x === had ? op : x))); // an old entry lacks some of this
 }
 function dequeue(op: PendingOp) {
   writeQueue(readQueue().filter((x) => !sameOp(x, op)));
@@ -215,10 +255,24 @@ function dequeue(op: PendingOp) {
 export function pendingOps(): PendingOp[] {
   return readQueue();
 }
+/** Some file of the chamber on screen is still on its way to the server (one it refused will never get there). */
+export function filesWaiting(): boolean {
+  const id = cloudChamberId();
+  const refused = (docId: string) => {
+    const l = live.get(docId);
+    return l?.state === 'failed' && !!l.refused;
+  };
+  return readQueue().some((o) => o.op === 'upload' && o.chamberId === id && !refused(o.docId) && getDb().docs.some((d) => d.id === o.docId && !d.storagePath));
+}
+/** Forget everything queued for one person (their account was deleted). */
+export function dropPendingOf(userId: string) {
+  writeQueue(readQueue().filter((o) => o.userId !== userId));
+}
 
 // ── Upload state (for badges and progress) ───────────────────────────────────
-export type UploadState = { state: 'uploading'; progress: number } | { state: 'pending'; error: string };
-const live = new Map<string, { state: 'uploading'; progress: number } | { state: 'failed'; error: string }>();
+/** `refused`: the server said no, so it is tried again only when the person asks (`retryUpload`). */
+export type UploadState = { state: 'uploading'; progress: number } | { state: 'pending'; error: string; refused?: boolean };
+const live = new Map<string, { state: 'uploading'; progress: number } | { state: 'failed'; error: string; refused?: boolean }>();
 const listeners = new Set<() => void>();
 let version = 0;
 function emit() {
@@ -241,7 +295,8 @@ export function uploadState(doc: Pick<DocFile, 'id' | 'storagePath'>): UploadSta
   if (l?.state === 'uploading') return l;
   const chamberId = cloudChamberId();
   if (!chamberId || doc.storagePath) return null;
-  if (readQueue().some((o) => o.op === 'upload' && o.chamberId === chamberId && o.docId === doc.id)) return { state: 'pending', error: l?.state === 'failed' ? l.error : '' };
+  if (readQueue().some((o) => o.op === 'upload' && o.chamberId === chamberId && o.docId === doc.id))
+    return { state: 'pending', error: l?.error ?? '', refused: !!l?.refused };
   return null;
 }
 
@@ -260,15 +315,26 @@ function recordUploaded(chamberId: string, docId: string, path: string, size: nu
   return true;
 }
 
+const uploadOf = (chamberId: string, doc: DocFile): PendingOp => ({
+  op: 'upload',
+  chamberId,
+  docId: doc.id,
+  userId: getDb().me.id,
+  blobKey: cacheKey(doc),
+  ...(isPrivateDoc(doc.id) && { private: true }),
+});
+
 async function uploadOne(chamberId: string, doc: DocFile, blob: Blob, onProgress?: (fraction: number) => void): Promise<boolean> {
-  const op: PendingOp = { op: 'upload', chamberId, docId: doc.id };
+  const op = uploadOf(chamberId, doc);
   enqueue(op); // before trying: a crash or closed tab mid-upload is retried next time
   const path = pathFor(chamberId, doc);
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    live.set(doc.id, { state: 'failed', error: 'Offline' });
+  const failed = (error: string, refused = false) => {
+    live.set(doc.id, { state: 'failed', error, refused });
     emit();
     return false;
-  }
+  };
+  if (blob.size > MAX_FILE_BYTES) return failed(say('docs.err.tooBig'), true); // brought from this device's own practice
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return failed(say('docs.err.offline'));
   live.set(doc.id, { state: 'uploading', progress: 0 });
   emit();
   try {
@@ -278,6 +344,7 @@ async function uploadOne(chamberId: string, doc: DocFile, blob: Blob, onProgress
       emit();
     });
     live.delete(doc.id);
+    retryWait = FIRST_WAIT;
     if (recordUploaded(chamberId, doc.id, path, blob.size)) dequeue(op);
     else if (cloudChamberId() === chamberId) {
       // Deleted while it was uploading: don't leave the object behind.
@@ -286,9 +353,13 @@ async function uploadOne(chamberId: string, doc: DocFile, blob: Blob, onProgress
     } else emit(); // signed out / switched chamber mid-upload: keep it queued for that chamber
     return true;
   } catch (e) {
-    live.set(doc.id, { state: 'failed', error: isNetworkError(e) ? 'Offline' : storageError(e).message });
-    emit();
-    return false;
+    if (isNetworkError(e)) {
+      retryLater();
+      return failed(say('docs.err.offline'));
+    }
+    const err = storageError(e);
+    if (!err.refused) retryLater();
+    return failed(err.denied ? say('docs.err.noUpload') : err.message, err.refused);
   }
 }
 
@@ -302,30 +373,90 @@ export async function shareDocument(doc: DocFile, blob: Blob, onProgress?: (frac
   return (await uploadOne(chamberId, doc, blob, onProgress)) ? 'uploaded' : 'pending';
 }
 
+// ── What may be done now ─────────────────────────────────────────────────────
+/** The server has this device's document list, and this device has the server's: what is not in it was deleted. */
+const sharedSettled = () => ['saved', 'off'].includes(getSyncStatus().status);
+const privateSettled = () => ['synced', 'off'].includes(privateStatus());
+/** This person's private documents are known, so one that is not among them is a shared one. */
+const privateKnown = () => privateReady() || privateStatus() === 'off';
+
+/** A document row naming the file of one of this person's private documents. Only a made-up one does: its bytes never go to the chamber. */
+function borrowsPrivate(doc: DocFile): boolean {
+  const same = (a?: string, b?: string) => !!a && a === b;
+  return !!privatePart()?.docs.some((d) => d.id !== doc.id && (same(d.blobKey, doc.blobKey) || same(d.storagePath, doc.storagePath)));
+}
+
+/** A queued deletion can go ahead: it is this person's, and the server no longer lists (or will never list) the document. */
+function deletable(op: PendingOp & { op: 'delete' }): boolean {
+  const owner = op.userId ?? /^users\/([^/]+)\//.exec(op.path)?.[1];
+  if (owner && owner !== getDb().me.id) return false; // waits for the person who deleted it
+  return sharedSettled() && (privateSettled() || !op.path.startsWith('users/'));
+}
+
+/** The chamber and person whose documents were checked by `queueForgotten` ('' until then). */
+let checked = '';
+const session = (chamberId: string) => `${chamberId}.${getDb().me.id}`;
+
+/**
+ * A document with no copy on the server whose bytes are here, and that nothing is waiting to send (an entry an older
+ * version dropped, or a file over 25 MB): queue it, so it is sent when it can be and signing out keeps it.
+ */
+async function queueForgotten(chamberId: string): Promise<void> {
+  if (!privateKnown()) return;
+  const who = session(chamberId);
+  for (const doc of getDb().docs) {
+    if (doc.storagePath || !doc.blobKey || borrowsPrivate(doc)) continue;
+    const op = uploadOf(chamberId, doc);
+    if (readQueue().some((x) => sameOp(x, op) && x.userId)) continue;
+    const bytes = await local().get(doc.blobKey).catch(() => undefined);
+    if (cloudChamberId() !== chamberId || session(chamberId) !== who) return;
+    if (bytes && !getDb().docs.find((d) => d.id === doc.id)?.storagePath) enqueue(op);
+  }
+  checked = who;
+}
+
 let retrying: Promise<void> | null = null;
 
 async function runPending(): Promise<void> {
   const chamberId = cloudChamberId();
   if (!chamberId) return;
+  const me = getDb().me.id;
+  await queueForgotten(chamberId);
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
   for (const op of readQueue()) {
-    if (op.chamberId !== chamberId || cloudChamberId() !== chamberId) continue;
+    if (cloudChamberId() !== chamberId || getDb().me.id !== me) return;
+    if (op.chamberId !== chamberId) continue;
     if (op.op === 'delete') {
+      if (!deletable(op)) continue;
+      if (getDb().docs.some((d) => d.storagePath === op.path)) {
+        dequeue(op); // the document came back (a colleague was working on it): it needs its file
+        continue;
+      }
       try {
         await remote().remove(op.path);
         dequeue(op);
       } catch (e) {
-        if (!isNetworkError(e)) dequeue(op); // permission etc.: retrying will not help
+        if (isNetworkError(e)) retryLater();
+        else dequeue(op); // permission etc.: retrying will not help
       }
       continue;
     }
+    if (op.private && op.userId !== me) continue; // another person's, whatever a shared row with its id says
     const doc = getDb().docs.find((d) => d.id === op.docId);
-    if (!doc || doc.storagePath) {
+    if (doc?.storagePath) {
       dequeue(op);
       continue;
     }
-    if (live.get(doc.id)?.state === 'uploading') continue; // first try still running
-    const blob = await local().get(cacheKey(doc));
+    if (!doc) {
+      // Another person's private file, or this person's that has not loaded yet, waits. Missing from the full list: deleted.
+      if (op.userId === me && sharedSettled() && privateSettled()) dequeue(op);
+      continue;
+    }
+    const l = live.get(doc.id);
+    if (l?.state === 'uploading' || l?.refused) continue; // first try still running, or it would be refused again
+    if (!op.blobKey && borrowsPrivate(doc)) continue;
+    const blob = await local().get(op.blobKey ?? cacheKey(doc)).catch(() => null);
+    if (blob === null) continue; // this device's storage did not answer: next time
     if (!blob) {
       dequeue(op); // bytes gone from this device: nothing left to send
       continue;
@@ -348,6 +479,8 @@ function misplaced(chamberId: string): { doc: DocFile; to: string }[] {
     // Only files in the chamber folder or this person's own folder are ever moved by this device.
     if (!inMine && !at.startsWith(`${chamberId}/`)) continue;
     const want = isPrivateDoc(doc.id);
+    // Out of the own folder only for the document the file was stored for, never because a shared row says so.
+    if (inMine && !want && (!privateKnown() || !at.startsWith(`${mine}${doc.id}-`) || borrowsPrivate(doc))) continue;
     if (want !== inMine) out.push({ doc, to: want ? privatePathFor(me, doc) : storagePathFor(chamberId, doc) });
   }
   return out;
@@ -380,10 +513,35 @@ async function relocateAll(chamberId: string): Promise<void> {
 /** Retry every queued upload/delete for the chamber this device is in now (one run at a time). */
 export function retryPending(): Promise<void> {
   // .finally, not try/finally inside: a run with nothing to await must not clear this before it is set.
-  retrying ??= runPending().finally(() => {
-    retrying = null;
-  });
+  retrying ??= runPending()
+    .catch((e) => console.warn('Could not finish the waiting uploads', e))
+    .finally(() => {
+      retrying = null;
+    });
   return retrying;
+}
+/** The same, but after the run under way, which may already have passed what was just added. */
+const runAfter = () => void Promise.resolve(retrying).then(retryPending);
+
+/** "Try again" on a file the server refused. */
+export function retryUpload(docId: string) {
+  live.delete(docId);
+  emit();
+  runAfter();
+}
+
+const FIRST_WAIT = 5000;
+const LONGEST_WAIT = 15 * 60_000; // a big file on mobile data must not be sent over and over
+let retryWait = FIRST_WAIT;
+let retryTimer: ReturnType<typeof setTimeout> | null = null;
+/** Something failed that may work later although the browser still says it is online: try again after a while. */
+function retryLater() {
+  if (!stopWatch || retryTimer) return;
+  retryTimer = setTimeout(() => {
+    retryTimer = null;
+    runAfter();
+  }, retryWait);
+  retryWait = Math.min(retryWait * 2, LONGEST_WAIT);
 }
 
 /**
@@ -399,7 +557,7 @@ export async function getBlob(doc: DocFile): Promise<{ blob: Blob; remote: boole
   try {
     blob = await remote().download(doc.storagePath);
   } catch (e) {
-    throw isNetworkError(e) ? new Error('No internet connection — this file is not on this device yet. Try again when you are online.') : storageError(e);
+    throw isNetworkError(e) ? new Error(say('docs.err.offlineOpen')) : storageError(e);
   }
   if (!blob.type && doc.mime) blob = new Blob([blob], { type: doc.mime });
   await local()
@@ -408,20 +566,18 @@ export async function getBlob(doc: DocFile): Promise<{ blob: Blob; remote: boole
   return { blob, remote: true };
 }
 
-/** In a cloud chamber, remove a deleted document's object from the server (queued if offline). */
-export async function removeShared(doc: DocFile): Promise<void> {
+/**
+ * In a cloud chamber, remove a deleted document's object from the server. It waits in the queue until the deletion
+ * itself has been saved: until then a colleague's edit can bring the document back, and it must still have its file.
+ */
+export function removeShared(doc: DocFile): void {
   const chamberId = cloudChamberId();
   if (!chamberId) return;
   dequeue({ op: 'upload', chamberId, docId: doc.id });
   live.delete(doc.id);
   if (!doc.storagePath) return;
-  try {
-    await remote().remove(doc.storagePath);
-  } catch (e) {
-    if ((e as { notFound?: boolean }).notFound) return;
-    if (isNetworkError(e)) enqueue({ op: 'delete', chamberId, path: doc.storagePath });
-    else console.warn('Could not remove the shared file', doc.storagePath, e);
-  }
+  enqueue({ op: 'delete', chamberId, path: doc.storagePath, userId: getDb().me.id });
+  runAfter();
 }
 
 export interface BringResult {
@@ -450,6 +606,7 @@ export function bringSummary(r: BringResult): string {
 export async function uploadLocalFiles(chamberId: string, docs: DocFile[], onProgress?: (p: { done: number; total: number; name: string }) => void): Promise<BringResult> {
   const withBytes = docs.filter((d) => d.blobKey);
   const res: BringResult = { total: withBytes.length, uploaded: 0, pending: 0, tooBig: [], paths: {} };
+  const keep = (doc: DocFile) => enqueue({ op: 'upload', chamberId, docId: doc.id, userId: storedLogin()?.id, blobKey: cacheKey(doc) });
   let done = 0;
   for (const doc of withBytes) {
     onProgress?.({ done, total: withBytes.length, name: doc.name });
@@ -460,6 +617,7 @@ export async function uploadLocalFiles(chamberId: string, docs: DocFile[], onPro
       res.total--; // listed, but its bytes are not on this device
     } else if (blob.size > MAX_FILE_BYTES) {
       res.tooBig.push(doc.name);
+      keep(doc); // never sent, but signing out must not delete the only copy
     } else {
       const path = storagePathFor(chamberId, doc);
       try {
@@ -467,7 +625,7 @@ export async function uploadLocalFiles(chamberId: string, docs: DocFile[], onPro
         res.paths[doc.id] = { storagePath: path, size: blob.size };
         res.uploaded++;
       } catch {
-        enqueue({ op: 'upload', chamberId, docId: doc.id });
+        keep(doc);
         res.pending++;
       }
     }
@@ -479,26 +637,50 @@ export async function uploadLocalFiles(chamberId: string, docs: DocFile[], onPro
 
 // ── Lifecycle ────────────────────────────────────────────────────────────────
 let stopWatch: (() => void) | null = null;
-/** Call when the app is showing a cloud chamber: retry now ("next app open") and whenever we come back online. */
+/** Something can be done now that could not before (failures wait for `retryLater`). */
+function due(chamberId: string): boolean {
+  if (checked !== session(chamberId) && privateKnown()) return true;
+  if (misplaced(chamberId).length) return true;
+  const { me, docs } = getDb();
+  return readQueue().some((o) => {
+    if (o.chamberId !== chamberId) return false;
+    if (o.op === 'delete') return deletable(o);
+    return !live.has(o.docId) && !(o.private && o.userId !== me.id) && docs.some((d) => d.id === o.docId);
+  });
+}
+
+/** Call when the app is showing a cloud chamber: retry now ("next app open"), whenever we come back online and when the app is looked at again. */
 export function watchPendingUploads(): () => void {
   if (typeof window === 'undefined') return () => {};
   if (!stopWatch) {
-    const online = () => void retryPending();
-    window.addEventListener('online', online);
-    // A document made private (or shared again): move its file to the right folder soon after.
+    const again = () => {
+      retryWait = FIRST_WAIT;
+      runAfter();
+    };
+    window.addEventListener('online', again);
+    window.addEventListener('focus', again);
+    // A document made private (or shared again): move its file to the right folder soon after. The same moment serves
+    // for private items that have just loaded and deletions that have just been saved.
     let t: ReturnType<typeof setTimeout> | null = null;
-    const off = subscribe(() => {
+    const look = () => {
       const id = cloudChamberId();
-      if (!id || t || misplaced(id).length === 0) return;
+      if (!id || t || !due(id)) return;
       t = setTimeout(() => {
         t = null;
-        void retryPending();
+        runAfter();
       }, 1500);
-    });
+    };
+    const offs = [subscribe(look), subscribeSync(look), subscribePrivate(look)];
     stopWatch = () => {
-      window.removeEventListener('online', online);
-      off();
+      window.removeEventListener('online', again);
+      window.removeEventListener('focus', again);
+      offs.forEach((off) => off());
       if (t) clearTimeout(t);
+      if (retryTimer) clearTimeout(retryTimer);
+      retryTimer = null;
+      retryWait = FIRST_WAIT;
+      checked = '';
+      for (const [id, l] of live) if (l.state === 'failed') live.delete(id); // the next person gets a try of their own
       stopWatch = null;
     };
   }

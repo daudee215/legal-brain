@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, FileText, Library, X } from 'lucide-react';
+import { Check, FileText, Library, Trash2, X } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { contributions, REWARD, type Contribution } from '../../lib/cloud/contributions';
 import { formatBytes } from '../../lib/cloud/storage';
@@ -17,10 +17,12 @@ const BASIS: Record<Contribution['basis'], string> = {
 
 /**
  * Operator panel: library uploads waiting for review. Open the PDF, check it is free to share, then publish it
- * (the uploader gets bonus AI credits) or turn it down with a reason the uploader will see.
+ * (the uploader gets bonus AI credits) or turn it down with a reason the uploader will see. Below them, what is
+ * published, to take down after a complaint.
  */
 export function AdminLibraryCard() {
   const [rows, setRows] = useState<Contribution[] | null>(null);
+  const [published, setPublished] = useState<Contribution[]>([]);
   const [missing, setMissing] = useState(false);
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
@@ -33,8 +35,21 @@ export function AdminLibraryCard() {
         setMissing(false);
       })
       .catch(() => setMissing(true));
+    contributions()
+      .published()
+      .then(setPublished)
+      .catch(() => setPublished([]));
   }, []);
   useEffect(load, [load]);
+  const done = (m: string) => {
+    setMsg(m);
+    setErr('');
+    load();
+  };
+  const fail = (m: string) => {
+    setErr(m);
+    setMsg('');
+  };
 
   return (
     <Card>
@@ -52,22 +67,23 @@ export function AdminLibraryCard() {
       ) : (
         <ul className="mt-3 divide-y divide-line text-sm" data-testid="admin-library-queue">
           {rows.map((c) => (
-            <ReviewRow
-              key={c.id}
-              c={c}
-              onDone={(m) => {
-                setMsg(m);
-                setErr('');
-                load();
-              }}
-              onError={setErr}
-            />
+            <ReviewRow key={c.id} c={c} onDone={done} onError={fail} />
           ))}
         </ul>
       )}
       <p className="mt-3 text-xs text-ink-soft">
         Publish only court judgments, government publications, public-domain books and openly licensed works. Never textbooks, commentaries or law reports.
       </p>
+      {published.length > 0 && (
+        <details className="mt-4 border-t border-line pt-3 text-sm">
+          <summary className="cursor-pointer font-medium">Published uploads ({published.length})</summary>
+          <ul className="mt-2 max-h-96 divide-y divide-line overflow-y-auto" data-testid="admin-library-published">
+            {published.map((c) => (
+              <PublishedRow key={c.id} c={c} onDone={done} onError={fail} />
+            ))}
+          </ul>
+        </details>
+      )}
       {msg && (
         <p role="status" className="mt-2 text-sm text-ok">
           {msg}
@@ -79,6 +95,47 @@ export function AdminLibraryCard() {
         </p>
       )}
     </Card>
+  );
+}
+
+function PublishedRow({ c, onDone, onError }: { c: Contribution; onDone: (m: string) => void; onError: (m: string) => void }) {
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function takeDown() {
+    if (!reason.trim()) return onError('Write a reason for taking it down first.');
+    setBusy(true);
+    try {
+      await contributions().unpublish(c.id, reason.trim());
+      onDone(
+        `Took down "${c.title}". Its PDF is still stored and its uploader can open it. For a copyright or privacy complaint, also delete ${c.filePath} from the library-uploads bucket in Supabase Storage.`,
+      );
+    } catch (e) {
+      onError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <li className="flex flex-wrap items-end justify-between gap-2 py-3">
+      <div className="min-w-0">
+        <p className="font-medium">{c.title}</p>
+        <p className="text-xs text-ink-soft">
+          {c.kind} · {c.issuer || '—'}
+          {c.year ? ` · ${c.year}` : ''} · {c.reviewedAt ? formatDate(c.reviewedAt.slice(0, 10)) : ''}
+        </p>
+      </div>
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="text-xs">
+          <span className="mb-1 block">Reason (the uploader sees it)</span>
+          <input className={inputCls} value={reason} maxLength={1000} onChange={(e) => setReason(e.target.value)} aria-label={`Reason for taking down ${c.title}`} />
+        </label>
+        <button type="button" className={btn.ghost} disabled={busy} onClick={() => void takeDown()}>
+          <Trash2 className="h-4 w-4" aria-hidden /> Take down
+        </button>
+      </div>
+    </li>
   );
 }
 

@@ -11,6 +11,7 @@
  * person's private items over the chamber's shared copy, and updateDb() splits every edit so private items
  * go only to their private store and never into the shared copy (see lib/privateSplit.ts).
  */
+import { createStore, del, get, set } from 'idb-keyval';
 import { courts, statutes, templates } from '../data/library';
 import type { Db, Member } from '../types';
 import { emptyPrivate, overlayPrivate, splitPrivate, type PrivatePart } from './privateSplit';
@@ -51,7 +52,6 @@ const emptyPractice = (): Db => (fresh ??= newPractice());
 
 /** When signed in to a chamber, the cloud copy replaces the device copy (see lib/cloud/sync.ts). */
 let cloud: { db: Db; onLocalChange: (db: Db) => void } | null = null;
-const CLOUD_CACHE = 'lb.cloud.cache.v1';
 
 /** The signed-in person's private items in a cloud chamber (lib/privateData.ts provides it). */
 export interface PrivateLayer {
@@ -60,11 +60,15 @@ export interface PrivateLayer {
   get(): PrivatePart;
   /** Keep a new private part (called by updateDb; must not call back into the store). */
   set(p: PrivatePart): void;
+  /** The private part last agreed with the server, to tell this device's own edits (null: none yet). */
+  base(): PrivatePart | null;
+  /** Which of the server's copies that was ('': none yet). */
+  seen?(): string;
   /** True once the person's private store has been reached at least once: only then do Law Books move into it. */
   ready(): boolean;
 }
 let layer: PrivateLayer | null = null;
-let overlaid: { shared: Db; priv: PrivatePart; db: Db } | null = null;
+let overlaid: { shared: Db; priv: PrivatePart; base: PrivatePart | null; db: Db } | null = null;
 
 /** Attach (or with null, detach) the private layer. Only takes effect in cloud mode. */
 export function setPrivateLayer(l: PrivateLayer | null) {
@@ -91,48 +95,112 @@ export function privateReady(): boolean {
 }
 function withPrivate(shared: Db): Db {
   if (!layer) return shared;
-  const priv = layer.get();
-  if (overlaid && overlaid.shared === shared && overlaid.priv === priv) return overlaid.db;
-  const db = overlayPrivate(shared, priv);
-  overlaid = { shared, priv, db };
+  const [priv, base] = [layer.get(), layer.base()];
+  if (overlaid && overlaid.shared === shared && overlaid.priv === priv && overlaid.base === base) return overlaid.db;
+  const db = overlayPrivate(shared, priv, base, layer.seen?.());
+  overlaid = { shared, priv, base, db };
   return db;
 }
 
 export function enterCloud(db: Db, onLocalChange: (db: Db) => void) {
   cloud = { db, onLocalChange };
-  cacheCloud(db);
   listeners.forEach((fn) => fn());
 }
 /** A newer copy arrived from the server (or a merge finished): show it without pushing it back. */
 export function applyRemote(db: Db) {
   if (!cloud) return;
   cloud.db = db;
-  cacheCloud(db);
   listeners.forEach((fn) => fn());
 }
 export function leaveCloud() {
   cloud = null;
-  try {
-    window.localStorage.removeItem(CLOUD_CACHE);
-  } catch {
-    /* ignore */
-  }
+  clearCloudCopy();
   listeners.forEach((fn) => fn());
 }
-/** Last cloud copy on this device, so the app opens instantly (and offline) before the server answers. */
-export function readCloudCache(): Db | null {
+
+// ── The chamber's copy saved on this device (what is in it: lib/cloud/sync.ts) ─
+const CLOUD_CACHE = 'lb.cloud.cache.v1';
+/** Set while that copy is in IndexedDB, because it does not fit in the ordinary storage (about 5 million characters for everything). */
+const CLOUD_BIG = 'lb.cloud.big.v1';
+let big: ReturnType<typeof createStore> | null = null;
+const bigStore = () => (big ??= createStore('legal-brain-chamber', 'copy'));
+
+/** The saved copy, when it is in the ordinary storage. */
+export function readCloudCopy(): string | null {
   try {
-    const raw = window.localStorage.getItem(CLOUD_CACHE);
-    return raw ? upgrade(JSON.parse(raw) as Db) : null;
+    return window.localStorage.getItem(CLOUD_CACHE);
   } catch {
     return null;
   }
 }
-function cacheCloud(db: Db) {
+export function cloudCopyIsBig(): boolean {
   try {
-    window.localStorage.setItem(CLOUD_CACHE, JSON.stringify(db));
+    return !!window.localStorage.getItem(CLOUD_BIG);
   } catch {
-    /* storage full: the server copy is the truth anyway */
+    return false;
+  }
+}
+export async function readBigCloudCopy(): Promise<string | null> {
+  try {
+    return (await get<string>('copy', bigStore())) ?? null;
+  } catch {
+    return null;
+  }
+}
+/** Save the chamber's copy as last agreed with the server, in one write. Losing it only means the app cannot open offline. */
+export function saveCloudCopy(text: string) {
+  try {
+    // What the version before this one compared its copy with. Beside this newer copy it would make a page that version
+    // left on the phone take a colleague's changes for this person's own, and put old hearing dates back.
+    window.localStorage.removeItem('lb.cloud.meta.v1');
+    // One that was too big before would only push other things out again.
+    if (cloudCopyIsBig() && text.length > 1_000_000) return saveBig(text);
+    window.localStorage.setItem(CLOUD_CACHE, text);
+    if (cloudCopyIsBig()) clearBig();
+  } catch {
+    saveBig(text);
+  }
+}
+function saveBig(text: string) {
+  try {
+    window.localStorage.removeItem(CLOUD_CACHE);
+    window.localStorage.setItem(CLOUD_BIG, '1');
+    void set('copy', text, bigStore()).catch(() => window.localStorage.removeItem(CLOUD_BIG));
+  } catch {
+    /* storage unavailable */
+  }
+}
+function clearBig() {
+  window.localStorage.removeItem(CLOUD_BIG);
+  void del('copy', bigStore()).catch(() => {});
+}
+/** Remove the saved chamber copy from this device (the one on screen, if any, stays). */
+export function clearCloudCopy() {
+  try {
+    window.localStorage.removeItem(CLOUD_CACHE);
+    if (cloudCopyIsBig()) clearBig();
+  } catch {
+    /* ignore */
+  }
+}
+/**
+ * Save something that is nowhere else yet. When this device is full, the chamber's copy makes room for it (it goes to
+ * the bigger storage). False when it still could not be saved.
+ */
+export function keepText(key: string, text: string): boolean {
+  try {
+    window.localStorage.setItem(key, text);
+    return true;
+  } catch {
+    const copy = readCloudCopy();
+    if (!copy) return false;
+    saveBig(copy);
+    try {
+      window.localStorage.setItem(key, text);
+      return true;
+    } catch {
+      return false;
+    }
   }
 }
 
@@ -186,6 +254,13 @@ function upgrade(saved: Db): Db {
     statutes: [...statutes, ...(db.statutes ?? []).filter((s) => !statutes.some((x) => x.id === s.id))],
     // Built-in templates are read-only, so this release's list replaces the saved copy (new ones reach old saves).
     templates: [...templates, ...(db.templates ?? []).filter((t) => !templates.some((x) => x.id === t.id))],
+    me: db.me ?? { ...DEVICE_ME },
+    chamber: { ...db.chamber, members: db.chamber.members ?? [{ ...DEVICE_ME }] },
+    causeList: db.causeList ?? [],
+    diary: db.diary ?? [],
+    notifications: db.notifications ?? [],
+    books: db.books ?? [],
+    docs: db.docs ?? [],
     fees: db.fees ?? [],
     tasks: db.tasks ?? [],
     deadlines: db.deadlines ?? [],
@@ -194,6 +269,66 @@ function upgrade(saved: Db): Db {
     settings: db.settings ?? [],
     userTemplates: db.userTemplates ?? [],
   };
+}
+
+/** What a backup file must be before it may replace anything: proper lists of proper records. Lists added later may be missing. */
+function wholeBackup(db: Db): boolean {
+  const record = (x: unknown) => !!x && typeof x === 'object' && !Array.isArray(x);
+  const lists = Object.entries(newPractice()).filter(([, v]) => Array.isArray(v)).map(([k]) => (db as unknown as Record<string, unknown>)[k]);
+  const text = (x: unknown) => typeof x === 'string';
+  return (
+    record(db.chamber) &&
+    lists.every((l) => l === undefined || (Array.isArray(l) && l.every(record))) &&
+    [db.me, ...(db.chamber.members ?? [])].every((m) => m === undefined || (record(m) && text(m.id))) &&
+    db.cases.every((c) => text(c.id) && text(c.title) && (c.hearings === undefined || (Array.isArray(c.hearings) && c.hearings.every(record))))
+  );
+}
+
+/** When this device's own practice was last changed; null when there is none that can be read. */
+export function deviceSavedAt(): string | null {
+  try {
+    return (JSON.parse(readRaw() ?? 'null') as Saved | null)?.savedAt ?? null;
+  } catch {
+    return null;
+  }
+}
+/** Remove this device's own practice (a copy of what is in an account now). */
+export function dropDevicePractice() {
+  window.localStorage.removeItem(KEY);
+  cache = null;
+  listeners.forEach((fn) => fn());
+}
+
+const DAMAGED = `${KEY}.damaged.`;
+const damagedKeys = () => Object.keys(window.localStorage).filter((k) => k.startsWith(DAMAGED));
+/** This device's saved practice when it cannot be read, as it was found. Kept until the person removes it. */
+export function damagedSave(): string | null {
+  try {
+    const old = damagedKeys().map((k) => window.localStorage.getItem(k)!);
+    if (devicePractice() === null) old.push(readRaw()!);
+    return old.length ? old.join('\n\n') : null;
+  } catch {
+    return null;
+  }
+}
+export function dropDamagedSave() {
+  damagedKeys().forEach((k) => window.localStorage.removeItem(k));
+  if (devicePractice() === null) window.localStorage.removeItem(KEY);
+}
+
+/**
+ * The practice saved only in this browser, also while a chamber is open on top of it: undefined when there is none,
+ * null when it is there but cannot be read.
+ */
+export function devicePractice(): Db | null | undefined {
+  const raw = readRaw();
+  if (!raw) return undefined;
+  try {
+    const { db } = JSON.parse(raw) as Saved;
+    return isDb(db) ? upgrade(db) : null;
+  } catch {
+    return null;
+  }
 }
 
 export function getMode(): Mode {
@@ -226,19 +361,16 @@ export function getDb(): Db {
 function save(db: Db) {
   if (cloud) {
     cloud.db = db;
-    cacheCloud(db);
     listeners.forEach((fn) => fn());
     cloud.onLocalChange(db);
     return;
   }
+  const old = readRaw();
+  // A save that cannot be read may still be mostly there: it is put aside, never written over.
+  if (old && cache?.raw !== old && devicePractice() === null && !keepText(DAMAGED + Date.now(), old))
+    throw new Error('The practice saved on this device cannot be read, and there is no room to keep it. Download it from the notice at the top of the page and remove it there, then try again.');
   const raw = JSON.stringify({ v: 1, mode: 'mine', savedAt: new Date().toISOString(), db } satisfies Saved);
-  if (hasStorage()) {
-    try {
-      window.localStorage.setItem(KEY, raw);
-    } catch {
-      throw new Error('This device is out of storage space for Wakeel Pro. Export a backup and remove old files.');
-    }
-  }
+  if (hasStorage() && !keepText(KEY, raw)) throw new Error('This device is out of storage space for Wakeel Pro. Export a backup and remove old files.');
   cache = { raw, db };
   listeners.forEach((fn) => fn());
 }
@@ -254,7 +386,8 @@ export function getSharedDb(): Db {
 /** Save a practice as the person sees it: in a cloud chamber with the private layer, private items go to their store. */
 function saveSplit(next: Db) {
   if (cloud && layer) {
-    const { shared, priv } = splitPrivate(next, { meId: layer.meId, booksPrivate: layer.ready() });
+    const opts = { meId: layer.meId, booksPrivate: layer.ready(), feesPrivate: cloud.db.me.role !== 'senior', seen: layer.seen?.() };
+    const { shared, priv } = splitPrivate(next, opts, { shared: cloud.db, priv: layer.get() });
     layer.set(priv);
     overlaid = null;
     save(shared);
@@ -279,6 +412,16 @@ export function startFresh() {
   const base = getDb();
   if (cloud && layer) layer.set(emptyPrivate());
   save(cloud ? { ...newPractice(), chamber: base.chamber, me: base.me, settings: base.settings } : newPractice());
+  if (!cloud) dropDeviceDrafts();
+}
+
+/** What was typed on the Drafting pages of the device's own practice (components/drafting/keptDraft.ts). */
+function dropDeviceDrafts() {
+  try {
+    for (const k of Object.keys(window.localStorage)) if (k.startsWith('lb.draft.v1.')) window.localStorage.removeItem(k);
+  } catch {
+    /* storage unavailable: nothing was kept */
+  }
 }
 
 export function exportBackup(): string {
@@ -294,7 +437,8 @@ export function importBackup(json: string) {
   }
   const db = (parsed as Saved)?.db;
   if (!isDb(db)) throw new Error('That file is not a Wakeel Pro backup.');
-  saveSplit(upgrade(db));
+  if (!wholeBackup(db)) throw new Error('This backup file is damaged and cannot be restored. Nothing on this device was changed.');
+  saveSplit(upgrade({ ...db, cases: db.cases.map((c) => ({ ...c, hearings: c.hearings ?? [], assignedTo: c.assignedTo ?? [] })) }));
 }
 
 export function subscribe(fn: () => void): () => void {

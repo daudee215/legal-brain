@@ -6,12 +6,15 @@ import { updateDocument } from '../../../lib/mutations';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useRole } from '../../../components/shell/RoleProvider';
-import { Badge, DataTable, EmptyState, inputCls, PageHeader } from '../../../components/ui';
+import { Badge, btn, DataTable, EmptyState, inputCls, PageHeader } from '../../../components/ui';
+import { LockBadge, ShareSwitch, useSharing } from '../../../components/ui/Privacy';
 import { useToast } from '../../../components/ui/Toast';
 import { formatDate } from '../../../lib/dates';
-import { hasFile, UploadBadge, useDocFile } from '../../../components/docs/DocFiles';
-import { BOOK_FOLDER, removeDocument, searchDocs, uploadDocument, type DocSearchHit } from '../../../lib/docText';
+import { DocSearchStatus, hasFile, UploadBadge, useDocFile, useDocSearch } from '../../../components/docs/DocFiles';
+import { BOOK_FOLDER, removeDocument, uploadDocument } from '../../../lib/docText';
+import { caseLabel } from '../../../lib/caseLabel';
 import { can } from '../../../lib/permissions';
+import { isPrivateItem, privateCaseIds } from '../../../lib/privateSplit';
 import { getMode } from '../../../lib/store';
 import { snapshot, type Snapshot } from '../../../lib/repo';
 import { useData } from '../../../lib/useData';
@@ -25,6 +28,8 @@ import { PaperBookBuilder } from '../../../components/docs/PaperBookBuilder';
 import { tabFromUrl } from '../../../components/shell/Redirect';
 
 const FOLDERS = ['All', ...DOC_FOLDERS];
+/** Files drawn at once; "Show more" adds as many again. */
+const ROWS = 100;
 
 function size(kb: number) {
   return kb >= 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${kb} KB`;
@@ -54,34 +59,20 @@ function DocumentsPageBody({ db }: { db: Snapshot }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState('');
-  const [hits, setHits] = useState<DocSearchHit[] | null>(null);
   const [scanOpen, setScanOpen] = useState(false);
   const [editing, setEditing] = useState<DocFile | null>(null);
   // Law-book PDFs belong to a private shelf, not the chamber's case files.
   const files = db.docs.filter((d) => d.folder !== BOOK_FOLDER);
+  const search = useDocSearch(files, q);
+  const { hits } = search;
   const rows = files.filter((d) => folder === 'All' || d.folder === folder);
+  const [most, setMost] = useState(ROWS);
+  useEffect(() => setMost(ROWS), [folder]);
   const canUpload = can(role, 'documents.upload');
   const inCloud = getMode() === 'cloud';
   const { open, download, fetching } = useDocFile(toast);
   // Folder names are stored as data in English; only the label shown is translated.
   const folderLabel = (f: string) => t(`docs.folder.${f}`, undefined, f);
-
-  useEffect(() => {
-    if (q.trim().length < 2) {
-      setHits(null);
-      return;
-    }
-    let alive = true;
-    const timer = setTimeout(() => {
-      searchDocs(files, q, { fetchMissing: inCloud }).then((h) => {
-        if (alive) setHits(h);
-      });
-    }, 250);
-    return () => {
-      alive = false;
-      clearTimeout(timer);
-    };
-  }, [q, db.docs, inCloud]);
 
   async function upload(files: FileList | File[] | null) {
     if (!files || !files.length) return;
@@ -122,6 +113,7 @@ function DocumentsPageBody({ db }: { db: Snapshot }) {
       : '';
     if (!inCloud) toast.show(t('docs.toastSaved', { what, searchable }, `${what} saved${searchable}`));
     else if (pending) toast.show(t('docs.toastPending', { what, pending }, `${what} saved on this device · ${pending} not yet uploaded — will retry when online`));
+    else if (privateCaseIds(db).has(upCase)) toast.show(t('docs.toastPrivate', { what, searchable }));
     else toast.show(t('docs.toastShared', { what, searchable }, `${what} shared with your chamber${searchable}`));
   }
 
@@ -181,7 +173,8 @@ function DocumentsPageBody({ db }: { db: Snapshot }) {
                 {t('docs.results', { n: hits.length, s: hits.length === 1 ? '' : 's' }, `${hits.length} result${hits.length === 1 ? '' : 's'} inside uploaded PDFs`)}
               </p>
               {hits.length === 0 ? (
-                <p className="text-sm text-ink-soft">{t('docs.noMatches', undefined, 'No matches. Only PDFs you uploaded (with selectable text) are searchable.')}</p>
+                !search.reading &&
+                !search.ask && <p className="text-sm text-ink-soft">{t('docs.noMatches', undefined, 'No matches. Only PDFs you uploaded (with selectable text) are searchable.')}</p>
               ) : (
                 <ul className="divide-y divide-line">
                   {hits.slice(0, 50).map((h) => (
@@ -197,6 +190,7 @@ function DocumentsPageBody({ db }: { db: Snapshot }) {
                   ))}
                 </ul>
               )}
+              <DocSearchStatus search={search} />
             </div>
           )}
           {canUpload && (
@@ -257,7 +251,7 @@ function DocumentsPageBody({ db }: { db: Snapshot }) {
                     <option value="">{t('docs.none', undefined, '— none —')}</option>
                     {db.cases.map((c) => (
                       <option key={c.id} value={c.id}>
-                        {c.title}
+                        {caseLabel(c, db.courts)}
                       </option>
                     ))}
                   </select>
@@ -273,7 +267,7 @@ function DocumentsPageBody({ db }: { db: Snapshot }) {
             </div>
           )}
           <DataTable
-            rows={rows}
+            rows={rows.slice(0, most)}
             rowKey={(d) => d.id}
             empty={<EmptyState title={t('docs.emptyFolder', undefined, 'This folder is empty')} />}
             columns={[
@@ -283,6 +277,7 @@ function DocumentsPageBody({ db }: { db: Snapshot }) {
                   <span className="inline-flex flex-wrap items-center gap-2 font-medium">
                     <FileText className="h-4 w-4 shrink-0 text-bronze" /> <span className="break-all">{d.name}</span>
                     {!hasFile(d) && <Badge>{t('docs.noFile', undefined, 'no file attached')}</Badge>}
+                    <LockBadge item={d} db={db} />
                     <UploadBadge doc={d} />
                   </span>
                 ),
@@ -293,7 +288,7 @@ function DocumentsPageBody({ db }: { db: Snapshot }) {
                   const c = db.cases.find((x) => x.id === d.caseId);
                   return c ? (
                     <Link href={`/app/case/?id=${c.id}`} className="text-ink-soft hover:text-bronze">
-                      {c.title}
+                      {caseLabel(c, db.courts)}
                     </Link>
                   ) : (
                     <span className="text-ink-soft">—</span>
@@ -364,12 +359,21 @@ function DocumentsPageBody({ db }: { db: Snapshot }) {
               },
             ]}
           />
+          {rows.length > most && (
+            <div className="flex flex-wrap items-center justify-center gap-3 text-sm text-ink-soft">
+              <span>{t('docs.showing', { n: most, total: rows.length })}</span>
+              <button type="button" className={btn.ghost} onClick={() => setMost(most + ROWS)}>
+                {t('cases.showMore')}
+              </button>
+            </div>
+          )}
         </div>
       </div>
       {editing && (
         <DocEditModal
           doc={editing}
           cases={db.cases}
+          courts={db.courts}
           folderLabel={folderLabel}
           onClose={() => setEditing(null)}
           onDone={(m) => {
@@ -384,12 +388,16 @@ function DocumentsPageBody({ db }: { db: Snapshot }) {
   );
 }
 
-/** Rename a document or move it to another folder / case. Only the details change; the file stays where it is stored. */
-function DocEditModal({ doc, cases, folderLabel, onClose, onDone }: { doc: DocFile; cases: Snapshot['cases']; folderLabel: (f: string) => string; onClose: () => void; onDone: (m: string) => void }) {
+/** Rename a document, move it to another folder / case, or (in a chamber) share it or keep it private. Only the details change here. */
+function DocEditModal({ doc, cases, courts, folderLabel, onClose, onDone }: { doc: DocFile; cases: Snapshot['cases']; courts: Snapshot['courts']; folderLabel: (f: string) => string; onClose: () => void; onDone: (m: string) => void }) {
   const { t } = useLang();
   const [name, setName] = useState(doc.name);
   const [folder, setFolder] = useState(doc.folder);
-  const [caseId, setCaseId] = useState(doc.caseId ?? '');
+  // A link to a deleted case starts as "none", which is what the list can show, and saving drops it.
+  const [caseId, setCaseId] = useState(cases.find((c) => c.id === doc.caseId)?.id ?? '');
+  const [shared, setShared] = useState(() => !isPrivateItem(doc, { cases }));
+  const { available } = useSharing();
+  const lockedByCase = !!caseId && privateCaseIds({ cases }).has(caseId);
   const [err, setErr] = useState('');
   const folders = DOC_FOLDERS.includes(doc.folder) ? DOC_FOLDERS : [...DOC_FOLDERS, doc.folder];
   return (
@@ -397,7 +405,7 @@ function DocEditModal({ doc, cases, folderLabel, onClose, onDone }: { doc: DocFi
       title={t('edit.doc.title', undefined, 'Edit file details')}
       onClose={onClose}
       error={err}
-      onSubmit={() => attempt(() => updateDocument(doc.id, { name, folder, caseId }), setErr, () => onDone(t('edit.doc.saved', undefined, 'File details saved')))}
+      onSubmit={() => attempt(() => updateDocument(doc.id, { name, folder, caseId, ...(available && !lockedByCase ? { private: !shared } : {}) }), setErr, () => onDone(t('edit.doc.saved', undefined, 'File details saved')))}
     >
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label={t('edit.doc.name', undefined, 'File name')} className="sm:col-span-2">
@@ -417,13 +425,14 @@ function DocEditModal({ doc, cases, folderLabel, onClose, onDone }: { doc: DocFi
             <option value="">{t('docs.none', undefined, '— none —')}</option>
             {cases.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.title}
+                {caseLabel(c, courts)}
               </option>
             ))}
           </select>
         </Field>
+        <ShareSwitch shared={shared} onChange={setShared} lockedByCase={lockedByCase} className="sm:col-span-2" />
       </div>
-      <p className="mt-3 text-xs text-ink-soft">{t('edit.doc.hint', undefined, 'Only the name, folder and case change — the stored file is not moved or re-uploaded.')}</p>
+      {!available && <p className="mt-3 text-xs text-ink-soft">{t('edit.doc.hint', undefined, 'Only the name, folder and case change — the stored file is not moved or re-uploaded.')}</p>}
     </FormModal>
   );
 }
@@ -464,7 +473,7 @@ export default function DocumentsPage() {
               aria-selected={shown === id}
               onClick={() => pick(id)}
               className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition ${
-                shown === id ? 'border-bronze bg-bronze text-ivory shadow-sm' : 'border-line bg-paper text-ink hover:border-bronze/40'
+                shown === id ? 'border-bronze bg-bronze text-ivory dark:text-paper shadow-sm' : 'border-line bg-paper text-ink hover:border-bronze/40'
               }`}
             >
               <Icon className="h-4 w-4" aria-hidden /> {label}

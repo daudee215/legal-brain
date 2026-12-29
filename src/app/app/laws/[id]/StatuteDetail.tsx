@@ -2,36 +2,52 @@
 
 import { ArrowLeft, ExternalLink } from 'lucide-react';
 import Link from 'next/link';
+import { useEffect, useState } from 'react';
 import { FullStatute, loadFullStatute } from '../../../../components/laws/FullStatute';
 import { SummaryNotice } from '../../../../components/laws/SummaryNotice';
-import { Badge, Card, EmptyState } from '../../../../components/ui';
+import { Badge, btn, Card, EmptyState } from '../../../../components/ui';
 import { Loading } from '../../../../components/ui/Loading';
-import { loadOfficialJudgments, officialHref } from '../../../../lib/caselaw';
+import { loadOfficialJudgments, officialHref, type OfficialJudgment } from '../../../../lib/caselaw';
 import { formatDate } from '../../../../lib/dates';
 import { useLang } from '../../../../lib/i18n';
 import { getStatute } from '../../../../lib/repo';
-import { findOfficialEntry, loadStatuteIndex } from '../../../../lib/statuteIndex';
+import { findOfficialEntry, loadStatuteIndex, type IndexedStatute } from '../../../../lib/statuteIndex';
 import { useData } from '../../../../lib/useData';
 
 export function StatuteDetail({ id }: { id: string }) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
+  const [attempt, setAttempt] = useState(0);
   const data = useData(async () => {
     const s = await getStatute(id);
     if (!s) return { s: undefined } as const;
-    const [official, index, full] = await Promise.all([loadOfficialJudgments().catch(() => []), loadStatuteIndex().catch(() => null), loadFullStatute(s.id)]);
-    const sc = official.filter((j) => j.statutesCited.includes(s.id));
-    // this law's own page on the official code, when the index has it
-    const entry = index ? findOfficialEntry(index.laws, s) : undefined;
-    return { s, sc, entry, full };
-  }, [id]);
+    return { s, full: await loadFullStatute(s.id) };
+  }, [id, attempt]);
+  /** this law's own page on the official code, when the index has it */
+  const [entry, setEntry] = useState<IndexedStatute | undefined>();
+  const [sc, setSc] = useState<OfficialJudgment[]>([]);
+  const law = data?.s;
+  // The law's text comes first. The official link and the citing judgments (every court's list, about 5 MB) fill in after it.
+  useEffect(() => {
+    if (!law) return;
+    let live = true;
+    loadStatuteIndex()
+      .then((index) => live && setEntry(findOfficialEntry(index.laws, law)))
+      .catch(() => {});
+    loadOfficialJudgments()
+      .then((all) => live && setSc(all.filter((j) => j.statutesCited.includes(law.id))))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [law]);
   if (!data) return <Loading />;
   if (!data.s) return <EmptyState title="Law not found" />;
-  const { s, sc, entry, full } = data;
+  const { s, full } = data;
 
   return (
     <div className="space-y-6">
       <Link href="/app/laws/" className="inline-flex items-center gap-1 text-sm text-ink-soft hover:text-ink">
-        <ArrowLeft className="h-4 w-4" /> All laws
+        <ArrowLeft className="h-4 w-4 rtl:rotate-180" aria-hidden /> {lang === 'ur' ? 'تمام قوانین' : 'All laws'}
       </Link>
       <div>
         <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -58,7 +74,20 @@ export function StatuteDetail({ id }: { id: string }) {
           )}
         </div>
       </div>
-      {full ? <FullStatute data={full} constitutional={s.category === 'Constitutional'} /> : <SummaryNotice jurisdiction={s.jurisdiction} />}
+      {full ? (
+        <FullStatute data={full} constitutional={s.category === 'Constitutional'} />
+      ) : (
+        <>
+          {/* every law here has its full text, so none means it did not arrive */}
+          <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
+            <p>{t('laws.textFailed')}</p>
+            <button type="button" className={btn.ghost} onClick={() => setAttempt((n) => n + 1)}>
+              {t('laws.tryAgain')}
+            </button>
+          </div>
+          {s.sections.length > 0 && <SummaryNotice jurisdiction={s.jurisdiction} />}
+        </>
+      )}
       <div className={full ? 'space-y-4' : 'grid grid-cols-1 gap-6 lg:grid-cols-[220px_1fr]'}>
         {!full && (
           <nav aria-label="Sections" className="hidden lg:block">

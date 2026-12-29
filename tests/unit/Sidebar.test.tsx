@@ -2,7 +2,8 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { RoleProvider } from '../../src/components/shell/RoleProvider';
 import { Sidebar } from '../../src/components/shell/Sidebar';
-import { NAV, navFor } from '../../src/components/shell/nav';
+import { NAV, navFor, navLabelKey } from '../../src/components/shell/nav';
+import { DICT } from '../../src/lib/i18n-dict';
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/app/' }));
 
@@ -23,6 +24,10 @@ describe('Sidebar', () => {
     expect(navFor('senior', 'solo', true).map((n) => n.href)).toContain('/app/assistant/');
     expect(navFor('senior', 'chamber', false).map((n) => n.href)).not.toContain('/app/assistant/');
     expect(navFor('clerk', 'chamber', true).map((n) => n.href)).not.toContain('/app/assistant/');
+  });
+  it('says the AI Assistant is not there yet, in both languages', () => {
+    expect(DICT[navLabelKey('/app/assistant/', 'solo') as keyof typeof DICT]).toEqual({ en: 'AI Assistant (soon)', ur: 'اے آئی معاون (جلد)' });
+    expect(navLabelKey('/app/case-law/', 'solo')).toBe('nav./app/case-law/');
   });
   it('hides Legal Drafting from a clerk', () => {
     render(

@@ -1,7 +1,7 @@
 'use client';
 
 import { Sparkles } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { adminAiUsage, adminGrantAiCredits, type AdminAiUsage } from '../../lib/cloud/admin';
 import { friendlyError } from '../../lib/cloud/client';
 import { useLang } from '../../lib/i18n';
@@ -16,6 +16,9 @@ export function AdminAiCard() {
   const [amount, setAmount] = useState('20');
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  /** also set at once, so two presses in the same moment cannot both go out */
+  const giving = useRef(false);
 
   const load = useCallback(() => {
     adminAiUsage()
@@ -29,6 +32,9 @@ export function AdminAiCard() {
 
   const give = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (giving.current) return;
+    giving.current = true;
+    setBusy(true);
     setMsg('');
     setErr('');
     try {
@@ -38,6 +44,9 @@ export function AdminAiCard() {
       load();
     } catch (x) {
       setErr(friendlyError(x));
+    } finally {
+      giving.current = false;
+      setBusy(false);
     }
   };
 
@@ -81,8 +90,8 @@ export function AdminAiCard() {
           <span className="mb-1 block">{t('admin.ai.amount')}</span>
           <input type="number" min={1} max={10000} required className={inputCls} value={amount} onChange={(e) => setAmount(e.target.value)} />
         </label>
-        <button type="submit" className={btn.primary}>
-          {t('admin.ai.grant')}
+        <button type="submit" className={btn.primary} disabled={busy}>
+          {t(busy ? 'admin.ai.granting' : 'admin.ai.grant')}
         </button>
       </form>
       {msg && (

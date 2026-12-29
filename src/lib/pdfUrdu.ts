@@ -11,7 +11,7 @@
 import { pktDateKey } from './dates';
 
 /** Arabic, Arabic Supplement and the two presentation-form blocks. */
-export const ARABIC_RE = /[؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿]/;
+export const ARABIC_RE = /[؀-ۿݐ-ݿﭐ-﷿ﹰ-ﻼ]/;
 export const hasArabic = (s: string | undefined | null): boolean => !!s && ARABIC_RE.test(s);
 
 export type PdfLang = 'en' | 'ur' | 'both';
@@ -257,7 +257,9 @@ export function amountInWordsUrdu(amount: number): string {
 const URDU_MONTHS = ['جنوری', 'فروری', 'مارچ', 'اپریل', 'مئی', 'جون', 'جولائی', 'اگست', 'ستمبر', 'اکتوبر', 'نومبر', 'دسمبر'];
 /** '23 نومبر 2026' (Pakistan time). */
 export function formatPkUrdu(iso: string): string {
-  const [y, m, d] = pktDateKey(iso).split('-').map(Number);
+  const key = pktDateKey(iso);
+  if (!key) return '—';
+  const [y, m, d] = key.split('-').map(Number);
   return `${d} ${URDU_MONTHS[m - 1]} ${y}`;
 }
 
@@ -321,6 +323,7 @@ export const UR = {
   description: 'تفصیل',
   subtotal: 'میزان',
   salesTax: 'سیلز ٹیکس',
+  lessReceived: 'منہا: پہلے وصول شدہ رقم',
   amountDue: 'کل واجب الادا رقم',
   payTo: 'ادائیگی کا طریقہ',
   ntn: 'این ٹی این',

@@ -1,5 +1,14 @@
 -- Safety nets: nightly restore points + a "who changed what" activity log.
--- Safe to run more than once. Run in the Supabase SQL editor AFTER role-guard.sql (it replaces save_chamber_doc).
+-- Run in the Supabase SQL editor AFTER role-guard.sql (it replaces save_chamber_doc). Safe to run again until
+-- stage1-2026-12.sql, which replaces restore_backup, has been run.
+
+-- All or nothing, and never over a newer version: stop if later files have already replaced parts of this one.
+begin;
+do $$ begin
+  if to_regprocedure('public.payment_ref_key(text)') is not null then
+    raise exception 'Not run: later files have replaced parts of this one, and running it again would undo them. To change something, put the new version in a new file and run that.';
+  end if;
+end $$;
 
 -- ── Restore points ───────────────────────────────────────────────────────────
 create table if not exists public.chamber_backups (
@@ -197,3 +206,5 @@ select public.take_backups(null, 'first');
 --   select public.diff_lines('{"diary":[{"id":"d","text":"x"}]}', '{"diary":[{"id":"d","text":"y"}]}') = '[{"k":"diary","op":"changed","label":"y"}]'::jsonb;
 --   select public.diff_lines('{"cases":[]}', '{"cases":[]}') = '[]'::jsonb;
 --   select public.backup_summary('{"cases":[1,2],"clients":[1]}') = '{"cases":2,"clients":1}'::jsonb;
+
+commit;

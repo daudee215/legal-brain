@@ -1,22 +1,24 @@
 'use client';
 
 import { AnimatePresence, motion } from 'framer-motion';
-import { Cloud, CloudOff, Languages, Lock, LogOut, Menu, MessageSquarePlus, Moon, RefreshCw, Search, ShieldCheck, Sun, UserRound } from 'lucide-react';
+import { ArrowLeftRight, Cloud, CloudOff, Languages, Lock, LogOut, Menu, MessageSquarePlus, Moon, RefreshCw, Search, ShieldCheck, Sun, UserRound } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { amIAdmin } from '../../lib/cloud/admin';
-import { hasUnsyncedChanges } from '../../lib/cloud/sync';
+import { myChambers } from '../../lib/cloud/chamber';
+import { friendlyError } from '../../lib/cloud/client';
 import { usePathname } from 'next/navigation';
 import { useLang } from '../../lib/i18n';
 import type { Role } from '../../types';
 import { NAV, isActive, navLabelKey } from './nav';
 import { AppLockSettings } from './AppLockSettings';
 import { FeedbackDialog } from './FeedbackDialog';
+import { errorText } from '../ui/errorText';
 import { useToast } from '../ui/Toast';
 import { TwoStepSettings } from './TwoStepSettings';
 import { NotificationsMenu } from './Notifications';
 import { useRole } from './RoleProvider';
-import { useCloud } from './CloudProvider';
+import { useCloud, useSignOut } from './CloudProvider';
 import { useTheme } from './ThemeProvider';
 
 export function Topbar({ onMenu, onSearch }: { onMenu: () => void; onSearch: () => void }) {
@@ -118,20 +120,21 @@ function SyncIndicator() {
   const { sync } = useCloud();
   const { t } = useLang();
   const st = sync.status;
-  const label = st === 'saving' ? t('cloud.saving') : st === 'offline' ? t('cloud.offline') : st === 'error' ? t('cloud.error') : st === 'loading' ? t('cloud.loading') : t('cloud.saved');
+  const label = st === 'saving' ? t('cloud.saving') : st === 'offline' ? t(sync.atRisk ? 'acct.full.short' : 'cloud.offline') : st === 'error' ? t('cloud.error') : st === 'loading' ? t('cloud.loading') : t('cloud.saved');
   const Icon = st === 'offline' || st === 'error' ? CloudOff : st === 'saving' || st === 'loading' ? RefreshCw : Cloud;
   const tone = st === 'offline' ? 'text-bronze' : st === 'error' ? 'text-danger' : 'text-ink-soft';
   const spin = st === 'saving' || st === 'loading' ? 'animate-spin' : '';
   return (
-    <span role="status" aria-label={`${t('cloud.status')}: ${label}`} title={sync.error || label} className={`flex items-center gap-1.5 text-xs ${tone}`} data-sync={st}>
+    <span role="status" aria-label={`${t('cloud.status')}: ${label}`} title={sync.error ? errorText(sync.error, t) : label} className={`flex items-center gap-1.5 text-xs ${tone}`} data-sync={st}>
       <Icon className={`h-4 w-4 shrink-0 ${spin}`} aria-hidden />
-      <span className={st === 'offline' || st === 'error' ? 'hidden max-w-[16rem] truncate sm:inline' : 'hidden sm:inline'}>{label}</span>
+      {/* On a phone too: a small red cloud alone does not tell anyone that nothing is being saved. */}
+      <span className={st === 'offline' || st === 'error' ? 'max-w-[4.5rem] truncate sm:max-w-[16rem]' : 'hidden sm:inline'}>{label}</span>
     </span>
   );
 }
 
 function AccountMenu({ initials, name }: { initials: string; name: string }) {
-  const { email, sync, signOut } = useCloud();
+  const { email, switchChamber } = useCloud();
   const { plan } = useRole();
   const { t } = useLang();
   const [open, setOpen] = useState(false);
@@ -140,6 +143,18 @@ function AccountMenu({ initials, name }: { initials: string; name: string }) {
   const [lockOpen, setLockOpen] = useState(false);
   const [twoStepOpen, setTwoStepOpen] = useState(false);
   const [admin, setAdmin] = useState(false);
+  const [several, setSeveral] = useState(false);
+  useEffect(() => {
+    // Only someone in more than one chamber needs the switch.
+    if (!open || !email) return;
+    let live = true;
+    void myChambers()
+      .then((c) => live && setSeveral(c.length > 1))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [open, email]);
   useEffect(() => {
     if (!email) return setAdmin(false);
     let live = true;
@@ -162,10 +177,14 @@ function AccountMenu({ initials, name }: { initials: string; name: string }) {
       document.removeEventListener('keydown', esc);
     };
   }, [open]);
-  const out = async () => {
-    if (hasUnsyncedChanges() && (sync.status === 'offline' || sync.status === 'error') && !window.confirm(t('account.unsynced'))) return;
+  const signOut = useSignOut(toast.show);
+  const out = () => {
     setOpen(false);
-    await signOut();
+    void signOut();
+  };
+  const change = () => {
+    setOpen(false);
+    switchChamber().catch((e) => toast.show(errorText(friendlyError(e), t)));
   };
   return (
     <div ref={ref} className="relative ms-1">
@@ -192,6 +211,11 @@ function AccountMenu({ initials, name }: { initials: string; name: string }) {
           <Link role="menuitem" href="/app/chamber/" onClick={() => setOpen(false)} className="block rounded-lg px-3 py-2 text-sm text-ink hover:bg-line/50">
             {plan === 'solo' ? t('account.plan', undefined, 'Your plan') : plan === 'firm' ? t('account.firm', undefined, 'Firm members') : t('account.chamber')}
           </Link>
+          {several && (
+            <button role="menuitem" type="button" onClick={change} className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-sm text-ink hover:bg-line/50">
+              <ArrowLeftRight className="h-4 w-4" aria-hidden /> {t('acct.switch')}
+            </button>
+          )}
           <Link role="menuitem" href="/app/settings/" onClick={() => setOpen(false)} className="block rounded-lg px-3 py-2 text-sm text-ink hover:bg-line/50">
             {t('account.settings')}
           </Link>
@@ -236,7 +260,7 @@ function AccountMenu({ initials, name }: { initials: string; name: string }) {
           >
             <MessageSquarePlus className="h-4 w-4" aria-hidden /> {t('fb.menu')}
           </button>
-          <button role="menuitem" type="button" onClick={() => void out()} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-sm text-danger hover:bg-danger/10">
+          <button role="menuitem" type="button" onClick={out} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-sm text-danger hover:bg-danger/10">
             <LogOut className="h-4 w-4" aria-hidden /> {t('account.signOut')}
           </button>
         </div>

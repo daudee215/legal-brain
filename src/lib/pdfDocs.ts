@@ -35,29 +35,63 @@ export const LINE = rgb(0.85, 0.82, 0.77);
 
 type Color = ReturnType<typeof rgb>;
 
-const okCache = new WeakMap<PDFFont, Map<string, boolean>>();
-/** Replace characters the font cannot encode with "?" so drawing never throws. */
+/** Marks that show nothing on paper: soft hyphen, zero-width characters, direction marks, byte-order mark. */
+const INVISIBLE = /[\u00AD\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g;
+/** Characters often pasted from Word, WhatsApp or a website that Times lacks, and what to print for them. */
+const LOOKALIKE: [RegExp, string][] = [
+  [/[\u2010\u2011\u2212]/g, '-'],
+  [/\u2012/g, '–'],
+  [/\u2015/g, '—'],
+  [/[\u2000-\u200A\u2028\u2029\u202F\u205F\u3000]/g, ' '],
+  [/[₨₹]\s*(?=\d)/g, 'Rs '],
+  [/[₨₹]/g, 'Rs'],
+];
+
+function encodable(ch: string, font: PDFFont): boolean {
+  try {
+    font.widthOfTextAtSize(ch, 10);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** What prints for one character: itself, the same letter without its accent, or "?". */
+function printable(ch: string, font: PDFFont): string {
+  if (encodable(ch, font)) return ch;
+  if (/\p{M}/u.test(ch)) return '';
+  // Letters only: taking apart a sign such as "not equal" would change what it says.
+  const plain = /\p{L}/u.test(ch) ? ch.normalize('NFKD').replace(/\p{M}/gu, '') : '';
+  return plain && plain !== ch && encodable(plain, font) ? plain : '?';
+}
+
+const safeCache = new WeakMap<PDFFont, Map<string, string>>();
+/** Text the font can draw, so drawing never throws: look-alikes for common pasted characters, "?" for the rest. */
 export function pdfSafe(text: string, font: PDFFont): string {
-  let cache = okCache.get(font);
+  let cache = safeCache.get(font);
   if (!cache) {
     cache = new Map();
-    okCache.set(font, cache);
+    safeCache.set(font, cache);
   }
+  let t = text.replace(/\t/g, '    ').replace(/\r/g, '').replace(INVISIBLE, '').normalize('NFC');
+  for (const [re, to] of LOOKALIKE) t = t.replace(re, to);
   let out = '';
-  for (const ch of text.replace(/\t/g, '    ').replace(/\r/g, '')) {
-    let ok = cache.get(ch);
-    if (ok === undefined) {
-      try {
-        font.widthOfTextAtSize(ch, 10);
-        ok = true;
-      } catch {
-        ok = false;
-      }
-      cache.set(ch, ok);
+  for (const ch of t) {
+    let safe = cache.get(ch);
+    if (safe === undefined) {
+      safe = printable(ch, font);
+      cache.set(ch, safe);
     }
-    out += ok ? ch : '?';
+    out += safe;
   }
   return out;
+}
+
+/** The characters of a draft its PDF can only show as "?". Urdu paragraphs are drawn by the browser, so they lose nothing. */
+export async function lostInPdf(text: string): Promise<string[]> {
+  const font = await (await PDFDocument.create()).embedFont(StandardFonts.TimesRoman);
+  const latin = text.split('\n').filter((p) => !hasArabic(p)).join('');
+  return [...new Set(latin)].filter((ch) => ch !== '?' && pdfSafe(ch, font) === '?');
 }
 
 /** Split text into lines no wider than `width`; blank lines in the input are kept. */
@@ -154,6 +188,26 @@ export interface BlockOpts {
 type TextOpts = { size?: number; font?: PDFFont; color?: Color; align?: 'left' | 'center' | 'right'; gap?: number; x?: number; width?: number };
 /** A pair label: one string, or several stacked (English over Urdu). */
 export type PairLabel = string | string[];
+
+const LONG_URDU = 900;
+/**
+ * A very long Urdu paragraph in parts of at most LONG_URDU characters, cut at the end of a sentence where there is
+ * one. Each part is one picture, so a whole one longer than a page would be shrunk until nobody can read it.
+ */
+export function urduParts(para: string): string[] {
+  const out: string[] = [];
+  let rest = para;
+  while (rest.length > LONG_URDU && hasArabic(rest)) {
+    const head = rest.slice(0, LONG_URDU);
+    const stop = Math.max(head.lastIndexOf('۔ '), head.lastIndexOf('؟ '), head.lastIndexOf('. '));
+    const at = stop > LONG_URDU / 2 ? stop + 1 : head.lastIndexOf(' ');
+    if (at <= 0) break;
+    out.push(rest.slice(0, at));
+    rest = rest.slice(at).trimStart();
+  }
+  out.push(rest);
+  return out;
+}
 
 /** Several blocks one under the other. */
 export function stackBlocks(parts: Block[]): Block {
@@ -290,11 +344,21 @@ export class Writer {
   async block(t: string, o: BlockOpts): Promise<Block> {
     if (!hasArabic(t)) return this.vectorBlock(t, o);
     const parts: Block[] = [];
-    for (const [i, para] of t.split('\n').entries()) {
+    for (const [i, para] of t.split('\n').flatMap(urduParts).entries()) {
       const po = i ? { ...o, alignBaseline: false } : o;
       parts.push(hasArabic(para) ? await this.urduBlock(para, po) : this.vectorBlock(para, po));
     }
     return stackBlocks(parts);
+  }
+
+  /** The same text in pieces that can run on over a page break: Latin line by line, Urdu by paragraph. */
+  async pieces(t: string, o: BlockOpts): Promise<Block[]> {
+    const parts: Block[] = [];
+    for (const para of t.split('\n').flatMap(urduParts)) {
+      if (hasArabic(para)) parts.push(await this.urduBlock(para, o));
+      else for (const line of wrapText(para, o.font ?? this.fonts.regular, o.size ?? 11, o.width)) parts.push(this.vectorBlock(line, o));
+    }
+    return parts;
   }
 
   /** Like `text`, but Urdu paragraphs are drawn by the renderer instead of printing "?". */
@@ -303,7 +367,7 @@ export class Writer {
     const size = o.size ?? 11;
     const x0 = o.x ?? this.margin.left;
     const w = o.width ?? this.width - (x0 - this.margin.left);
-    for (const para of t.split('\n')) {
+    for (const para of t.split('\n').flatMap(urduParts)) {
       if (!hasArabic(para)) {
         this.text(para, { ...o, gap: 0 });
         continue;
@@ -458,6 +522,10 @@ const DEFAULT_TAGLINE = 'Advocates & Legal Consultants';
 /** Label in the chosen language: English, Urdu, or English stacked over Urdu. */
 const pick = (lang: PdfLang, en: string, ur: string): PairLabel => (lang === 'ur' ? ur : lang === 'both' ? [en, ur] : en);
 
+const notFixed = (lang: PdfLang) => (lang === 'ur' ? UR.notFixed : lang === 'both' ? `Not fixed\n${UR.notFixed}` : 'Not fixed');
+/** An agreed fee, or "Not fixed" for a case with payments but no agreed fee. */
+const agreedFee = (lang: PdfLang, n: number) => (n > 0 ? (lang === 'ur' ? rupeesUrdu(n) : rupees(n)) : notFixed(lang));
+
 export async function feeReceiptPdf(r: FeeReceiptInput, opts: PdfBuildOpts = {}): Promise<Uint8Array> {
   const lang = r.lang ?? 'en';
   const ur = lang === 'ur';
@@ -466,7 +534,8 @@ export async function feeReceiptPdf(r: FeeReceiptInput, opts: PdfBuildOpts = {})
   const doc = await PDFDocument.create();
   doc.setTitle(`Fee receipt ${r.receiptNo}`);
   const f = await times(doc);
-  const w = new Writer(doc, f, { top: 64, bottom: 64, left: 64, right: 64 }, A4, opts.renderer);
+  // The two-language receipt says everything twice; with less white space it still fits on one page.
+  const w = new Writer(doc, f, both ? { top: 40, bottom: 38, left: 64, right: 64 } : { top: 64, bottom: 64, left: 64, right: 64 }, A4, opts.renderer);
   await drawLogo(w, r.logo);
   await w.textAuto(r.chamberName, { size: 20, font: f.bold, align: 'center' });
   const tagline = ur && (!r.tagline || r.tagline === DEFAULT_TAGLINE) ? UR.tagline : r.tagline || DEFAULT_TAGLINE;
@@ -489,14 +558,14 @@ export async function feeReceiptPdf(r: FeeReceiptInput, opts: PdfBuildOpts = {})
   if (!ur) {
     await w.textAuto(`Received with thanks from ${r.clientName} the sum of ${rupees(r.amount)} (${amountInWords(r.amount)}) as professional fee in the matter noted below.`, {
       size: 12,
-      gap: 12,
+      gap: both ? 4 : 12,
     });
   }
   if (ur || both) {
     await w.textAuto(rtl(fill(UR.receivedSentence, { client: r.clientName, amount: rupeesUrdu(r.amount), words: amountInWordsUrdu(r.amount) })), {
       size: 12,
       align: 'right',
-      gap: 12,
+      gap: both ? 6 : 12,
     });
   }
   const urMode = modeUrdu(r.mode);
@@ -515,8 +584,9 @@ export async function feeReceiptPdf(r: FeeReceiptInput, opts: PdfBuildOpts = {})
     130,
     { rtl: ur },
   );
-  w.y -= 50;
-  w.ensure(40);
+  w.y -= both ? 30 : 50;
+  // The signature and the closing lines stay together: never a page with one sentence on it.
+  w.ensure(both ? 100 : 75);
   // The signature goes at the end of the reading direction: bottom right in English, bottom left in Urdu.
   const sx = ur ? 64 : A4[0] - 64 - 180;
   w.page.drawLine({ start: { x: sx, y: w.y }, end: { x: sx + 180, y: w.y }, thickness: 0.8, color: INK });
@@ -564,12 +634,9 @@ async function hearingsTableUrdu(w: Writer, rows: string[][]) {
   const widths = shares.map((k) => k * w.width);
   const pad = 4;
   const xOf = (i: number) => w.margin.left + w.width - widths.slice(0, i + 1).reduce((a, b) => a + b, 0);
+  const cellOpts = (i: number): BlockOpts => ({ width: widths[i] - 2 * pad, size: 10.5, align: 'right', lineHeight: 14 });
   const cells = (vals: string[], head: boolean) =>
-    Promise.all(
-      vals.map((v, i) =>
-        w.block(v || '—', head ? { width: widths[i] - 2 * pad, size: 10, font: w.fonts.bold, bold: true, color: SOFT, align: 'right' } : { width: widths[i] - 2 * pad, size: 10.5, align: 'right', lineHeight: 14 }),
-      ),
-    );
+    Promise.all(vals.map((v, i) => w.block(v || '—', head ? { width: widths[i] - 2 * pad, size: 10, font: w.fonts.bold, bold: true, color: SOFT, align: 'right' } : cellOpts(i))));
   const header = await cells([UR.colDate, UR.colProceedings, UR.colNextDate], true);
   const headH = Math.max(...header.map((b) => b.height));
   const drawHead = () => {
@@ -580,15 +647,34 @@ async function hearingsTableUrdu(w: Writer, rows: string[][]) {
     w.y -= 3;
   };
   drawHead();
-  for (const r of rows) {
-    const bs = await cells(r, false);
-    const h = Math.max(...bs.map((b) => b.height));
+  // Start a new page, under its own header, when `h` more points do not fit.
+  const need = (h: number) => {
     if (w.y - h - 4 < w.margin.bottom) {
       w.newPage();
       drawHead();
     }
-    bs.forEach((b, i) => b.draw(xOf(i) + pad, w.y));
-    w.y -= h + 2;
+  };
+  const fullPage = w.size[1] - w.margin.top - w.margin.bottom - headH - 5;
+  for (const r of rows) {
+    const bs = await cells(r, false);
+    const h = Math.max(...bs.map((b) => b.height));
+    if (h + 4 <= fullPage) {
+      need(h);
+      bs.forEach((b, i) => b.draw(xOf(i) + pad, w.y));
+      w.y -= h;
+    } else {
+      // Taller than a page: the proceedings run on over the next pages, with the dates beside their first line.
+      const parts = await w.pieces(r[1], cellOpts(1));
+      const dates = Math.max(bs[0].height, bs[2].height);
+      need(Math.max(dates, parts[0].height));
+      for (const i of [0, 2]) bs[i].draw(xOf(i) + pad, w.y);
+      for (const p of parts) {
+        need(p.height);
+        p.draw(xOf(1) + pad, w.y);
+        w.y -= p.height;
+      }
+    }
+    w.y -= 2;
     w.page.drawLine({ start: { x: w.margin.left, y: w.y }, end: { x: w.margin.left + w.width, y: w.y }, thickness: 0.4, color: LINE });
     w.y -= 3;
   }
@@ -615,7 +701,7 @@ export async function caseStatusPdf(c: CaseStatusInput, opts: PdfBuildOpts = {})
   const statusEn = c.status[0]?.toUpperCase() + c.status.slice(1);
   const status = ur ? statusUrdu(c.status) : both && statusUrdu(c.status) !== c.status ? `${statusEn}\n${statusUrdu(c.status)}` : statusEn;
   const time = c.nextHearing && /T/.test(c.nextHearing) ? (ur ? `، ${urduClock(formatTime(c.nextHearing))}` : `, ${formatTime(c.nextHearing)}`) : '';
-  const next = c.nextHearing ? `${date(c.nextHearing)}${time}` : ur ? UR.notFixed : both ? `Not fixed\n${UR.notFixed}` : 'Not fixed';
+  const next = c.nextHearing ? `${date(c.nextHearing)}${time}` : notFixed(lang);
   const rtl = { rtl: ur };
   await w.pairsAuto(
     [
@@ -642,7 +728,7 @@ export async function caseStatusPdf(c: CaseStatusInput, opts: PdfBuildOpts = {})
     await sectionHead('Fee', UR.fee, 2);
     await w.pairsAuto(
       [
-        [L('Agreed', UR.agreed), money(c.fee.agreed)],
+        [L('Agreed', UR.agreed), agreedFee(lang, c.fee.agreed)],
         [L('Received', UR.received), money(c.fee.received)],
         [L('Outstanding', UR.outstanding), money(c.fee.outstanding)],
       ],
@@ -674,6 +760,20 @@ export async function caseStatusPdf(c: CaseStatusInput, opts: PdfBuildOpts = {})
   return doc.save();
 }
 
+const noSmall = (s: string) => !/\p{Ll}/u.test(s);
+/**
+ * Is this paragraph of a draft a heading? All capitals, or one that opens in capitals and is mostly capitals:
+ * "Cr.P.C.", "No." and a name filled into it may carry small letters.
+ */
+function isHeading(para: string): boolean {
+  const t = para.trim();
+  const caps = t.match(/\p{Lu}/gu)?.length ?? 0;
+  const small = t.match(/\p{Ll}/gu)?.length ?? 0;
+  if (!caps || t.length > 400) return false;
+  const opening = t.split(/\s+/).slice(0, 4);
+  return !small || (opening.length === 4 && opening.every(noSmall) && caps >= 2 * small);
+}
+
 /** A drafted document on A4 with 1.5" left / 1" other margins, Times 12, numbered pages. Urdu paragraphs are right-aligned images. */
 export async function draftPdf(title: string, text: string, opts: PdfBuildOpts = {}): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
@@ -681,29 +781,28 @@ export async function draftPdf(title: string, text: string, opts: PdfBuildOpts =
   const f = await times(doc);
   const w = new Writer(doc, f, { top: 72, bottom: 72, left: 108, right: 72 }, A4, opts.renderer);
   const lh = 12 * 1.5;
-  const latin = (chunk: string) => {
-    for (const line of wrapText(chunk, f.regular, 12, w.width)) {
+  const latin = (para: string) => {
+    // Decided on the whole paragraph: the last words of an ordinary one ("489-F PPC") may be all capitals.
+    const heading = isHeading(para);
+    const font = heading ? f.bold : f.regular;
+    for (const line of wrapText(heading ? para.trim() : para, font, 12, w.width)) {
       w.ensure(lh);
-      const isHeading = !!line.trim() && line.trim() === line.trim().toUpperCase() && /[A-Z]/.test(line) && line.trim().length < 90;
-      const font = isHeading ? f.bold : f.regular;
-      const lw = font.widthOfTextAtSize(line.trim(), 12);
-      const x = isHeading ? w.margin.left + (w.width - lw) / 2 : w.margin.left;
-      if (line.trim()) w.page.drawText(isHeading ? line.trim() : line, { x, y: w.y - 12, size: 12, font, color: INK });
+      const x = heading ? w.margin.left + (w.width - font.widthOfTextAtSize(line, 12)) / 2 : w.margin.left;
+      if (line.trim()) w.page.drawText(line, { x, y: w.y - 12, size: 12, font, color: INK });
       w.y -= lh;
     }
   };
-  if (!hasArabic(text)) latin(text);
-  else {
-    for (const para of text.split('\n')) {
-      if (!hasArabic(para)) {
-        latin(para);
-        continue;
-      }
-      const b = await w.block(para.trim(), { width: w.width, size: 12, align: baseDirection(para) === 'rtl' ? 'right' : 'left' });
+  for (const para of text.split('\n')) {
+    if (!hasArabic(para)) {
+      latin(para);
+      continue;
+    }
+    for (const b of await w.pieces(para.trim(), { width: w.width, size: 12, align: baseDirection(para) === 'rtl' ? 'right' : 'left' })) {
       w.ensure(b.height);
       b.draw(w.margin.left, w.y);
-      w.y -= b.height + 2;
+      w.y -= b.height;
     }
+    w.y -= 2;
   }
   numberPages(doc, f.regular);
   await brandFooter(doc);
@@ -763,7 +862,7 @@ export async function feeStatementPdf(s: FeeStatementInput, opts: PdfBuildOpts =
     await w.pairsAuto(
       [
         [L('Case No.', UR.caseNo), c.caseNo || '—'],
-        [L('Agreed', UR.agreed), money(c.agreed)],
+        [L('Agreed', UR.agreed), agreedFee(lang, c.agreed)],
         [L('Received', UR.received), money(c.received)],
         [L('Outstanding', UR.outstanding), money(c.outstanding)],
       ],
@@ -792,7 +891,7 @@ export async function feeStatementPdf(s: FeeStatementInput, opts: PdfBuildOpts =
   await head('Total', UR.total, 2);
   await w.pairsAuto(
     [
-      [L('Agreed', UR.agreed), money(sum('agreed'))],
+      [L('Agreed', UR.agreed), agreedFee(lang, sum('agreed'))],
       [L('Received', UR.received), money(sum('received'))],
       [L('Outstanding', UR.outstanding), money(sum('outstanding'))],
     ],
@@ -821,6 +920,8 @@ export interface InvoicePdfInput {
   lines: InvoiceLine[];
   /** Percent; 0 or missing for a chamber not registered for sales tax. */
   taxRate?: number;
+  /** Money already received to take off the total. */
+  less?: number;
   taxName?: string;
   ntn?: string;
   strn?: string;
@@ -837,7 +938,7 @@ export async function invoicePdf(s: InvoicePdfInput, opts: PdfBuildOpts = {}): P
   const L = (en: string, u: string) => pick(lang, en, u);
   const money = ur ? rupeesUrdu : rupees;
   const date = (iso: string) => (ur ? formatPkUrdu(iso) : both ? `${formatPk(iso)}\n${formatPkUrdu(iso)}` : formatPk(iso));
-  const t = invoiceTotals(s.lines, s.taxRate);
+  const t = invoiceTotals(s.lines, s.taxRate, s.less);
   const taxed = t.tax > 0;
   const doc = await PDFDocument.create();
   doc.setTitle(`Invoice ${s.invoiceNo} - ${s.clientName}`);
@@ -909,6 +1010,10 @@ export async function invoicePdf(s: InvoicePdfInput, opts: PdfBuildOpts = {}): P
     const name = s.taxName || 'Sales tax on services';
     await row(`${ur ? UR.salesTax : name} @ ${s.taxRate}%`, money(t.tax));
     if (t.untaxed) await row(label('Expenses (at cost, no tax)', UR.expense), money(t.untaxed));
+  }
+  if (t.less) {
+    await row(label('Total', UR.total), money(t.total + t.less));
+    await row(label('Less: already received', UR.lessReceived), money(t.less));
   }
   await row(label('Amount due', UR.amountDue), money(t.total), { bold: true, size: 12 });
   if (!ur) w.text(amountInWords(t.total), { size: 9.5, font: f.italic, color: SOFT, align: 'right', gap: both ? 0 : 4 });

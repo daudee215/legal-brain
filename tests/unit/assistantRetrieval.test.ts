@@ -44,6 +44,12 @@ describe('rankJudgments', () => {
     expect(r[0].id).toBe('sc-1');
     expect(r.map((x) => x.id)).not.toContain('lhc-2');
   });
+  it('matches whole words, singular or plural', () => {
+    const index = [j('sc-1', 'A v. B', 'The inherent powers of the court.'), j('sc-2', 'Farzand v. State', 'Cookies were recovered.'), j('sc-3', 'C v. D', 'Arrears of rents. Two parties.')];
+    expect(rankJudgments(index, ['rent']).map((x) => x.id)).toEqual(['sc-3']);
+    expect(rankJudgments(index, ['party']).map((x) => x.id)).toEqual(['sc-3']);
+    expect(rankJudgments(index, queryTerms('How do I cook biryani?'))).toEqual([]);
+  });
   it('returns at most three judgments, and none for an empty query', () => {
     const many = Array.from({ length: 10 }, (_, i) => j(`sc-${i}`, `Bail case ${i}`, 'bail'));
     expect(rankJudgments(many, ['bail'])).toHaveLength(3);
@@ -59,6 +65,25 @@ describe('bestParagraphs', () => {
     expect(s).not.toContain('costs');
     expect(bestParagraphs([`bail ${'x'.repeat(5000)}`], ['bail']).length).toBeLessThanOrEqual(PASSAGE_CHARS);
   });
+
+  it('keeps the words that answer the question when they come late in a long paragraph', () => {
+    const filler = (n: number) => 'The learned counsel then referred to the facts of the matter at some length. '.repeat(n);
+    const facts = `${filler(18)}The suit was dismissed. ${filler(2)}`; // about 1,500 characters, and earlier in the judgment
+    const answer = `The suit was filed in time. ${filler(17)}The principle of res judicata bars a second suit between the same parties. ${filler(1)}`;
+    const s = bestParagraphs([facts, filler(1), answer], ['explain', 'res', 'judicata', 'suit']);
+    expect(s).toContain('The principle of res judicata bars a second suit between the same parties.');
+    expect(s).toContain('The suit was dismissed.'); // the second-best paragraph gets what is left, in reading order
+    expect(s.indexOf('dismissed')).toBeLessThan(s.indexOf('res judicata'));
+    expect(s.length).toBeLessThanOrEqual(PASSAGE_CHARS);
+  });
+
+  it('gives one matching paragraph the whole space', () => {
+    const p = `${'Facts of the matter are these. '.repeat(40)}Bail is the rule.${' More was said after that.'.repeat(40)}`;
+    const s = bestParagraphs([p], ['bail']);
+    expect(s).toContain('Bail is the rule.');
+    expect(s.length).toBeGreaterThan(800);
+    expect(s.length).toBeLessThanOrEqual(PASSAGE_CHARS);
+  });
 });
 
 describe('statutes', () => {
@@ -67,6 +92,28 @@ describe('statutes', () => {
     expect(hits[0].statute.id).toBe('crpc-1898');
     expect(hits[0].section.no).toBe('497');
     expect(statuteHref('crpc-1898', '497')).toBe('/app/laws/crpc-1898/#s-497');
+  });
+
+  const found = (q: string) => rankStatuteSections(statutes, queryTerms(q)).map((h) => `${h.statute.id}#${h.section.no}`);
+  it.each([
+    ['What is the law on rent default?', 'crpc-1898#561-A'], // "inherent"
+    ['What is the tax on gift of land?', 'punjab-rent-2009#15'], // "landlord"
+    ['Explain res judicata', 'crpc-1898#498'], // "arrest"
+    ['Explain res judicata', 'constitution-1973#19A'], // "restrictions"
+  ])('does not take letters inside another word for a match: %s', (q, wrong) => {
+    expect(found(q)).not.toContain(wrong);
+  });
+  it('leaves out a section that only shares one common word', () => {
+    expect(found('How does this matter proceed?')).toEqual([]);
+    expect(found('Which section of the Act?')).toEqual([]);
+    expect(found('grounds for khula')).toEqual([]); // "grounds" is also in the bail and eviction sections
+  });
+  it('one telling word is enough, singular or plural', () => {
+    expect(found('Police will not register my FIR')).toContain('crpc-1898#154');
+    expect(found('bail')).toContain('crpc-1898#497');
+    expect(found('dishonoured cheques')).toEqual(found('dishonoured cheque'));
+    expect(found('489-F')).toContain('ppc-1860#489-F');
+    expect(found('pre-arrest bail')[0]).toBe('crpc-1898#498');
   });
 });
 

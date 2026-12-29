@@ -1,18 +1,17 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import { ArrowLeft, CalendarClock, Clock, ClipboardCheck, Download, ExternalLink, FileText, Gavel, Link2, Loader2, NotebookPen, Pencil, Plus, UploadCloud, Users, Wallet } from 'lucide-react';
+import { ArrowLeft, CalendarClock, Clock, ClipboardCheck, Download, ExternalLink, FileText, Gavel, Link2, Loader2, NotebookPen, Pencil, Plus, RotateCcw, UploadCloud, Users, Wallet } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { CaseFormModal } from '../../../components/cases/CaseForm';
 import { WorkLog } from '../../../components/cases/WorkLog';
 import { HearingEditModal } from '../../../components/cases/HearingForm';
 import { ClientFormModal } from '../../../components/clients/ClientForm';
-import { pkr } from '../../../components/dashboard/widgets';
 import { DiaryEditModal } from '../../../components/diary/DiaryEdit';
 import { AgreedFeeModal, PaymentEditModal } from '../../../components/fees/PaymentEdit';
 import { iconBtnCls } from '../../../components/ui/Modal';
-import type { DiaryEntry } from '../../../types';
+import type { DiaryEntry, FeePayment, Hearing } from '../../../types';
 import { OutcomeDialog } from '../../../components/outcome/OutcomeDialog';
 import { StatusLinkDialog } from '../../../components/cases/StatusLinkDialog';
 import { useLang } from '../../../lib/i18n';
@@ -25,6 +24,7 @@ import { hasFile, UploadBadge, useDocFile } from '../../../components/docs/DocFi
 import { ScanButton } from '../../../components/docs/ScanToPdf';
 import { CaseStatusButton, FeeReceiptButton, HearingPrepButton, StatusSheetLink } from '../../../components/pdf/PdfButtons';
 import { CaseCalendarButton } from '../../../components/reminders/CalendarButtons';
+import { usePageTitle } from '../../../components/shell/PageTitle';
 import { useRole } from '../../../components/shell/RoleProvider';
 import { Badge, btn, Card, CardTitle, EmptyState, StatusBadge } from '../../../components/ui';
 import { Loading } from '../../../components/ui/Loading';
@@ -33,6 +33,8 @@ import { useToast } from '../../../components/ui/Toast';
 import { formatDate, formatClock, pktDateKey, todayKey } from '../../../lib/dates';
 import { tooBigMessage } from '../../../lib/cloud/storage';
 import { uploadDocument } from '../../../lib/docText';
+import { pkr } from '../../../lib/money';
+import { isClosed } from '../../../lib/nextHearing';
 import { can } from '../../../lib/permissions';
 import { getMode } from '../../../lib/store';
 import { getCase, getClient, getCourt, getFeeLedger, snapshot, type Snapshot } from '../../../lib/repo';
@@ -58,10 +60,11 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
   const [paying, setPaying] = useState(false);
   const [payFor, setPayFor] = useState<{ id: string; amount: number; note: string } | null>(null);
   const [recording, setRecording] = useState(false);
-  const [editingCase, setEditingCase] = useState(false);
+  const [editingCase, setEditingCase] = useState<false | 'edit' | 'reopen'>(false);
   const [editingClient, setEditingClient] = useState(false);
-  const [editHearing, setEditHearing] = useState<number | null>(null);
-  const [editPayment, setEditPayment] = useState<number | null>(null);
+  // The entry itself, as it was when its form was opened: its place in the list can change while the form is open.
+  const [editHearing, setEditHearing] = useState<{ h: Hearing; i: number } | null>(null);
+  const [editPayment, setEditPayment] = useState<{ p: FeePayment; i: number } | null>(null);
   const [editingFee, setEditingFee] = useState(false);
   const [editNote, setEditNote] = useState<DiaryEntry | null>(null);
   const canEditCase = can(role, 'cases.edit');
@@ -85,6 +88,7 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
     if (!c) return { c: undefined } as const;
     return { c, court: await getCourt(c.courtId), client: await getClient(c.clientId), fee: await getFeeLedger(c.id) };
   }, [id]);
+  usePageTitle(data?.c?.title);
 
   if (!data) return <Loading />;
   const { c } = data;
@@ -92,6 +96,7 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
   const { court, client, fee } = data;
   const docs = db.docs.filter((d) => d.caseId === c.id);
   const inCloud = getMode() === 'cloud';
+  const isPrivate = !!c.private;
 
   async function addFiles(list: File[]) {
     setUpErr(null);
@@ -116,15 +121,18 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
     }
     setUpBusy(null);
     if (errors.length) setUpErr(errors.join(' '));
-    if (done) toast.show(tr(pending ? 'case.savedPending' : inCloud ? 'case.savedShared' : 'case.savedFile'));
+    if (done) toast.show(tr(pending ? 'case.savedPending' : !inCloud ? 'case.savedFile' : isPrivate ? 'case.savedPrivate' : 'case.savedShared'));
   }
   const notes = db.diary.filter((d) => d.caseId === c.id).sort((a, b) => (a.date < b.date ? 1 : -1));
   const members = db.chamber.members.filter((m) => c.assignedTo.includes(m.id));
   // Newest first, each keeping its place in `c.hearings` so a correction targets the right entry.
   const hearingRows = c.hearings.map((h, i) => ({ h, i })).sort((a, b) => (a.h.date < b.h.date ? 1 : -1));
   const hearings = hearingRows.map((r) => r.h);
+  const hearingDays = hearings.map((h) => pktDateKey(h.date));
   const today = todayKey();
-  const daysToNext = c.nextHearing ? daysBetween(today, pktDateKey(c.nextHearing)) : null;
+  const nextDay = pktDateKey(c.nextHearing ?? '');
+  const daysToNext = nextDay ? daysBetween(today, nextDay) : null;
+  const filedDay = c.filedOnUnknown ? '' : pktDateKey(c.filedOn);
 
   const tabs: { key: Tab; label: string; count?: number; icon: typeof Gavel }[] = [
     { key: 'overview', label: tr('case.tab.overview'), icon: Gavel },
@@ -139,16 +147,20 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
   return (
     <div className="space-y-6">
       <Link href="/app/cases/" className="group inline-flex items-center gap-1 text-sm text-ink-soft hover:text-ink">
-        <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-0.5" /> {tr('case.allCases')}
+        <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-0.5 rtl:rotate-180 rtl:group-hover:translate-x-0.5" /> {tr('case.allCases')}
       </Link>
 
       <section className="relative isolate overflow-hidden rounded-3xl bg-night p-6 text-ivory shadow-xl shadow-night/20 sm:p-8">
         <div className="pointer-events-none absolute -right-20 -top-20 -z-10 h-72 w-72 rounded-full bg-bronze/25 blur-3xl" aria-hidden />
         <div className="flex flex-wrap items-center gap-2">
-          <StatusBadge status={c.status} />
-          <Badge tone="bronze">{tr(`cat.${c.category}`, undefined, c.category)}</Badge>
-          {/* On the dark header the badge sits on a light pill, to keep its contrast. */}
-          <span className="inline-flex rounded-full bg-ivory empty:hidden">
+          {/* On the dark header each badge sits on a pill of its own, to keep its contrast. */}
+          <span className="inline-flex rounded-full bg-ivory dark:bg-paper">
+            <StatusBadge status={c.status} />
+          </span>
+          <span className="inline-flex rounded-full bg-ivory dark:bg-paper">
+            <Badge tone="bronze">{tr(`cat.${c.category}`, undefined, c.category)}</Badge>
+          </span>
+          <span className="inline-flex rounded-full bg-ivory empty:hidden dark:bg-paper">
             <LockBadge item={c} />
           </span>
           <span className="font-mono text-sm text-ivory/60">{c.caseNo}</span>
@@ -170,22 +182,31 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
           </div>
           <div>
             <dt className="text-ivory/50">{tr('case.next')}</dt>
-            <dd className="font-semibold text-bronze-soft">{c.nextHearing ? `${formatDate(c.nextHearing)}, ${formatClock(c.nextHearing)}` : tr('case.notFixed')}</dd>
+            <dd className="font-semibold text-bronze-soft">{!c.nextHearing ? tr('case.notFixed') : nextDay ? `${formatDate(c.nextHearing)}, ${formatClock(c.nextHearing)}` : tr('case.badDate')}</dd>
           </div>
         </dl>
         <div className="mt-6 flex flex-wrap items-center gap-3">
-          {can(role, 'cases.edit') && c.status !== 'decided' && c.status !== 'disposed' && (
+          {canEditCase && !isClosed(c) && (
             <button
               onClick={() => setRecording(true)}
-              className="inline-flex items-center gap-2 rounded-lg bg-bronze px-4 py-2 text-sm font-medium text-ivory shadow-sm shadow-bronze/30 transition hover:-translate-y-0.5 hover:bg-bronze/90"
+              className="inline-flex items-center gap-2 rounded-lg bg-bronze px-4 py-2 text-sm font-medium text-ivory dark:text-paper shadow-sm shadow-bronze/30 transition hover:-translate-y-0.5 hover:bg-bronze/90"
             >
               <ClipboardCheck className="h-4 w-4" /> {tr('case.recordOutcome')}
+            </button>
+          )}
+          {canEditCase && isClosed(c) && (
+            <button
+              type="button"
+              onClick={() => setEditingCase('reopen')}
+              className="inline-flex items-center gap-2 rounded-lg bg-bronze px-4 py-2 text-sm font-medium text-ivory dark:text-paper shadow-sm shadow-bronze/30 transition hover:-translate-y-0.5 hover:bg-bronze/90"
+            >
+              <RotateCcw className="h-4 w-4" aria-hidden /> {tr('case.reopen')}
             </button>
           )}
           {canEditCase && (
             <button
               type="button"
-              onClick={() => setEditingCase(true)}
+              onClick={() => setEditingCase('edit')}
               aria-label={tr('edit.case.editAria', { title: c.title }, `Edit case ${c.title}`)}
               className="inline-flex items-center gap-2 rounded-lg bg-ivory px-4 py-2 text-sm font-medium text-night transition hover:-translate-y-0.5"
             >
@@ -221,7 +242,7 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
             </span>
           )}
           <span className="rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs text-ivory/80">
-            {tr('case.sinceFiling', { n: daysBetween(c.filedOn, today) })}
+            {filedDay ? tr('case.sinceFiling', { n: daysBetween(filedDay, today) }) : tr('case.noFiledOn')}
           </span>
         </div>
       </section>
@@ -255,7 +276,8 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
         {active === 'overview' && (
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.5fr_1fr]">
             <div className="space-y-6">
-              {c.result && (
+              {/* A case opened again keeps its earlier result on record, but it is no longer the result. */}
+              {c.result && isClosed(c) && (
                 <Card className="border-ok/40 bg-ok/5">
                   <CardTitle>{tr('case.result')}</CardTitle>
                   <p>{c.result}</p>
@@ -311,9 +333,11 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
                   </span>
                   <div>
                     <p className="font-medium">{client.name}</p>
-                    <p className="text-ink-soft">{client.phone}</p>
                     <p className="text-ink-soft">
-                      {client.cnicMasked} · {client.city}
+                      <bdi dir="ltr">{client.phone}</bdi>
+                    </p>
+                    <p className="text-ink-soft">
+                      <bdi dir="ltr">{client.cnicMasked}</bdi> · {client.city}
                     </p>
                   </div>
                 </div>
@@ -328,7 +352,7 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
                   <Badge key={m.id}>{m.name}</Badge>
                 ))}
               </div>
-              <p className="mt-5 text-xs text-ink-soft">{tr('case.filedOn', { date: formatDate(c.filedOn) })}</p>
+              <p className="mt-5 text-xs text-ink-soft">{filedDay ? tr('case.filedOn', { date: formatDate(filedDay) }) : tr('case.noFiledOn')}</p>
               <p className="mt-5 text-xs uppercase tracking-wide text-ink-soft">{tr('case.shareClient')}</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 <StatusSheetLink caseId={c.id} />
@@ -346,7 +370,7 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
               <EmptyState title={tr('case.noHearings')} />
             ) : (
               <ol className="relative space-y-6 border-l-2 border-line pl-6">
-                {c.nextHearing && pktDateKey(c.nextHearing) >= today && (
+                {c.nextHearing && !isClosed(c) && nextDay >= today && (
                   <li className="relative">
                     <span className="absolute -left-[31px] top-1 h-3.5 w-3.5 rounded-full border-2 border-paper bg-bronze ring-4 ring-bronze/20" />
                     <p className="text-sm font-semibold text-bronze">
@@ -360,7 +384,12 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
                     <span className="absolute -left-[31px] top-1 h-3.5 w-3.5 rounded-full border-2 border-paper bg-ink-soft" />
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="text-sm font-semibold">{formatDate(h.date)}</p>
+                        <p className="text-sm font-semibold">
+                          {formatDate(h.date)}
+                          {hearingDays[i] && hearingDays.indexOf(hearingDays[i]) !== hearingDays.lastIndexOf(hearingDays[i]) && (
+                            <span className="ms-2 text-xs font-normal text-ink-soft">{tr('case.sameDay')}</span>
+                          )}
+                        </p>
                         <p className="font-reading text-sm">{h.proceedings}</p>
                         {h.nextDate && <p className="text-xs text-ink-soft">{tr('case.nextDate', { date: formatDate(h.nextDate) })}</p>}
                       </div>
@@ -370,7 +399,7 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
                           className={`${iconBtnCls} shrink-0`}
                           aria-label={tr('edit.hearing.editAria', { date: formatDate(h.date) }, `Correct hearing of ${formatDate(h.date)}`)}
                           title={tr('edit.hearing.title', undefined, 'Correct hearing')}
-                          onClick={() => setEditHearing(at)}
+                          onClick={() => setEditHearing({ h, i: at })}
                         >
                           <Pencil className="h-4 w-4" aria-hidden />
                         </button>
@@ -527,6 +556,7 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
                 agreed={fee?.agreed}
                 initialAmount={payFor?.amount}
                 initialNote={payFor?.note}
+                promiseId={payFor?.id}
                 onDone={(m) => {
                   setPaying(false);
                   setPayFor(null);
@@ -550,20 +580,24 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
                     </div>
                   ))}
                 </div>
-                <div className="mt-5">
-                  <div className="mb-1 flex justify-between text-xs text-ink-soft">
-                    <span>{tr('case.collected')}</span>
-                    <span className="tabular-nums">{Math.round((fee.received / Math.max(1, fee.agreed)) * 100)}%</span>
+                {fee.agreed > 0 ? (
+                  <div className="mt-5">
+                    <div className="mb-1 flex justify-between text-xs text-ink-soft">
+                      <span>{tr('case.collected')}</span>
+                      <span className="tabular-nums">{Math.round((fee.received / fee.agreed) * 100)}%</span>
+                    </div>
+                    <div className="h-2.5 overflow-hidden rounded-full bg-line/60">
+                      <motion.div
+                        className="h-full rounded-full bg-bronze"
+                        initial={{ width: 0 }}
+                        animate={{ width: `${Math.min(100, (fee.received / fee.agreed) * 100)}%` }}
+                        transition={{ duration: 1, ease: [0.22, 1, 0.36, 1] }}
+                      />
+                    </div>
                   </div>
-                  <div className="h-2.5 overflow-hidden rounded-full bg-line/60">
-                    <motion.div
-                      className="h-full rounded-full bg-bronze"
-                      initial={{ width: 0 }}
-                      animate={{ width: `${Math.min(100, (fee.received / Math.max(1, fee.agreed)) * 100)}%` }}
-                      transition={{ duration: 1, ease: [0.22, 1, 0.36, 1] }}
-                    />
-                  </div>
-                </div>
+                ) : (
+                  <p className="mt-5 text-xs text-ink-soft">{tr('case.noAgreed')}</p>
+                )}
                 <h3 className="mb-2 mt-6 font-sans text-xs font-semibold uppercase tracking-wide text-ink-soft">{tr('case.payments')}</h3>
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
@@ -583,7 +617,7 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
                         .map(({ p, i }) => (
                           <tr key={i} className="border-b border-line/60">
                             <td className="whitespace-nowrap py-2.5">{formatDate(p.date)}</td>
-                            <td className="py-2.5">{p.mode}</td>
+                            <td className="py-2.5">{tr(`munshi.mode.${p.mode}`, undefined, p.mode)}</td>
                             <td className="py-2.5 text-ink-soft">{p.note ?? '—'}</td>
                             <td className="py-2.5 text-right font-medium tabular-nums">{pkr(p.amount)}</td>
                             <td className="whitespace-nowrap py-2.5 pl-3 text-right">
@@ -594,7 +628,7 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
                                   className={iconBtnCls}
                                   aria-label={tr('edit.payment.editAria', { amount: pkr(p.amount), date: formatDate(p.date) }, `Edit payment of ${pkr(p.amount)} on ${formatDate(p.date)}`)}
                                   title={tr('edit.edit', undefined, 'Edit')}
-                                  onClick={() => setEditPayment(i)}
+                                  onClick={() => setEditPayment({ p, i })}
                                 >
                                   <Pencil className="h-3.5 w-3.5" aria-hidden />
                                 </button>
@@ -637,23 +671,24 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
       {editingCase && (
         <CaseFormModal
           initial={c}
+          reopen={editingCase === 'reopen'}
           courts={db.courts}
           clients={db.clients}
           members={db.chamber.members}
           onClose={() => setEditingCase(false)}
-          onSaved={(x) => done(tr('edit.case.saved', { title: x.title }, `Saved changes to “${x.title}”`))}
+          onSaved={(x, reopened) => done(tr(reopened ? 'edit.case.reopened' : 'edit.case.saved', { title: x.title }, `Saved changes to “${x.title}”`))}
         />
       )}
       {editingClient && client && (
         <ClientFormModal client={client} caseCount={db.cases.filter((x) => x.clientId === client.id).length} onClose={() => setEditingClient(false)} onDone={done} />
       )}
-      {editHearing !== null && c.hearings[editHearing] && (
-        <HearingEditModal caseId={c.id} index={editHearing} hearing={c.hearings[editHearing]} onClose={() => setEditHearing(null)} onDone={done} />
+      {editHearing && (
+        <HearingEditModal caseId={c.id} index={editHearing.i} hearing={editHearing.h} onClose={() => setEditHearing(null)} onDone={done} />
       )}
       {editNote && <DiaryEditModal entry={editNote} cases={db.cases} onClose={() => setEditNote(null)} onDone={done} />}
       {seeFees && editingFee && <AgreedFeeModal caseId={c.id} agreed={fee?.agreed} onClose={() => setEditingFee(false)} onDone={done} />}
-      {seeFees && editPayment !== null && fee?.payments[editPayment] && (
-        <PaymentEditModal caseId={c.id} index={editPayment} payment={fee.payments[editPayment]} onClose={() => setEditPayment(null)} onDone={done} />
+      {seeFees && editPayment && (
+        <PaymentEditModal caseId={c.id} index={editPayment.i} payment={editPayment.p} onClose={() => setEditPayment(null)} onDone={done} />
       )}
       {sharing && cloud && (
         <StatusLinkDialog
@@ -662,6 +697,7 @@ function CaseDetailBody({ id, db }: { id: string; db: Snapshot }) {
           caseId={c.id}
           caseTitle={c.title}
           clientPhone={client?.phone}
+          clientLang={client?.msgLang}
           notify={toast.show}
           onClose={() => setSharing(false)}
         />

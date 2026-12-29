@@ -1,9 +1,18 @@
 -- Wakeel Pro: operator admin panel, error reports, and "delete my account".
--- Run in the Supabase SQL editor after schema.sql, plans.sql and storage.sql. Safe to run more than once.
+-- Run in the Supabase SQL editor after schema.sql, plans.sql and storage.sql. Safe to run again until
+-- stage1-2026-12.sql, which replaces is_app_admin, admin_overview and the account deletion functions, has been run.
 --
 -- After running it, make yourself the operator (once), with YOUR sign-in email:
 --   insert into public.app_admins (user_id) select id from auth.users where email = 'you@example.com';
 -- The email never goes into the repo: the admin list lives only in the database.
+
+-- All or nothing, and never over a newer version: stop if later files have already replaced parts of this one.
+begin;
+do $$ begin
+  if to_regprocedure('public.payment_ref_key(text)') is not null then
+    raise exception 'Not run: later files have replaced parts of this one, and running it again would undo them. To change something, put the new version in a new file and run that.';
+  end if;
+end $$;
 
 -- ── Operators ────────────────────────────────────────────────────────────────
 create table if not exists public.app_admins (
@@ -199,8 +208,13 @@ begin
       delete from public.chambers where id = r.chamber_id; -- members, data, billing, invites, backups, activity, links cascade
     end if;
   end loop;
+  if exists (select 1 from storage.objects o where o.bucket_id = 'chamber-files' and o.name like 'users/' || v_uid::text || '/%') then
+    raise exception 'private files still stored'; -- the app removes them first; not library-uploads, approved PDFs stay
+  end if;
   delete from public.app_admins where user_id = v_uid;
   delete from auth.users where id = v_uid; -- remaining memberships cascade; other references become null
 end $$;
 revoke all on function public.delete_my_account(text) from public, anon;
 grant execute on function public.delete_my_account(text) to authenticated;
+
+commit;

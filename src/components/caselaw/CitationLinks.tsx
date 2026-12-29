@@ -2,19 +2,20 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
-import { loadOfficialJudgments, officialHref, type OfficialJudgment } from '../../lib/caselaw';
-import { citationLinks } from '../../lib/citationLinks';
+import { officialHref } from '../../lib/caselaw';
+import { citationLinks, type CitedByInfo, type CitesRow } from '../../lib/citationLinks';
 import { citedHref, loadCaseLinks, loadCitedPrecedents, type CaseLinks, type CitedIndex } from '../../lib/precedents';
 import { Card } from '../ui';
+import { useJudgmentRows } from './useJudgmentLists';
 
 const SHOW = 12;
 
-/** Sidebar cards: "Cited in" (judgments here that cite this one) and "Cases this judgment cites". */
-export function CitationLinks({ judgmentId, citation, body }: { judgmentId: string; citation?: string; body: string[] }) {
+export type JudgmentLinks = { cites: CitesRow[]; citedBy: CitedByInfo | null };
+
+/** The citations in a judgment, both ways, for the links in its text and the cards beside it. Null until the lists arrive. */
+export function useCitationLinks(judgmentId: string, citation: string | undefined, body: string[]): JudgmentLinks | null {
   const [index, setIndex] = useState<CitedIndex | null>(null);
   const [caseLinks, setCaseLinks] = useState<CaseLinks | undefined>();
-  const [all, setAll] = useState<OfficialJudgment[]>([]);
-  const [more, setMore] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -24,19 +25,21 @@ export function CitationLinks({ judgmentId, citation, body }: { judgmentId: stri
     void loadCaseLinks()
       .then((x) => live && setCaseLinks(x))
       .catch(() => {});
-    void loadOfficialJudgments()
-      .then((x) => live && setAll(x))
-      .catch(() => {});
     return () => {
       live = false;
     };
   }, []);
 
-  const links = useMemo(() => (index ? citationLinks(index, judgmentId, citation, body, caseLinks) : null), [index, judgmentId, citation, body, caseLinks]);
-  const titles = useMemo(() => new Map(all.map((j) => [j.id, j])), [all]);
-  if (!links) return null;
-  const { cites, citedBy } = links;
+  return useMemo(() => (index ? citationLinks(index, judgmentId, citation, body, caseLinks) : null), [index, judgmentId, citation, body, caseLinks]);
+}
+
+/** Sidebar cards: "Cited in" (judgments here that cite this one) and "Cases this judgment cites". */
+export function CitationLinks({ links: { cites, citedBy } }: { links: JudgmentLinks }) {
+  const [more, setMore] = useState(false);
   const shownCites = more ? cites : cites.slice(0, SHOW);
+  const citing = citedBy ? citedBy.ids.slice(0, 8) : [];
+  // Case names for the links below, from the lists of those courts only.
+  const { rows: titles } = useJudgmentRows([...citing, ...shownCites.flatMap((c) => (c.ourId && !c.title ? [c.ourId] : []))]);
 
   return (
     <>
@@ -47,7 +50,7 @@ export function CitationLinks({ judgmentId, citation, body }: { judgmentId: stri
             {citedBy.count.toLocaleString()} judgment{citedBy.count === 1 ? '' : 's'} in this library cite{citedBy.count === 1 ? 's' : ''} {citedBy.cite || 'this judgment'}.
           </p>
           <ul className="space-y-1.5 text-sm">
-            {citedBy.ids.slice(0, 8).map((id) => {
+            {citing.map((id) => {
               const j = titles.get(id);
               return (
                 <li key={id}>

@@ -7,6 +7,7 @@ import { letterheadOf } from '../../lib/chamberSettings';
 import { todayKey } from '../../lib/dates';
 import { downloadBlob } from '../../lib/files';
 import { useLang } from '../../lib/i18n';
+import { statementRows } from '../../lib/invoice';
 import { buildPrepInput, hearingPrepPdf } from '../../lib/pdfBriefs';
 import { caseStatusPdf, feeReceiptPdf, feeStatementPdf, type PdfLang } from '../../lib/pdfDocs';
 import { getDb } from '../../lib/store';
@@ -122,20 +123,12 @@ export function FeeStatementButton({ clientId, label = 'Fee statement', classNam
         const db = getDb();
         const [client, chamber] = await Promise.all([getClient(clientId), getChamber()]);
         if (!client) throw new Error('Client not found');
-        const cases = db.cases.filter((c) => c.clientId === clientId);
-        const ledgers = cases.map((c) => ({ c, f: (db.fees ?? []).find((x) => x.caseId === c.id) })).filter((x) => x.f && x.f.agreed > 0);
-        const rows = ledgers.map(({ c, f }) => {
-          const received = (f!.payments ?? []).reduce((n, p) => n + Math.max(0, p.amount || 0), 0);
-          return { title: c.title, caseNo: c.caseNo, agreed: f!.agreed, received, outstanding: Math.max(0, f!.agreed - received) };
-        });
-        const payments = ledgers.flatMap(({ c, f }) => (f!.payments ?? []).map((p) => ({ date: p.date, caseTitle: c.title, mode: p.mode, amount: p.amount, note: p.note })));
         const bytes = await feeStatementPdf({
           chamberName: chamber.name,
           ...letterheadOf(db),
           clientName: client.name,
           date: todayKey(),
-          cases: rows,
-          payments,
+          ...statementRows({ cases: db.cases, fees: db.fees ?? [] }, clientId),
           lang,
         });
         downloadBlob(bytes, `Fee statement ${client.name}${langSuffix(lang)}.pdf`);
@@ -157,7 +150,8 @@ export function FeeReceiptButton({ caseId, paymentIndex, label = 'Receipt', clas
         const p = ledger?.payments[paymentIndex];
         if (!c || !p) throw new Error('Payment not found');
         const client = await getClient(c.clientId);
-        const receiptNo = `R-${c.id.toUpperCase()}-${String(paymentIndex + 1).padStart(3, '0')}`;
+        // A payment from before the number was stored keeps the one its place in the list gave it.
+        const receiptNo = `R-${c.id.toUpperCase()}-${String(p.no ?? paymentIndex + 1).padStart(3, '0')}`;
         const bytes = await feeReceiptPdf({
           receiptNo,
           chamberName: chamber.name,

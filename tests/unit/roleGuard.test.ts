@@ -87,6 +87,18 @@ describe('isOutcomeOnly', () => {
   it('needs the same cases in the same order', () => {
     expect(isOutcomeOnly([kase('A'), kase('B')], [kase('B'), kase('A')])).toBe(false);
   });
+  /** Every row here must also hold for `cases_outcome_only` in supabase/stage1-2026-12.sql. */
+  it('the stage, status and result move only with a new hearing; the next date also alone, but only to another day', () => {
+    const more = { hearings: [hearing('2026-01-01'), hearing('2026-02-01')] };
+    const ok = (change: Record<string, unknown>) => isOutcomeOnly([kase('A', { nextHearing: '2026-02-01' })], [kase('A', { nextHearing: '2026-02-01', ...change })]);
+    for (const change of [{ stage: 'Final arguments' }, { status: 'decided' }, { result: 'won' }, { nextHearing: undefined }, { nextHearing: 'soon' }]) {
+      expect(ok(change), JSON.stringify(change)).toBe(false);
+      expect(ok({ ...more, ...change }), JSON.stringify(change)).toBe(true);
+    }
+    expect(ok({ nextHearing: '2026-03-01T09:00:00+05:00' })).toBe(true);
+    expect(ok({ remindedFor: '2026-02-01' })).toBe(true);
+    expect(isOutcomeOnly([kase('A', { hearings: undefined })], [kase('A', { hearings: [] })])).toBe(true);
+  });
 });
 
 describe('undoForbidden', () => {
@@ -97,6 +109,20 @@ describe('undoForbidden', () => {
     expect(data.cases).toEqual(saved().cases);
     expect(data.clients).toEqual(saved().clients);
     expect(undone.sort()).toEqual(['cases', 'clients']);
+  });
+  it('undoes cases one by one: an outcome is kept whatever happened to another case', () => {
+    const heard = { hearings: [hearing('2026-01-01'), hearing('2026-02-01')], nextHearing: '2026-03-01', status: 'adjourned' };
+    const next = { ...saved(), cases: [kase('A', { ...heard, title: 'Renamed' }), kase('GONE', heard), kase('B', { remindedFor: '2026-03-01' })] };
+    const { data, cases } = undoForbidden('clerk', saved(), next);
+    expect(data.cases).toEqual([kase('A', heard), kase('B', { remindedFor: '2026-03-01' })]);
+    expect(cases).toEqual([{ id: 'A', title: 'Case A', why: 'role' }, { id: 'GONE', title: 'Case GONE', why: 'gone' }]);
+    // A server that takes no reminder mark from a clerk: the mark alone goes.
+    expect(undoForbidden('clerk', saved(), next, undefined, false).data.cases).toEqual([kase('A', heard), kase('B')]);
+  });
+  it('a clerk who may not write in the diary records no outcomes either', () => {
+    const base = { ...saved(), settings: [{ id: 'main', access: { clerk: ['documents.upload'] } }] };
+    const next = { ...base, cases: [kase('A', { hearings: [hearing('2026-01-01'), hearing('2026-02-01')] }), kase('B')] };
+    expect(undoForbidden('clerk', base, next)).toMatchObject({ data: { cases: base.cases }, undone: ['cases'], cases: [{ id: 'A', why: 'role' }] });
   });
   it('does nothing for a senior', () => {
     expect(undoForbidden('senior', saved(), { ...saved(), cases: [] }).undone).toEqual([]);

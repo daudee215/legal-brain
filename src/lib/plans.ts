@@ -1,3 +1,5 @@
+import type { LangCtx } from './i18n';
+
 /**
  * The three ways to use Wakeel Pro. Every plan has the same practice features; they differ in
  * how many people can share the account. Keep SEATS in step with supabase/plans.sql.
@@ -19,9 +21,11 @@ export const planOf = (c: { plan?: unknown } | null | undefined): Plan => (isPla
 /** Pages a solo advocate never needs: the team page and the clerk's Munshi screen. */
 export const TEAM_PAGES = ['/app/chamber/', '/app/munshi/'];
 
-/** Why `plan` can't hold `members` people, or '' when it can. */
-export function planTooSmall(plan: Plan, members: number): string {
+/** Why `plan` can't hold `members` people, or '' when it can. In the screen language when `t` is given. */
+export function planTooSmall(plan: Plan, members: number, t?: LangCtx['t']): string {
   const { seats, name } = PLANS[plan];
   if (members <= seats) return '';
-  return `${name} allows ${seats === 1 ? 'only you' : `up to ${seats} people`}, and you have ${members}. Remove ${members - seats} first.`;
+  const remove = members - seats;
+  if (t) return t(seats === 1 ? 'plan.tooSmall.solo' : 'plan.tooSmall.team', { plan: t(`plan.${plan}`, undefined, name), seats, n: members, remove });
+  return `${name} allows ${seats === 1 ? 'only you' : `up to ${seats} people`}, and you have ${members}. Remove ${remove} first.`;
 }

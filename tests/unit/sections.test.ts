@@ -3,8 +3,10 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { sectionsCited } from '../../scripts/lib/sections.mjs';
 import { validSections } from '../../scripts/fill-sections.mjs';
+import { LAWS } from '../../scripts/import-sc-judgments.mjs';
 
 const valid = validSections() as Record<string, Set<string>>;
+const incomeTax = (LAWS as [string, string, RegExp][]).find(([id]) => id === 'income-tax-2001')![2];
 
 describe('the sections a judgment cites', () => {
   it('reads lists, sub-sections, Articles and CPC Orders, and keeps only real sections', () => {
@@ -41,6 +43,32 @@ describe('the sections a judgment cites', () => {
   it('reads the laws added later: Registration Act, DMMA, NAB Ordinance, Income Tax', () => {
     expect(sectionsCited('unregistered under section 17 of the Registration Act; section 9(a)(vi) of the National Accountability Ordinance, 1999', valid)).toEqual(['registration-1908:17', 'nao-1999:9']);
     expect(sectionsCited('section 2(ii) of the Dissolution of Muslim Marriages Act, 1939 and section 122(5A) of the Income Tax Ordinance, 2001', valid)).toEqual(['dmma-1939:2', 'income-tax-2001:122']);
+  });
+  it('does not take the repealed Income Tax Ordinance of 1979 for the one of 2001', () => {
+    for (const name of ['Ordinance, 1979', 'Ordinance 1979 (since repealed)', 'Ordinance ,1979', 'Ordinance (XXXI of 1979)', 'Ordinance, (XXXI of) 1979', 'Ordinance of 1979']) {
+      expect(sectionsCited(`notice under Section 61 of the Income Tax ${name}`, valid)).toEqual([]);
+      expect(incomeTax.test(`the Income Tax ${name}`)).toBe(false);
+    }
+    for (const name of ['Ordinance, 2001', 'Ordinance', 'Ordinance, 2001 (as the Ordinance of 1979 was repealed)']) {
+      expect(sectionsCited(`section 122 of the Income Tax ${name}`, valid)).toEqual(['income-tax-2001:122']);
+      expect(incomeTax.test(`the Income Tax ${name}`)).toBe(true);
+    }
+  });
+  it('with no year, means the Ordinance of 1979 in a judgment that is about that one', () => {
+    // shc-138371, shc-122314, sc-c-a-1590-2006
+    const old = 'a reference under section 136 of the Income Tax Ordinance, 1979. An order under section 62 of the Income Tax Ordinance';
+    expect(sectionsCited(old, valid)).toEqual([]);
+    expect(incomeTax.test(old)).toBe(false);
+    const both = `${old}; section 156 of the 1979 Ordinance is now section 221 of the Income Tax Ordinance, 2001`;
+    expect(sectionsCited(both, valid)).toEqual(['income-tax-2001:221']);
+    expect(incomeTax.test(both)).toBe(true);
+    const current = 'notice under section 122 of the Income Tax Ordinance, 2001, which took the place of the Income Tax Ordinance, 1979. Section 120 of the Income Tax Ordinance';
+    expect(sectionsCited(current, valid)).toEqual(['income-tax-2001:122', 'income-tax-2001:120']);
+  });
+  it('reads "9-C CNSA" as section 9, clause (c), and does so for no other law', () => {
+    expect(sectionsCited('FIR under section 9-C of the Control of Narcotic Substances Act, 1997', valid)).toEqual(['cnsa-1997:9']);
+    expect(sectionsCited('u/s 9-B CNSA', valid)).toEqual(['cnsa-1997:9']);
+    expect(sectionsCited('u/s 9-K CNSA; section 23-C of the Contract Act; section 6-B PPC', valid)).toEqual([]);
   });
   it('the counts file agrees with the Case Law lists', () => {
     const counts = JSON.parse(readFileSync('public/caselaw/sections.json', 'utf8')) as Record<string, number>;

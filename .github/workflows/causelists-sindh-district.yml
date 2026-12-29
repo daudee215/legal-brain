@@ -13,14 +13,18 @@ on:
   workflow_dispatch:
     inputs:
       day:
-        description: 'Which day to fetch: next (the next court day) or today'
+        description: 'Which day to fetch: next (the next court day; before 8 am in Pakistan that is the same morning) or today'
         required: false
         default: next
         type: choice
         options: [next, today]
+  # GitHub starts these about 6 hours late (measured 22–26 Dec 2026), so the evening and the morning each have a slot that
+  # is on time when GitHub is late, and one that is on time when it is not. The two morning slots are named again in DAY.
   schedule:
-    - cron: '0 14 * * 0-5' # 19:00 PKT Sun–Fri — the next court day's lists (Mon–Sat)
-    - cron: '30 0 * * 1-6' # 05:30 PKT Mon–Sat — today's lists again, with late additions
+    - cron: '7 9 * * 0-5' # 14:07 PKT Sun–Fri, in practice about 20:00 — the next court day's lists (Mon–Sat)
+    - cron: '0 14 * * 0-5' # 19:00 PKT Sun–Fri, in practice after midnight — the same day's lists again
+    - cron: '37 19 * * 0-5' # 00:37 PKT Mon–Sat, in practice about 06:30 — today's lists again, with late additions
+    - cron: '30 0 * * 1-6' # 05:30 PKT Mon–Sat, in practice about 11:30 — the same
 
 permissions:
   contents: read
@@ -43,7 +47,7 @@ jobs:
       # The fetcher needs no packages (plain fetch + regex), so there is no npm install.
       - name: Fetch the Karachi district court cause lists
         env:
-          DAY: ${{ github.event.inputs.day || (github.event.schedule == '30 0 * * 1-6' && 'today') || 'next' }}
+          DAY: ${{ github.event.inputs.day || (contains(fromJSON('["37 19 * * 0-5","30 0 * * 1-6"]'), github.event.schedule) && 'today') || 'next' }}
           SINDH_DISTRICT_MAX_MINUTES: '50'
         run: node scripts/causelists/fetch.mjs --group sindh-district --day "$DAY" --out sd-out
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

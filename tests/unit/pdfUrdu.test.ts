@@ -88,6 +88,7 @@ describe('Urdu helpers', () => {
   });
   it('writes Urdu dates', () => {
     expect(formatPkUrdu('2026-11-23')).toBe('23 نومبر 2026');
+    for (const bad of ['', 'soon', '2026-02-31']) expect(formatPkUrdu(bad)).toBe('—');
   });
 });
 
@@ -199,6 +200,17 @@ describe('Urdu and bilingual client PDFs', () => {
     expect(r.calls.find((c) => c.text === 'رسید نمبر')?.align).toBe('left');
     expect((await PDFDocument.load(bytes)).getPageCount()).toBe(1);
   });
+  it('bilingual fee receipt with a letterhead address and a note stays on one page', async () => {
+    // The height real Nastaliq text takes: about 2.3 times its size for each line.
+    const renderer: ArabicRenderer = async (text, o) => {
+      const lines = Math.ceil((text.length * o.sizePt * 0.4) / o.maxWidthPt);
+      return { png: PNG, widthPt: o.maxWidthPt, heightPt: lines * o.sizePt * 2.3 };
+    };
+    for (const note of ['Retainer', 'Retainer for the bail petition and the first two hearings. '.repeat(3)]) {
+      const bytes = await feeReceiptPdf({ ...receipt, clientName: 'Muhammad Usman', caseTitle: 'Muhammad Usman v. The State', contact: 'Fane Road, Lahore  |  +92 300 1234567', note, lang: 'both' }, { renderer });
+      expect((await PDFDocument.load(bytes)).getPageCount()).toBe(1);
+    }
+  });
   it('Urdu case status report with a hearings table over several pages', async () => {
     const r = fakeRenderer();
     const bytes = await caseStatusPdf(
@@ -233,5 +245,43 @@ describe('Urdu and bilingual client PDFs', () => {
     );
     expect(drawn()).toEqual(expect.arrayContaining(['CASE STATUS REPORT', 'Client', 'Hearing history']));
     expect(r.texts()).toEqual(expect.arrayContaining(['مقدمے کی صورتحال کی رپورٹ', 'موکل', 'پیشیوں کی تفصیل', 'ابھی کوئی پیشی درج نہیں۔']));
+  });
+
+  describe('a hearing note longer than a page', () => {
+    /** Builds the Urdu status report for one hearing and returns the lowest point drawn on any page. */
+    async function lowest(proceedings: string) {
+      const text = vi.spyOn(PDFPage.prototype, 'drawText');
+      const image = vi.spyOn(PDFPage.prototype, 'drawImage');
+      // Real Nastaliq text at this size takes about 0.4 pt of height per character in this column.
+      const renderer: ArabicRenderer = async (t, o) => ({ png: PNG, widthPt: o.maxWidthPt, heightPt: Math.max(o.sizePt * 2, t.length * 0.4) });
+      const bytes = await caseStatusPdf(
+        { chamberName: 'K', clientName: 'A', caseTitle: 'A v B', caseNo: '1', court: 'LHC', judge: 'J', stage: 'Arguments', status: 'pending', hearings: [{ date: '2026-10-01', proceedings, nextDate: '2026-10-15' }], date: '2026-11-24', lang: 'ur' },
+        { renderer },
+      );
+      const pages = (await PDFDocument.load(bytes)).getPageCount();
+      const lines = text.mock.calls.map((c) => String(c[0]));
+      // The page numbers, drawn last, are the only thing in the bottom margin.
+      const pictures = image.mock.calls.slice(0, -pages).map((c) => c[1]!);
+      const low = Math.min(...text.mock.calls.map((c) => c[1]!.y!), ...pictures.map((p) => p.y!));
+      vi.restoreAllMocks();
+      return { low, pages, lines, widths: pictures.map((p) => p.width!) };
+    }
+    it('runs on over the next pages in English, losing no word', async () => {
+      const words = Array.from({ length: 1000 }, (_, i) => `word${i}`);
+      const r = await lowest(words.join(' '));
+      expect(r.lines.join(' ').match(/word\d+/g)).toEqual(words);
+      expect(r.pages).toBeGreaterThan(2);
+      expect(r.low).toBeGreaterThanOrEqual(72);
+    });
+    it('runs on over the next pages in Urdu, by paragraph and within one very long paragraph', async () => {
+      const paras = await lowest(Array.from({ length: 60 }, () => 'فریقین کے وکلاء کے دلائل سنے گئے اور ریکارڈ ملاحظہ کیا گیا۔').join('\n'));
+      expect(paras.pages).toBeGreaterThan(1);
+      expect(paras.low).toBeGreaterThanOrEqual(72);
+      const one = await lowest('فریقین کے وکلاء کے دلائل سنے گئے اور ریکارڈ ملاحظہ کیا گیا۔ '.repeat(70).trim());
+      expect(one.pages).toBeGreaterThan(1);
+      expect(one.low).toBeGreaterThanOrEqual(72);
+      // Never shrunk to fit one page: each of its parts keeps the full width of the column (263 pt).
+      expect(one.widths.filter((x) => Math.round(x) === 263).length).toBeGreaterThanOrEqual(5);
+    });
   });
 });

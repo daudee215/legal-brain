@@ -69,6 +69,17 @@ describe('remindersFor / setReminded', () => {
     expect(remindersFor(day, await hearingsOn(day), getDb().clients).find((x) => x.case.id === c.id)!.sent).toBe(false);
   });
 
+  it('leaves out decided and disposed cases: their clients are not told to come', async () => {
+    const c = seed.cases.find((x) => x.nextHearing)!;
+    const day = c.nextHearing!.slice(0, 10);
+    const rows = await hearingsOn(day);
+    for (const status of ['decided', 'disposed'] as const) {
+      const left = remindersFor(day, rows.map((r) => (r.case.id === c.id ? { ...r, case: { ...r.case, status } } : r)), getDb().clients);
+      expect(left.some((x) => x.case.id === c.id)).toBe(false);
+      expect(left).toHaveLength(rows.length - 1);
+    }
+  });
+
   it('flags clients without a usable WhatsApp number', async () => {
     const c = seed.cases.find((x) => x.nextHearing)!;
     const day = c.nextHearing!.slice(0, 10);

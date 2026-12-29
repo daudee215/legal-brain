@@ -20,6 +20,8 @@
  *   i  indexes into `j` of citing judgments (at most MAX_IDS)
  *   x  treatment counts { r: relied, f: followed, d: distinguished, o: overruled, rf: referred }
  *   h  id of the judgment itself, when the library holds it
+ * `v` is 2 since "overruled" is counted only where the words say it of that very case (src/lib/citations.ts). The app
+ * hides that count from older files (src/lib/precedents.ts), so a lawyer checks those rows before a new file is merged.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -154,7 +156,7 @@ function build(list) {
 
 let { ids, p } = build(rows);
 const meta = { judgments: scanned, withCitations, distinct: rows.length, listed: rows.length, mentions, minCount: 1, generatedAt: '' };
-if (Buffer.byteLength(JSON.stringify({ v: 1, m: meta, j: ids, p })) > MAX_BYTES) {
+if (Buffer.byteLength(JSON.stringify({ v: 2, m: meta, j: ids, p })) > MAX_BYTES) {
   // too big for the browser: leave out citations only one judgment mentions (the totals above stay honest)
   ({ ids, p } = build(rows.filter((r) => r.n > 1)));
   meta.listed = p.length;
@@ -162,7 +164,7 @@ if (Buffer.byteLength(JSON.stringify({ v: 1, m: meta, j: ids, p })) > MAX_BYTES)
 }
 // Keep the last build time when nothing else changed, so an unchanged index is written back byte for byte
 // (the scheduled refresh opens a pull request only when there is a real change).
-const output = (generatedAt) => JSON.stringify({ v: 1, m: { ...meta, generatedAt }, j: ids, p });
+const output = (generatedAt) => JSON.stringify({ v: 2, m: { ...meta, generatedAt }, j: ids, p });
 let previousAt = '';
 try {
   previousAt = readJson(path.join(ROOT, 'precedents-meta.json')).generatedAt ?? '';

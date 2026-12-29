@@ -48,6 +48,10 @@ export const LIBRARY = {
   'library.couldNotAdd': { en: "Could not add {name}.", ur: "{name} شامل نہیں ہو سکی۔" },
   'library.addedOne': { en: "1 book added to your shelf", ur: "1 کتاب آپ کی شیلف میں شامل ہو گئی" },
   'library.addedMany': { en: "{n} books added to your shelf", ur: "{n} کتابیں آپ کی شیلف میں شامل ہو گئیں" },
+  'library.addedPending': {
+    en: "{n} added to your shelf on this device, not yet uploaded. The app will retry when online.",
+    ur: "{n} کتابیں اس ڈیوائس پر شیلف میں شامل، ابھی اپ لوڈ نہیں ہوئیں۔ آن لائن ہوتے ہی ایپ دوبارہ کوشش کرے گی۔",
+  },
   'library.confirmRemove': { en: "Remove \"{title}\" from your shelf? The PDF will be deleted.", ur: "\"{title}\" کو شیلف سے ہٹائیں؟ اس کی PDF حذف ہو جائے گی۔" },
   'library.removed': { en: "Book removed", ur: "کتاب ہٹا دی گئی" },
 } satisfies Record<string, Entry>;

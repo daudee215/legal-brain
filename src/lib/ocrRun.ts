@@ -27,14 +27,53 @@ interface TesseractModule {
   createWorker: (
     langs: string,
     oem: number,
-    options: { logger: (m: { status: string; progress: number }) => void; workerPath?: string; corePath?: string; langPath?: string },
+    options: {
+      logger: (m: { status: string; progress: number }) => void;
+      errorHandler?: (e: unknown) => void;
+      workerPath?: string;
+      corePath?: string;
+      langPath?: string;
+    },
   ) => Promise<TesseractWorker>;
+}
+
+/** Give up when the reader has not moved at all for this long. Generous: its first download is about 10 MB. */
+const STALL_MS = 3 * 60_000;
+
+/**
+ * The library hands over its worker only once it is ready, so one that never gets ready could not be ended.
+ * It starts the browser's Worker straight away in `start`; note that one as it is made.
+ */
+function noteWorker<T>(start: () => T, note: (w: Worker) => void): T {
+  const Native = globalThis.Worker;
+  if (typeof Native !== 'function') return start();
+  globalThis.Worker = class extends Native {
+    constructor(...args: ConstructorParameters<typeof Worker>) {
+      super(...args);
+      note(this);
+    }
+  };
+  try {
+    return start();
+  } finally {
+    globalThis.Worker = Native;
+  }
 }
 
 export function startOcr(image: Blob, onProgress: (p: OcrProgress) => void): OcrJob {
   let cancelled = false;
+  const started: Worker[] = [];
   let worker: TesseractWorker | null = null;
   let rejectNow: (e: Error) => void = () => {};
+  // The library never settles when, say, the language file does not download: it only reports it to errorHandler.
+  let fail: (e: Error) => void = () => {};
+  const failed = new Promise<never>((_, reject) => (fail = reject));
+  failed.catch(() => {});
+  let stall: ReturnType<typeof setTimeout> | undefined;
+  const moving = () => {
+    clearTimeout(stall);
+    stall = setTimeout(() => fail(new Error('ocr-stalled')), STALL_MS);
+  };
 
   const work = (async () => {
     const mod = (await import('tesseract.js')) as unknown as TesseractModule & { default?: TesseractModule };
@@ -42,24 +81,30 @@ export function startOcr(image: Blob, onProgress: (p: OcrProgress) => void): Ocr
     if (!createWorker) throw new Error('ocr-unavailable');
     if (cancelled) throw new Error('cancelled');
     onProgress({ phase: 'loading', progress: 0 });
-    const w = await createWorker('eng', 1, {
-      workerPath: '/ocr/worker.min.js',
-      corePath: '/ocr/core/',
-      langPath: '/ocr/lang',
-      logger: (m) => {
-        if (cancelled) return;
-        onProgress({ phase: m.status === 'recognizing text' ? 'reading' : 'loading', progress: Math.max(0, Math.min(1, m.progress || 0)) });
-      },
-    });
-    worker = w;
+    moving();
     try {
-      if (cancelled) throw new Error('cancelled');
-      const { data } = await w.recognize(image);
-      if (cancelled) throw new Error('cancelled');
+      const starting = noteWorker(
+        () =>
+          createWorker('eng', 1, {
+            workerPath: '/ocr/worker.min.js',
+            corePath: '/ocr/core/',
+            langPath: '/ocr/lang',
+            logger: (m) => {
+              if (cancelled) return;
+              moving();
+              onProgress({ phase: m.status === 'recognizing text' ? 'reading' : 'loading', progress: Math.max(0, Math.min(1, m.progress || 0)) });
+            },
+            errorHandler: (e) => fail(e instanceof Error ? e : new Error(String(e))),
+          }),
+        (w) => void started.push(w),
+      );
+      worker = await Promise.race([starting, failed]);
+      const { data } = await Promise.race([worker.recognize(image), failed]);
       return data.text ?? '';
     } finally {
-      worker = null;
-      void w.terminate().catch(() => {});
+      clearTimeout(stall);
+      if (worker) void worker.terminate().catch(() => {});
+      else started.forEach((w) => w.terminate());
     }
   })();
 
@@ -76,7 +121,7 @@ export function startOcr(image: Blob, onProgress: (p: OcrProgress) => void): Ocr
       if (cancelled) return;
       cancelled = true;
       rejectNow(new Error('cancelled'));
-      void worker?.terminate().catch(() => {});
+      fail(new Error('cancelled'));
     },
   };
 }

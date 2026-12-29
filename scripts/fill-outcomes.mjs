@@ -14,7 +14,7 @@ const ROOT = path.join('public', 'caselaw');
 /** The row with its result: the court's own word first, else the one read from the text. */
 export function withOutcome(row, body) {
   const own = row.courtId === 'shc' && row.outcome ? normaliseDisposal(row.outcome) || row.outcome : '';
-  const outcome = own || judgmentOutcome(body ?? []);
+  const outcome = own || judgmentOutcome(body ?? [], row.caseNo ?? '', row.courtId);
   return outcome === (row.outcome ?? '') ? row : { ...row, outcome };
 }
 

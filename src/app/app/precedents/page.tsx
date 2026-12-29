@@ -5,6 +5,7 @@ import { BookMarked, Check, Copy, Library, Pencil, Plus, Search, Tag, Trash2, X 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { btn, Card, CardTitle, EmptyState, inputCls, Notice, PageHeader } from '../../../components/ui';
+import { errorText } from '../../../components/ui/errorText';
 import { Loading } from '../../../components/ui/Loading';
 import { useToast } from '../../../components/ui/Toast';
 import { addPrecedent, deletePrecedent } from '../../../lib/mutations';
@@ -35,7 +36,7 @@ function Tabs({ tab, onPick }: { tab: Tab; onPick: (t: Tab) => void }) {
           aria-selected={tab === id}
           onClick={() => onPick(id)}
           className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition ${
-            tab === id ? 'border-bronze bg-bronze text-ivory shadow-sm' : 'border-line bg-paper text-ink hover:border-bronze/40'
+            tab === id ? 'border-bronze bg-bronze text-ivory dark:text-paper shadow-sm' : 'border-line bg-paper text-ink hover:border-bronze/40'
           }`}
         >
           <Icon className="h-4 w-4" aria-hidden /> {label}
@@ -167,7 +168,7 @@ function BankView({ tabs }: { tabs: React.ReactNode }) {
       setErr('');
       toast.show(id === 'new' ? tr('prec.added') : tr('prec.updated'));
     } catch (x) {
-      setErr((x as Error).message);
+      setErr(errorText(x, tr));
     }
   };
 
@@ -177,7 +178,7 @@ function BankView({ tabs }: { tabs: React.ReactNode }) {
       setCopied(p.id);
       setTimeout(() => setCopied((c) => (c === p.id ? null : c)), 1500);
     } catch {
-      toast.show(tr('prec.copyFail'));
+      toast.fail(tr('prec.copyFail'));
     }
   };
 

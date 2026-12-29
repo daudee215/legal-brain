@@ -2,6 +2,7 @@
 
 import { Calculator, ClipboardList, Hourglass } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useDueDeadlines } from '../../../components/dashboard/DeadlinesDue';
 import { CourtFeeCalculator } from '../../../components/deadlines/CourtFeeCalculator';
 import { LimitationCalculator } from '../../../components/deadlines/LimitationCalculator';
 import { tabFromUrl } from '../../../components/shell/Redirect';
@@ -22,6 +23,7 @@ const IDS = TABS.map((x) => x.id);
 export default function DeadlinesAndTasksPage() {
   const [tab, setTab] = useState<Tab>('tasks');
   const { t: tr } = useLang();
+  const due = useDueDeadlines()?.length ?? 0;
   useEffect(() => {
     const t = tabFromUrl(IDS);
     if (t) setTab(t);
@@ -46,10 +48,16 @@ export default function DeadlinesAndTasksPage() {
             aria-selected={tab === id}
             onClick={() => pick(id)}
             className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition ${
-              tab === id ? 'border-bronze bg-bronze text-ivory shadow-sm' : 'border-line bg-paper text-ink hover:border-bronze/40'
+              tab === id ? 'border-bronze bg-bronze text-ivory dark:text-paper shadow-sm' : 'border-line bg-paper text-ink hover:border-bronze/40'
             }`}
           >
-            <Icon className="h-4 w-4" aria-hidden /> {tr(`tasks.tab.${id}`, undefined, label)}
+            <Icon className="h-4 w-4" aria-hidden /> {tr(`tasks.tab.${id}`, undefined, label)}{' '}
+            {id === 'deadlines' && due > 0 && (
+              <span className="rounded-full bg-danger px-1.5 text-xs font-semibold text-ivory dark:text-paper">
+                <span aria-hidden>{due}</span>
+                <span className="sr-only">{tr('dl.dueCount', { n: due })}</span>
+              </span>
+            )}
           </button>
         ))}
       </div>

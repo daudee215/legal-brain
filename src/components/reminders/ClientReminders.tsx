@@ -97,7 +97,9 @@ export function ClientReminders({ dayKey, rows, canSend }: { dayKey: string; row
             aria-label={t('rem.bringAria', undefined, 'Anything clients should bring')}
           />
           {nextUp ? (
+            // The key gives each client a link of their own. A shared link would already hold the next client's number by the time the browser follows it.
             <a
+              key={nextUp.case.id}
               href={waLink(nextUp.client?.phone, messageFor(nextUp, dayKey, attend, bring))}
               target="_blank"
               rel="noopener noreferrer"

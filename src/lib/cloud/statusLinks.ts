@@ -58,6 +58,19 @@ export async function listStatusLinks(chamberId: string, caseId: string): Promis
   return ((check(await supabase().rpc('list_status_links', { p_chamber: chamberId, p_case_id: caseId })) ?? []) as StatusLink[]).filter((l) => isStatusToken(l.token));
 }
 
+/**
+ * How many working links this member made, for a senior; with `end` they stop at once. 0 when the server cannot say:
+ * offline, or without supabase/stage1-2026-12.sql. Ending them throws when it did not happen.
+ */
+export async function memberStatusLinks(chamberId: string, userId: string, end = false): Promise<number> {
+  try {
+    return Number(check(await supabase().rpc('member_status_links', { p_chamber: chamberId, p_user: userId, p_end: end }))) || 0;
+  } catch (e) {
+    if (end) throw e;
+    return 0;
+  }
+}
+
 /** What went wrong, in the dialog's terms. */
 export function statusLinkProblem(e: unknown): 'forbidden' | 'notSetUp' | 'error' {
   const m = String((e as { message?: string })?.message ?? e);
@@ -107,10 +120,8 @@ export async function getCaseStatus(token: string): Promise<StatusResult> {
   if (!cloudEnabled || !isStatusToken(token)) return { ok: false, reason: 'invalid' };
   try {
     const { data, error } = await anonClient().rpc('get_case_status', { p_token: token });
-    if (error) {
-      const m = String(error.message ?? '');
-      return { ok: false, reason: /Failed to fetch|NetworkError|network|timeout/i.test(m) ? 'network' : 'invalid' };
-    }
+    // An unknown, expired or ended link is a plain "nothing" (null), never an error: an error only means it could not be asked.
+    if (error) return { ok: false, reason: 'network' };
     const status = pickPublicStatus(data);
     return status ? { ok: true, status } : { ok: false, reason: 'invalid' };
   } catch {

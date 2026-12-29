@@ -3,6 +3,7 @@
 import { CalendarPlus } from 'lucide-react';
 import { pktDateKey, todayKey } from '../../lib/dates';
 import { useLang } from '../../lib/i18n';
+import { isClosed } from '../../lib/nextHearing';
 import { downloadIcs, hearingsToIcs, type IcsItem } from '../../lib/ics';
 import { getChamber, listCourts, upcomingHearings } from '../../lib/repo';
 import { getDb } from '../../lib/store';
@@ -24,10 +25,10 @@ function itemFor(c: Case, courts: Court[], label: (title: string) => string): Ic
   };
 }
 
-/** "Add to calendar" for one case's next hearing. */
+/** "Add to calendar" for one case's next hearing. A decided or disposed case has none coming up. */
 export function CaseCalendarButton({ c, className = btn.ghost }: { c: Case; className?: string }) {
   const { t } = useLang();
-  if (!c.nextHearing) return null;
+  if (!c.nextHearing || isClosed(c)) return null;
   return (
     <button
       type="button"

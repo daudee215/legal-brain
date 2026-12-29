@@ -25,6 +25,7 @@ describe('AssistantPanel', () => {
   it('asks a signed-out person to sign in', () => {
     render(<AssistantPanel backend={fake({ kind: 'ok', credits })} signedIn="no" />);
     expect(screen.getByText('Sign in to use the AI assistant')).toBeInTheDocument();
+    expect(screen.getByText(/The assistant is not switched on yet/)).toBeInTheDocument(); // said before an account is made for it
     expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', expect.stringMatching(/^\/login\/?$/));
   });
 
@@ -82,6 +83,65 @@ describe('AssistantPanel', () => {
     const text = await screen.findByText(/ضمانت دی جا سکتی ہے/);
     expect(text.closest('[dir]')).toHaveAttribute('dir', 'rtl');
     expect(screen.getByText(/Not legal advice\. AI answers can be wrong/)).toBeInTheDocument();
+  });
+
+  it('lists only what the answer cites as its sources', async () => {
+    const backend = fake({ kind: 'ok', credits }, { kind: 'ok', credits, answer: 'Bail is the rule [P1].', lang: 'en' });
+    render(<AssistantPanel backend={backend} signedIn="yes" />);
+    await screen.findByText('12 credits left this month');
+    await userEvent.type(screen.getByLabelText('Your question'), 'When is bail granted?');
+    await userEvent.click(screen.getByRole('button', { name: 'Ask' }));
+    const listUnder = async (heading: string) => (await screen.findByText(heading)).parentElement!;
+    expect(await listUnder('Sources from the library')).toHaveTextContent(P1.citation);
+    expect(await listUnder('Sources from the library')).not.toHaveTextContent(P2.citation);
+    expect(await listUnder('Also found, not used in this answer')).toHaveTextContent(P2.citation);
+  });
+
+  it('leaves out a passage the server did not use for the answer', async () => {
+    const backend = fake({ kind: 'ok', credits }, { kind: 'ok', credits, answer: 'Bail is the rule [P1].', lang: 'en', used: ['P1'] });
+    render(<AssistantPanel backend={backend} signedIn="yes" />);
+    await screen.findByText('12 credits left this month');
+    await userEvent.type(screen.getByLabelText('Your question'), 'When is bail granted?');
+    await userEvent.click(screen.getByRole('button', { name: 'Ask' }));
+    expect(await screen.findByRole('link', { name: P1.citation })).toBeInTheDocument();
+    expect(screen.queryByText(P2.citation)).toBeNull();
+  });
+
+  it('warns when the answer cites nothing, even though passages were found', async () => {
+    const backend = fake({ kind: 'ok', credits }, { kind: 'ok', credits, answer: 'The passages do not answer this. In general, yes.', lang: 'en' });
+    render(<AssistantPanel backend={backend} signedIn="yes" />);
+    await screen.findByText('12 credits left this month');
+    await userEvent.type(screen.getByLabelText('Your question'), 'Is a verbal will valid?');
+    await userEvent.click(screen.getByRole('button', { name: 'Ask' }));
+    expect(await screen.findByText(/does not cite any passage from the library/)).toBeInTheDocument();
+    expect(screen.queryByText(/No matching passages were found/)).toBeNull();
+    expect(screen.getByRole('link', { name: P1.citation })).toBeInTheDocument();
+  });
+
+  it('a refused question has no such warning', async () => {
+    const backend = fake({ kind: 'ok', credits }, { kind: 'ok', credits, answer: '', refused: true });
+    render(<AssistantPanel backend={backend} signedIn="yes" />);
+    await screen.findByText('12 credits left this month');
+    await userEvent.type(screen.getByLabelText('Your question'), 'Something else');
+    await userEvent.click(screen.getByRole('button', { name: 'Ask' }));
+    expect(await screen.findByText(/could not answer this question/)).toBeInTheDocument();
+    expect(screen.queryByText(/not grounded on a source/)).toBeNull();
+  });
+
+  it('keeps the question and past chats when the connection drops while waiting, and says a credit may be used', async () => {
+    const backend = fake({ kind: 'ok', credits }, { kind: 'unreachable' });
+    render(<AssistantPanel backend={backend} signedIn="yes" />);
+    await screen.findByText('12 credits left this month');
+    await userEvent.type(screen.getByLabelText('Your question'), 'What is khula?');
+    await userEvent.click(screen.getByRole('button', { name: 'Ask' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('A credit may have been used');
+    expect(screen.getByLabelText('Your question')).toHaveValue('What is khula?');
+    expect(screen.queryByText('AI is being set up')).toBeNull();
+  });
+
+  it('a first check that cannot reach the assistant shows "being set up"', async () => {
+    render(<AssistantPanel backend={fake({ kind: 'unreachable' })} signedIn="yes" />);
+    expect(await screen.findByText('AI is being set up')).toBeInTheDocument();
   });
 
   it('says so, without charging, when the answer fails', async () => {

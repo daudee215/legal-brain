@@ -3,8 +3,9 @@
 --
 -- Every signed-in user can read the published templates. Only app admins (public.app_admins) can add,
 -- change or remove them. A lawyer's own templates are NOT here: they live in the chamber's data
--- (or the person's private store) like every other record, under the key "userTemplates": re-run role-guard.sql
--- too, so juniors (and anyone the senior gives "drafting") may save them; until then the server lets only seniors.
+-- (or the person's private store) like every other record, under the key "userTemplates". Who may save them is decided by
+-- data_change_problem in hardening-2026-12.sql (juniors, and anyone the senior gives "drafting"): do not run an older
+-- file again for it.
 
 -- ── Table ────────────────────────────────────────────────────────────────────
 create table if not exists public.shared_templates (

@@ -2,23 +2,22 @@
 
 import { Cloud, CloudOff, LogIn, LogOut, RefreshCw, Users } from 'lucide-react';
 import Link from 'next/link';
-import { useCloud } from '../../../components/shell/CloudProvider';
+import { useState } from 'react';
+import { useCloud, useSignOut } from '../../../components/shell/CloudProvider';
 import { Badge, btn, Card, CardTitle } from '../../../components/ui';
-import { formatBytes, PLAN_BYTES, WARN_BYTES } from '../../../lib/cloud/storage';
-import { hasUnsyncedChanges } from '../../../lib/cloud/sync';
+import { errorText } from '../../../components/ui/errorText';
+import { formatBytes } from '../../../lib/cloud/storage';
 import { useLang } from '../../../lib/i18n';
 
 const LABEL = { off: 'Off', loading: 'Connecting…', saved: 'Saved', saving: 'Saving…', offline: 'Offline', error: 'Problem' } as const;
 
 /** Signed in to a shared chamber: where things stand. */
 export function CloudSyncCard({ chamber, cases, clients, storageBytes = 0 }: { chamber: string; cases: number; clients: number; storageBytes?: number }) {
-  const { sync, email, signOut } = useCloud();
+  const { sync, email } = useCloud();
   const { t } = useLang();
+  const [err, setErr] = useState('');
+  const signOut = useSignOut(setErr);
   const bad = sync.status === 'offline' || sync.status === 'error';
-  const out = async () => {
-    if (hasUnsyncedChanges() && bad && !window.confirm(t('sync.confirmOut'))) return;
-    await signOut();
-  };
   return (
     <Card>
       <div className="flex flex-wrap items-start gap-4">
@@ -33,12 +32,16 @@ export function CloudSyncCard({ chamber, cases, clients, storageBytes = 0 }: { c
           <p className="mt-1 text-sm text-ink-soft">
             {t('sync.signedIn')} <strong className="text-ink">{email}</strong> {t('sync.shared', { cases, clients })}
           </p>
-          <p className={`mt-1 text-sm ${storageBytes >= WARN_BYTES ? 'text-danger' : 'text-ink-soft'}`} data-testid="storage-used">
-            {t('sync.storage')} <strong className="text-ink">{formatBytes(storageBytes)}</strong> {t('sync.of', { total: formatBytes(PLAN_BYTES) })}
-            {storageBytes >= WARN_BYTES && t('sync.full')}
+          <p className="mt-1 text-sm text-ink-soft" data-testid="storage-used">
+            {t('sync.storage')} <strong className="text-ink">{formatBytes(storageBytes)}</strong>
           </p>
-          {sync.status === 'offline' && <p className="mt-1 text-sm text-ink">{t('sync.offlineMsg')}</p>}
-          {sync.status === 'error' && <p className="mt-1 text-sm text-danger">{sync.error}</p>}
+          {sync.status === 'offline' && <p className="mt-1 text-sm text-ink">{sync.atRisk ? t('acct.full') : t('sync.offlineMsg')}</p>}
+          {sync.status === 'error' && <p className="mt-1 text-sm text-danger">{errorText(sync.error, t)}</p>}
+          {err && (
+            <p role="alert" className="mt-1 text-sm text-danger">
+              {err}
+            </p>
+          )}
         </div>
       </div>
       <div className="mt-5 flex flex-wrap gap-2">
@@ -50,7 +53,7 @@ export function CloudSyncCard({ chamber, cases, clients, storageBytes = 0 }: { c
             <RefreshCw className="h-4 w-4" aria-hidden /> {t('sync.retry')}
           </button>
         )}
-        <button type="button" className={btn.ghost} onClick={() => void out()}>
+        <button type="button" className={btn.ghost} onClick={() => void signOut()}>
           <LogOut className="h-4 w-4" aria-hidden /> {t('sync.signOut')}
         </button>
       </div>

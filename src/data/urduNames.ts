@@ -2,7 +2,7 @@
  * Urdu names for the built-in drafting templates and the limitation remedies, as a lawyer or munshi says them in
  * the kachehri. Only the names: the papers themselves stay in English, as they are filed. "ض ف" is the Code of
  * Criminal Procedure (ضابطہ فوجداری) and "ض د" the Code of Civil Procedure (ضابطہ دیوانی).
- * tests/unit/urduNames.test.ts checks that every template and remedy has one.
+ * tests/unit/urduNames.test.ts checks that every template, remedy and start event has one.
  */
 
 export const TEMPLATE_UR: Record<string, string> = {
@@ -63,16 +63,23 @@ export const TEMPLATE_UR: Record<string, string> = {
 
 export const REMEDY_UR: Record<string, string> = {
   'appeal-dc-decree': 'ڈگری کے خلاف ڈسٹرکٹ کورٹ میں دیوانی اپیل',
-  'appeal-hc-decree': 'ڈگری کے خلاف ہائی کورٹ میں دیوانی اپیل',
+  'appeal-hc-decree': 'ڈگری کے خلاف ہائی کورٹ میں دیوانی اپیل، زیرِ ض د (بینکنگ یا کنزیومر کورٹ کے علاوہ)',
   'civil-revision': 'دیوانی نگرانی',
   'crim-appeal-sessions': 'سیشن کورٹ میں فوجداری اپیل',
-  'crim-appeal-hc': 'سزا کے خلاف ہائی کورٹ میں فوجداری اپیل',
+  'crim-appeal-hc': 'سزا کے خلاف ہائی کورٹ میں فوجداری اپیل، زیرِ ض ف (سزائے موت یا خصوصی عدالت کے علاوہ)',
+  'crim-appeal-death': 'سیشن کورٹ کی سزائے موت کے خلاف ہائی کورٹ میں فوجداری اپیل',
+  'appeal-ata-conviction': 'انسدادِ دہشت گردی عدالت کی سزا کے خلاف ہائی کورٹ میں اپیل',
+  'appeal-nab-court': 'احتساب عدالت (نیب) کے فیصلے کے خلاف ہائی کورٹ میں اپیل',
+  'appeal-banking-court': 'بینکنگ کورٹ کے فیصلے کے خلاف ہائی کورٹ میں اپیل',
+  'appeal-consumer-court-punjab': 'کنزیومر کورٹ (پنجاب) کے حکم کے خلاف لاہور ہائی کورٹ میں اپیل',
   'acquittal-appeal-aggrieved': 'بریت کے خلاف متاثرہ شخص کی اپیل',
   'acquittal-leave-complainant': 'بریت کے خلاف اپیل کی خصوصی اجازت (مستغیث، استغاثہ کیس)',
   'acquittal-appeal-government': 'بریت کے خلاف سرکاری اپیل (پبلک پراسیکیوٹر)',
-  'cpla-sc': 'سپریم کورٹ میں اجازتِ اپیل کی درخواست',
+  'cpla-sc': 'سپریم کورٹ میں اجازتِ اپیل کی درخواست (رٹ پٹیشن اور وفاقی آئینی عدالت کے دیگر معاملات کے علاوہ)',
   'appeal-hc-original': 'ہائی کورٹ کے ابتدائی اختیارِ سماعت کی ڈگری کے خلاف اپیل',
-  review: 'نظرِ ثانی',
+  review: 'نظرِ ثانی (ہائی کورٹ کی رٹ یا ابتدائی اختیارِ سماعت، عدالتِ خفیفہ اور سپریم کورٹ کے علاوہ)',
+  'review-hc-original': 'رٹ پٹیشن (آرٹیکل 199) یا ابتدائی اختیارِ سماعت میں ہائی کورٹ کے حکم پر نظرِ ثانی',
+  'review-small-causes': 'عدالتِ خفیفہ کے فیصلے پر نظرِ ثانی',
   'set-aside-exparte': 'یکطرفہ ڈگری کی منسوخی (مدعا علیہ کی طرف سے)',
   'restore-dismissal': 'عدم پیروی پر خارج شدہ دعویٰ کی بحالی (مدعی کی طرف سے)',
   'leave-to-defend-o37': 'سمری دعویٰ میں اجازتِ جواب دہی (آرڈر 37 ض د)',
@@ -108,4 +115,59 @@ export const REMEDY_UR: Record<string, string> = {
   'suit-rescission': 'معاہدہ کی منسوخی کا دعویٰ',
   'suit-possession-dispossessed': 'بے دخلی کے بعد غیر منقولہ جائیداد کے قبضے کا دعویٰ',
   'suit-residuary': 'ایسا دعویٰ جس کی کوئی اور میعاد مقرر نہیں',
+};
+
+/** When each period starts to run, by the English `from` text of REMEDIES in src/lib/limitation.ts. */
+export const FROM_UR: Record<string, string> = {
+  'The date of the decree or order appealed from': 'جس ڈگری یا حکم کے خلاف اپیل ہے، اس کی تاریخ',
+  'The date of the decision': 'فیصلے کی تاریخ',
+  'The date of the sentence or order appealed from': 'جس سزا یا حکم کے خلاف اپیل ہے، اس کی تاریخ',
+  'The date of the sentence': 'سزا سنائے جانے کی تاریخ',
+  'The date of the final judgment and order': 'حتمی فیصلے اور حکم کی تاریخ',
+  'The date of the judgment, decree, sentence or final order': 'فیصلے، ڈگری، سزا یا حتمی حکم کی تاریخ',
+  'The date of the final order': 'حتمی حکم کی تاریخ',
+  'The date of the order of acquittal': 'بریت کے حکم کی تاریخ',
+  'The date of the order appealed from': 'جس حکم کے خلاف اپیل ہے، اس کی تاریخ',
+  'The date of the judgment or order': 'فیصلے یا حکم کی تاریخ',
+  'The date of the decree or order': 'ڈگری یا حکم کی تاریخ',
+  'The date of the decree, or, where the summons was not duly served, when the applicant learns of the decree':
+    'ڈگری کی تاریخ، یا اگر سمن کی باقاعدہ تعمیل نہ ہوئی ہو تو جب درخواست گزار کو ڈگری کا علم ہو',
+  'The date of the dismissal': 'خارج ہونے کی تاریخ',
+  'When the summons is served': 'جب سمن کی تعمیل ہو',
+  'The date of the death': 'وفات کی تاریخ',
+  'The date of service of the notice of filing of the award': 'ایوارڈ عدالت میں داخل ہونے کے نوٹس کی تعمیل کی تاریخ',
+  'The date fixed for performance, or, if none, when the plaintiff has notice that performance is refused':
+    'تعمیل کی مقررہ تاریخ، یا اگر کوئی تاریخ مقرر نہ ہو تو جب مدعی کو تعمیل سے انکار کا علم ہو',
+  'When the contract is broken (for a continuing breach, when it ceases)': 'جب معاہدے کی خلاف ورزی ہو (مسلسل خلاف ورزی ہو تو جب وہ ختم ہو)',
+  'When the application for review is rejected': 'جب نظرِ ثانی کی درخواست خارج ہو',
+  'The date of the decree in appeal, or, where notice of the appeal was not duly served, when the applicant has knowledge of the decree':
+    'اپیل میں ڈگری کی تاریخ، یا اگر اپیل کے نوٹس کی باقاعدہ تعمیل نہ ہوئی ہو تو جب درخواست گزار کو ڈگری کا علم ہو',
+  'The date of the decree appealed from': 'جس ڈگری کے خلاف اپیل ہے، اس کی تاریخ',
+  'The date of the sale': 'نیلامی کی تاریخ',
+  'The date of the resistance or obstruction': 'مزاحمت یا رکاوٹ کی تاریخ',
+  'The date of the order or judgment': 'حکم یا فیصلے کی تاریخ',
+  'The date of service of the notice of making of the award': 'ایوارڈ دیے جانے کے نوٹس کی تعمیل کی تاریخ',
+  'When the right to apply accrues': 'جب درخواست دینے کا حق پیدا ہو',
+  'When the dispossession occurs': 'جب بے دخلی ہو',
+  'Registration of the sale deed; or attestation of the mutation; or physical possession by the vendee; or, if none of these, the pre-emptor’s knowledge of the sale':
+    'بیع نامے کی رجسٹری؛ یا انتقال کی تصدیق؛ یا خریدار کا قبضہ لینا؛ یا ان میں سے کوئی نہ ہو تو شفیع کو بیع کا علم ہونا',
+  'The date of the act or order': 'اس فعل یا حکم کی تاریخ',
+  'When the imprisonment ends': 'جب حبس ختم ہو',
+  'When the injury is committed': 'جب ضرر پہنچایا جائے',
+  'When the plaintiff is acquitted, or the prosecution is otherwise terminated': 'جب مدعی بری ہو، یا استغاثہ کسی اور طرح ختم ہو',
+  'When the libel is published': 'جب ہتک آمیز تحریر شائع ہو',
+  'When the words are spoken, or, if they are not actionable in themselves, when the special damage results':
+    'جب الفاظ کہے جائیں، یا اگر وہ بذاتِ خود قابلِ دعویٰ نہ ہوں تو جب ان سے خاص نقصان ہو',
+  'The date of the delivery of the goods': 'مال حوالے کرنے کی تاریخ',
+  'The date of the bill or note': 'ہنڈی یا پرونوٹ کی تاریخ',
+  'When the facts entitling the plaintiff to have the instrument cancelled or set aside become known to them':
+    'جب مدعی کو وہ حقائق معلوم ہوں جن پر دستاویز منسوخ ہو سکتی ہے',
+  'When the issue or registration becomes known to the plaintiff': 'جب مدعی کو دستاویز کے اجرا یا رجسٹری کا علم ہو',
+  'When the fraud becomes known to the party wronged': 'جب متاثرہ فریق کو دھوکے کا علم ہو',
+  'When the mistake becomes known to the plaintiff': 'جب مدعی کو غلطی کا علم ہو',
+  'When the arrears become due': 'جب بقایا کرایہ واجب الادا ہو',
+  'When the facts entitling the plaintiff to have the contract rescinded first become known to them':
+    'جب مدعی کو پہلی بار وہ حقائق معلوم ہوں جن پر معاہدہ منسوخ ہو سکتا ہے',
+  'The date of the dispossession or discontinuance': 'بے دخلی یا قبضہ ختم ہونے کی تاریخ',
+  'When the right to sue accrues': 'جب دعویٰ کرنے کا حق پیدا ہو',
 };

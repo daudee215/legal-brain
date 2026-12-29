@@ -42,9 +42,13 @@ export function isDistrictCourtDay(key) {
   return weekdayOf(key) !== 0;
 }
 
-/** The one day a run fetches: 'today' (if the courts sit today, else the next court day) or 'next'. */
+/**
+ * The one day a run fetches: 'today' (if the courts sit today, else the next court day) or 'next'.
+ * GitHub starts the evening run up to six hours late, after midnight in Pakistan. 'next' means the coming morning all
+ * the same, so until 08:00 PKT it is still counted from the day before.
+ */
 export function districtDay(which = 'next', now = new Date()) {
-  const t = pktToday(now);
+  const t = pktToday(which === 'next' ? new Date(now.getTime() - 8 * 3_600_000) : now);
   let k = which === 'today' ? t : addDays(t, 1);
   while (!isDistrictCourtDay(k)) k = addDays(k, 1);
   return k;
@@ -162,32 +166,27 @@ async function openSession() {
 
 /**
  * Every courtroom of one Karachi district for one day, one request at a time.
- * Returns { source, entries } or null when nothing is listed (or the site is unreachable).
+ * Returns { source, entries, missing: names of the courtrooms that could not be read }, or null when nothing is listed.
+ * Throws when the site could not be reached, or answered for no courtroom with a list while others failed.
  */
 export async function fetchSindhDistrict(date, courtId) {
   const d = SINDH_DISTRICTS.find((x) => x.id === courtId);
   if (!d) return null;
-  if (!isDistrictCourtDay(date)) return null;
+  if (!isDistrictCourtDay(date)) return undefined;
   if (!startedAt) startedAt = Date.now();
   const tag = courtId;
-  let session;
-  let rooms;
-  try {
-    session = await withRetry('session', openSession);
-    await sleep(GAP_MS);
-    const { text } = await withRetry('courtrooms', () => get(`${ORIGIN}/loadCourts/${d.district}`, { Accept: 'application/json', Cookie: session.cookie }));
-    rooms = parseCourtOptions(text);
-    // For a quick manual check: SINDH_DISTRICT_LIMIT=3 fetches only the first three courtrooms of each district.
-    const limit = Number(process.env.SINDH_DISTRICT_LIMIT);
-    if (limit > 0) rooms = rooms.slice(0, limit);
-  } catch (e) {
-    log(tag, `${date}: ${e.message}`);
-    return null;
-  }
+  let session = await withRetry('session', openSession);
+  await sleep(GAP_MS);
+  const { text: options } = await withRetry('courtrooms', () => get(`${ORIGIN}/loadCourts/${d.district}`, { Accept: 'application/json', Cookie: session.cookie }));
+  let rooms = parseCourtOptions(options);
+  if (!rooms.length) throw new Error('the court form lists no courtrooms (has it changed?)');
+  // For a quick manual check: SINDH_DISTRICT_LIMIT=3 fetches only the first three courtrooms of each district.
+  const limit = Number(process.env.SINDH_DISTRICT_LIMIT);
+  if (limit > 0) rooms = rooms.slice(0, limit);
   const cdate = sindhDate(date);
   const entries = [];
+  const failed = [];
   let listed = 0;
-  let failed = 0;
   let done = 0;
   for (const room of rooms) {
     if (Date.now() - startedAt > MAX_MS) {
@@ -215,15 +214,22 @@ export async function fetchSindhDistrict(date, courtId) {
       } else if (list.entries.length) {
         listed++;
         for (const e of list.entries) entries.push(e.bench ? e : { bench: room.name, ...e });
+      } else if (!list.date || /<td\b/i.test(html)) {
+        // A courtroom with nothing listed prints the "DAILY LIST (28-Dec-2026)" heading and no table.
+        throw new Error('the page could not be read (has its layout changed?)');
       }
     } catch (e) {
-      failed++;
+      failed.push(room.name);
       log(tag, `${date}: courtroom ${room.code} failed — ${e.message}`);
       if (/challenge/.test(e.message)) break;
     }
     done++;
   }
-  log(tag, `${date}: ${entries.length} cases from ${listed} of ${rooms.length} courtrooms${failed ? `, ${failed} failed` : ''}`);
-  if (!entries.length) return null;
-  return { source: `${ORIGIN}/causelist`, entries };
+  log(tag, `${date}: ${entries.length} cases from ${listed} of ${rooms.length} courtrooms${failed.length ? `, ${failed.length} failed` : ''}`);
+  const missing = [...new Set([...failed, ...rooms.slice(done).map((r) => r.name)])];
+  if (!entries.length) {
+    if (missing.length) throw new Error(`${missing.length} of ${rooms.length} courtrooms could not be read`);
+    return null;
+  }
+  return { source: `${ORIGIN}/causelist`, entries, missing };
 }

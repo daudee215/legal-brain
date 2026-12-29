@@ -6,16 +6,18 @@ import { useEffect, useMemo, useState } from 'react';
 import { Badge, btn, Card, EmptyState, inputCls, PageHeader } from '../../../components/ui';
 import { Loading } from '../../../components/ui/Loading';
 import { citeHref, citeLabel } from '../../../lib/keySections';
-import { LIBRARY_COURTS, libraryCourt, loadOfficialJudgments, officialHref, type LibraryCourtId, type OfficialJudgment } from '../../../lib/caselaw';
+import { COURT_LISTS, courtListName, LIBRARY_COURTS, libraryCourt, officialHref, type LibraryCourtId, type OfficialJudgment } from '../../../lib/caselaw';
 import { formatDate } from '../../../lib/dates';
 import { snapshot, type Snapshot } from '../../../lib/repo';
-import { searchItems } from '../../../lib/search';
+import { cachedSearch } from '../../../lib/search';
 import { useData } from '../../../lib/useData';
 import { usePersonal } from '../../../lib/personal';
 import { BookmarkButton } from '../../../components/caselaw/BookmarkButton';
+import { useCourtLists } from '../../../components/caselaw/useJudgmentLists';
 import { MeaningBadge, SmartSearchToggle, useSmartCached, useSmartHits, useSmartPref } from '../../../components/search/SmartSearch';
 import { useLang } from '../../../lib/i18n';
-import { fuseRanks } from '../../../lib/semantic/vectors';
+import { cancelSmartSearch, smartMeta } from '../../../lib/semantic/client';
+import { blendResults } from '../../../lib/semantic/vectors';
 import { queryWords, searchFullText, type FullTextResult } from '../../../lib/fulltext';
 import type { Judgment } from '../../../types';
 
@@ -33,6 +35,12 @@ function readParams() {
 }
 
 type Row = Judgment & Partial<Pick<OfficialJudgment, 'dateKnown' | 'citation' | 'outcome' | 'sections' | 'seat' | 'reported' | 'courtSummary' | 'sourceName'>>;
+
+const searchJudgments = cachedSearch<OfficialJudgment>((j) => [j.title, j.caseNo, j.summary, j.citation ?? '', j.seat ?? '', j.outcome ?? '', ...j.tags, ...j.judges]);
+
+/** A filter's choices, always with the one in use, even when this court has none of it: the box must show what is filtering the list. */
+const withActive = (options: [string, number][], active: string): [string, number][] =>
+  active && !options.some(([v]) => v === active) ? [...options, [active, 0]] : options;
 
 /** "bail ×51 · 497 ×10": how often each searched word comes up in the judgment's text. */
 function InText({ counts }: { counts: Record<string, number> }) {
@@ -81,8 +89,8 @@ function JudgmentCard({ j, court, href, meaning = false, counts }: { j: Row; cou
       {j.judges.length > 0 && <p className="mt-0.5 text-xs text-ink-soft">{j.judges.join(', ')}</p>}
       <p className="mt-2 font-reading text-sm text-ink-soft">{j.summary}</p>
       {j.outcome && (
-        <p className="mt-2 text-xs text-ink-soft" title={tr('jl.resultHint')}>
-          {tr('jl.result')} <span className="font-medium text-ink">{tr(`jl.o.${j.outcome}`, undefined, j.outcome)}</span>
+        <p className="mt-2 text-xs text-ink-soft">
+          {tr('jl.result')} <span className="font-medium text-ink">{tr(`jl.o.${j.outcome}`, undefined, j.outcome)}</span> · {tr('jl.resultHint')}
         </p>
       )}
       {j.tags.length > 0 && (
@@ -99,9 +107,10 @@ function JudgmentCard({ j, court, href, meaning = false, counts }: { j: Row; cou
 }
 
 function CaseLawPageBody({ db }: { db: Snapshot }) {
-  const [official, setOfficial] = useState<OfficialJudgment[] | null>(null);
-  const [failed, setFailed] = useState(false);
   const [source, setSource] = useState<Source>('all');
+  const { all: official, loaded, failed, retry } = useCourtLists(source === 'all' || source === 'saved' ? null : source);
+  /** what is in the search box, and what is being searched: the search follows once the typing pauses */
+  const [typed, setTyped] = useState('');
   const [q, setQ] = useState('');
   const [year, setYear] = useState('');
   const [subject, setSubject] = useState('');
@@ -115,70 +124,82 @@ function CaseLawPageBody({ db }: { db: Snapshot }) {
   const smartCached = useSmartCached();
   const [ft, setFt] = useState<{ q: string; r: FullTextResult } | null>(null);
   const [ftBusy, setFtBusy] = useState(false);
+  /** how many judgments Smart search knows; its index is rebuilt apart from the library, so it can lag behind */
+  const [indexed, setIndexed] = useState(0);
+  useEffect(() => {
+    if (smartOn) void smartMeta().then((m) => setIndexed(m?.sets.caselaw.count ?? 0));
+  }, [smartOn]);
 
   useEffect(() => {
     const p = readParams();
+    setTyped(p.q);
     setQ(p.q);
     setLaw(p.law);
     setSection(p.section);
     setSubject(p.subject);
     setSource(p.source);
-    loadOfficialJudgments()
-      .then(setOfficial)
-      .catch(() => setFailed(true));
   }, []);
+  useEffect(() => {
+    const timer = setTimeout(() => setQ(typed), 150);
+    return () => clearTimeout(timer);
+  }, [typed]);
 
   // A fresh search starts from the top of the list again.
   useEffect(() => setShown(PAGE), [q, year, subject, law, section, result, source]);
 
-  const list = useMemo<Row[]>(
-    () =>
-      source === 'saved'
-        ? (official ?? []).filter((j) => bookmarks.includes(j.id))
-        : (official ?? []).filter((j) => source === 'all' || j.courtId === source),
+  // The lists behind this tab that are still on their way, or that failed. A court's judgments are in its own list and
+  // in the Pakistan Case Law one.
+  const needed = COURT_LISTS.filter((l) => source === 'all' || source === 'saved' || l === source || l === 'pakistancaselaw');
+  const missing = needed.filter((l) => failed.includes(l));
+  const pending = needed.filter((l) => !loaded[l] && !failed.includes(l));
+  const complete = COURT_LISTS.every((l) => loaded[l]);
+  const notIndexed = smartOn && complete && indexed ? official.length - indexed : 0;
+
+  const list = useMemo<OfficialJudgment[]>(
+    () => (source === 'saved' ? official.filter((j) => bookmarks.includes(j.id)) : source === 'all' ? official : official.filter((j) => j.courtId === source)),
     [source, official, bookmarks],
   );
-  const count = (c: string) => (official ?? []).filter((j) => j.courtId === c).length;
-  const years = useMemo(() => [...new Set(list.map((j) => j.date.slice(0, 4)).filter(Boolean))].sort().reverse(), [list]);
+  const counts = useMemo(() => {
+    const n = new Map<string, number>();
+    official.forEach((j) => n.set(j.courtId, (n.get(j.courtId) || 0) + 1));
+    return n;
+  }, [official]);
+  const years = useMemo(() => [...new Set([...list.map((j) => j.date.slice(0, 4)), year].filter(Boolean))].sort().reverse(), [list, year]);
   const subjects = useMemo(() => {
     const n = new Map<string, number>();
     list.forEach((j) => j.tags.forEach((t) => n.set(t, (n.get(t) || 0) + 1)));
-    return [...n.entries()].filter(([, c]) => c >= 3).sort((a, b) => b[1] - a[1]);
-  }, [list]);
+    return withActive([...n.entries()].filter(([t, c]) => c >= 3 || t === subject).sort((a, b) => b[1] - a[1]), subject);
+  }, [list, subject]);
   const results = useMemo(() => {
     const n = new Map<string, number>();
     list.forEach((j) => j.outcome && n.set(j.outcome, (n.get(j.outcome) || 0) + 1));
-    return [...n.entries()].sort((a, b) => b[1] - a[1]);
-  }, [list]);
+    return withActive([...n.entries()].sort((a, b) => b[1] - a[1]), result);
+  }, [list, result]);
   const filtered = useMemo(
-    () =>
-      list
-        .filter((j) => (!year || j.date.startsWith(year)) && (!subject || j.tags.includes(subject)) && (!law || j.statutesCited.includes(law)) && (!section || !!j.sections?.includes(section)) && (!result || j.outcome === result))
-        .sort((a, b) => (a.date < b.date ? 1 : -1)),
+    () => list.filter((j) => (!year || j.date.startsWith(year)) && (!subject || j.tags.includes(subject)) && (!law || j.statutesCited.includes(law)) && (!section || !!j.sections?.includes(section)) && (!result || j.outcome === result)),
     [year, subject, law, section, result, list],
   );
-  const keywordRows = useMemo(
-    () => searchItems(filtered, q, (j) => [j.title, j.caseNo, j.summary, j.citation ?? '', j.seat ?? '', j.outcome ?? '', ...j.tags, ...j.judges]),
-    [q, filtered],
-  );
+  const keywordRows = useMemo(() => searchJudgments(filtered, q), [q, filtered]);
   // Smart search ranks by meaning (blended with the keyword matches). When it is off but the model is already on
   // this device, a search with almost no keyword matches also gets a few results close in meaning.
   const auto = !smartOn && smartCached && keywordRows.length < 3;
-  const { hits, searching } = useSmartHits('caselaw', q, smartOn ? 'on' : auto ? 'auto' : 'off');
+  // the whole ranking, so the court, year and other filters below still leave the closest judgments among those left
+  const { hits, searching } = useSmartHits('caselaw', q, smartOn ? 'on' : auto ? 'auto' : 'off', Infinity);
   const smart = useMemo(() => {
     if (!hits) return null;
     const byId = new Map(filtered.map((j) => [j.id, j] as const));
-    const byMeaning = hits.filter((h) => byId.has(h.id)).map((h) => h.id);
+    const byMeaning = hits.filter((h) => byId.has(h.id)).slice(0, 50).map((h) => h.id);
     const byWords = new Set(keywordRows.map((j) => j.id));
     const onlyMeaning = new Set(byMeaning.filter((id) => !byWords.has(id)));
     if (!smartOn) return { rows: null, extra: byMeaning.filter((id) => onlyMeaning.has(id)).slice(0, 10).map((id) => byId.get(id)!), onlyMeaning };
-    const order = fuseRanks([byMeaning.slice(0, 50), keywordRows.slice(0, 50).map((j) => j.id)]);
+    const order = blendResults(byMeaning, keywordRows.map((j) => j.id), 50);
     return { rows: order.map((id) => byId.get(id)!), extra: [], onlyMeaning };
   }, [hits, filtered, keywordRows, smartOn]);
   // Search inside the judgments' text too (public/search/fulltext): a few small index files per search.
   const hasWords = queryWords(q).length > 0;
+  const anyLoaded = official.length > 0;
   useEffect(() => {
-    if (!official || !hasWords) {
+    if (!anyLoaded || !hasWords) {
       setFt(null);
       setFtBusy(false);
       return;
@@ -195,7 +216,7 @@ function CaseLawPageBody({ db }: { db: Snapshot }) {
       live = false;
       clearTimeout(timer);
     };
-  }, [q, hasWords, filtered, official]);
+  }, [q, hasWords, filtered, anyLoaded]);
   const text = ft && ft.q === q ? ft.r : null;
   const textCounts = useMemo(() => new Map((text?.hits ?? []).map((h) => [h.id, h.counts] as const)), [text]);
   const base: Row[] = smart?.rows ?? keywordRows;
@@ -217,17 +238,17 @@ function CaseLawPageBody({ db }: { db: Snapshot }) {
     <>
       <PageHeader
         title={t('jl.title')}
-        subtitle={official ? t('jl.subtitleN', { n: fmt(official.length) }) : t('jl.subtitle')}
+        subtitle={complete ? t('jl.subtitleN', { n: fmt(official.length) }) : t('jl.subtitle')}
       />
       <div role="tablist" aria-label={t('jl.tabs')} className="-mx-4 mb-4 flex gap-1.5 overflow-x-auto border-b border-line px-4 pb-3 sm:mx-0 sm:flex-wrap sm:gap-2 sm:px-0">
         <button role="tab" aria-selected={source === 'all'} className={tabCls(source === 'all')} onClick={() => setSource('all')}>
           {t('jl.all')}
-          {official ? ` (${fmt(official.length)})` : ''}
+          {complete ? ` (${fmt(official.length)})` : ''}
         </button>
         {LIBRARY_COURTS.map((c) => (
           <button key={c.id} role="tab" aria-selected={source === c.id} className={tabCls(source === c.id)} onClick={() => setSource(c.id)}>
             {c.short}
-            {official ? ` (${fmt(count(c.id))})` : ''}
+            {loaded[c.id] && loaded.pakistancaselaw ? ` (${fmt(counts.get(c.id) ?? 0)})` : ''}
           </button>
         ))}
         <button role="tab" aria-selected={source === 'saved'} className={tabCls(source === 'saved')} onClick={() => setSource('saved')}>
@@ -239,8 +260,8 @@ function CaseLawPageBody({ db }: { db: Snapshot }) {
           className={inputCls}
           placeholder={t('jl.search')}
           aria-label={t('jl.searchAria')}
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
+          value={typed}
+          onChange={(e) => setTyped(e.target.value)}
         />
         <select className={inputCls} aria-label={t('jl.subject')} value={subject} onChange={(e) => setSubject(e.target.value)}>
           <option value="">{t('jl.allSubjects')}</option>
@@ -265,7 +286,15 @@ function CaseLawPageBody({ db }: { db: Snapshot }) {
           ))}
         </select>
       </div>
-      <SmartSearchToggle on={smartOn} onChange={setSmartOn} searching={searching} />
+      <SmartSearchToggle
+        on={smartOn}
+        onChange={(on) => {
+          setSmartOn(on);
+          if (!on) cancelSmartSearch();
+        }}
+        searching={searching}
+      />
+      {notIndexed > 0 && <p className="mb-3 text-xs text-ink-soft">{t('jl.smartGap', { n: fmt(notIndexed) })}</p>}
       {section && (
         <p className="mb-3 flex flex-wrap items-center gap-2 text-sm">
           {t('jl.citing')} <Badge tone="bronze">{citeLabel(section)}</Badge>
@@ -285,10 +314,31 @@ function CaseLawPageBody({ db }: { db: Snapshot }) {
           </button>
         </p>
       )}
-      {!official && !failed ? (
+      {pending.length > 0 && rows.length > 0 && (
+        <p className="mb-3 text-sm text-ink-soft" role="status">
+          {t('jl.stillLoading', { courts: pending.map(courtListName).join(', ') })}
+        </p>
+      )}
+      {missing.length > 0 && rows.length > 0 && (
+        <p className="mb-3 flex flex-wrap items-center gap-2 text-sm" role="alert">
+          {t('jl.missingCourts', { courts: missing.map(courtListName).join(', ') })}
+          <button className="text-bronze underline" onClick={retry}>
+            {t('jl.tryAgain')}
+          </button>
+        </p>
+      )}
+      {rows.length === 0 && extra.length === 0 && pending.length > 0 ? (
         <Loading />
-      ) : failed ? (
-        <EmptyState title={t('jl.failTitle')} body={t('jl.failBody')} />
+      ) : rows.length === 0 && extra.length === 0 && missing.length > 0 ? (
+        <EmptyState
+          title={t('jl.failTitle')}
+          body={anyLoaded ? t('jl.missingCourts', { courts: missing.map(courtListName).join(', ') }) : t('jl.failBody')}
+          action={
+            <button className={btn.primary} onClick={retry}>
+              {t('jl.tryAgain')}
+            </button>
+          }
+        />
       ) : rows.length === 0 && extra.length === 0 && source === 'saved' && !q && !year && !subject && !law && !section && !result ? (
         <EmptyState title={t('jl.noSavedTitle')} body={t('jl.noSavedBody')} />
       ) : rows.length === 0 && extra.length === 0 && ftBusy ? (

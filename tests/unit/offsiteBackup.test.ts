@@ -51,8 +51,8 @@ describe('off-site backup helpers', () => {
     const inFn = [...(/const TABLES = \[([^\]]+)\]/.exec(fn)![1].matchAll(/'(\w+)'/g))].map((m) => m[1]);
     const sql = readFileSync('supabase/backup-grants.sql', 'utf8');
     const inSql = [...(/array\[([^\]]+)\]/.exec(sql)![1].matchAll(/'(\w+)'/g))].map((m) => m[1]);
-    expect([...inFn].sort()).toEqual([...names].sort());
-    expect([...inSql].sort()).toEqual([...names].sort());
+    expect(inFn.sort()).toEqual([...names].sort());
+    expect(inSql.sort()).toEqual([...names].sort());
     // Tables are read in pages ordered by their key; user_private_data's key has two columns.
     expect(fn).toContain('&order=[a-z_,]+$');
   });
@@ -61,6 +61,7 @@ describe('off-site backup helpers', () => {
     const names = TABLES.map(([n]) => n);
     expect(names).toEqual(expect.arrayContaining(['payments', 'billing_settings', 'app_admins', 'ai_credits']));
     const optional = TABLES.filter((t) => (t[2] as { optional?: boolean } | undefined)?.optional).map(([n]) => n);
+    expect(optional).toEqual(expect.arrayContaining(['referral_codes', 'referral_credits']));
     expect(optional).not.toContain('chamber_data');
     expect(optional).not.toContain('members');
     expect(isNotReachable(403, '{"error":"path not allowed"}')).toBe(true);
@@ -76,6 +77,9 @@ describe('off-site backup helpers', () => {
     ]);
     expect(folders).toEqual(['abc/billing']);
     expect(files).toEqual([{ path: 'abc/f1.pdf', size: 10, type: 'application/pdf' }]);
+    const stamp = (e: object) => splitListing('', [{ name: 'f', id: '1', ...e }]).files[0].stamp;
+    expect(stamp({ updated_at: 't1', metadata: { eTag: '"a"' } })).not.toBe(stamp({ updated_at: 't1', metadata: { eTag: '"b"' } }));
+    expect(stamp({ updated_at: 't1' })).toBeUndefined(); // no way to tell: downloaded every night
     expect(splitListing('', [{ name: 'x', id: null }]).folders).toEqual(['x']);
   });
 

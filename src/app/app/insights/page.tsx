@@ -9,7 +9,7 @@ import { Card, CardTitle, EmptyState, PageHeader, StatTile } from '../../../comp
 import { Loading } from '../../../components/ui/Loading';
 import { addDays, formatPkIn, todayKey } from '../../../lib/dates';
 import { useLang } from '../../../lib/i18n';
-import { courtInsights, feesByClient, hearingsByMonth, isOpen, needsNextDate, oldestOpen } from '../../../lib/insights';
+import { averageGap, courtInsights, feesByClient, hearingsBetween, hearingsByMonth, isOpen, needsNextDate, oldestOpen } from '../../../lib/insights';
 import { can } from '../../../lib/permissions';
 import { getDb } from '../../../lib/store';
 import { useData } from '../../../lib/useData';
@@ -28,16 +28,14 @@ export default function InsightsPage() {
   const data = useData(async () => {
     const db = getDb();
     const today = todayKey();
-    const since = addDays(today, -90);
     const courts = courtInsights(db.cases, db.courts);
     const totals = courts.reduce((s, r) => ({ h: s.h + r.hearings, a: s.a + r.adjourned }), { h: 0, a: 0 });
-    const gaps = courts.filter((r) => r.avgGapDays !== null);
     return {
       today,
       open: db.cases.filter(isOpen).length,
-      recent: db.cases.reduce((n, c) => n + (c.hearings ?? []).filter((h) => h.date >= since && h.date <= today).length, 0),
+      recent: hearingsBetween(db.cases, addDays(today, -90), today),
       adjournedPct: totals.h ? Math.round((100 * totals.a) / totals.h) : 0,
-      avgGap: gaps.length ? Math.round(gaps.reduce((s, r) => s + (r.avgGapDays ?? 0) * r.hearings, 0) / gaps.reduce((s, r) => s + r.hearings, 0)) : null,
+      avgGap: averageGap(db.cases),
       courts,
       needDate: needsNextDate(db.cases, today),
       oldest: oldestOpen(db.cases, today, SHOW),

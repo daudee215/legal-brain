@@ -3,7 +3,8 @@
  * connects it to the environment, Supabase and the Anthropic Messages API.
  *
  * ── SETUP (operator) ─────────────────────────────────────────────────────────────────────────────────────────────
- *  1. Run supabase/ai.sql in the Supabase SQL editor (after schema.sql, plans.sql and admin.sql).
+ *  1. The credits tables must exist: supabase/ai.sql, already run on the live project. Never run it again there: later
+ *     files replaced parts of it. A new project gets it as part of the order in docs/backups.md.
  *  2. Install the Supabase CLI and log in:      npx supabase login
  *  3. Deploy this function from the repo root:   npx supabase functions deploy assistant --project-ref <project-ref>
  *     (JWT verification stays ON: only signed-in users can call it.)

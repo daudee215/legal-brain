@@ -4,6 +4,7 @@ import { BellRing, BellOff, Loader2, Send, Smartphone } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { friendlyError } from '../../lib/cloud/client';
+import { errorText } from '../ui/errorText';
 import { useLang } from '../../lib/i18n';
 import {
   currentSubscription,
@@ -69,7 +70,7 @@ export function PhoneReminders() {
     else
       setMsg({
         tone: 'bad',
-        text: t('push.failed', { error: friendlyError(e) }),
+        text: t('push.failed', { error: errorText(friendlyError(e), t) }),
       });
   };
 
@@ -121,6 +122,8 @@ export function PhoneReminders() {
   const test = () =>
     run(async () => {
       const n = await sendTestPush();
+      // The server has dropped a dead address: stop saying "On" and offer to turn it on.
+      if (n === 0) await savedPrefs().then((p) => setOn(!!p)).catch(() => undefined);
       setMsg(n > 0 ? { tone: 'ok', text: t('push.testSent') } : { tone: 'bad', text: t('push.testNone') });
     });
 
@@ -182,7 +185,9 @@ export function PhoneReminders() {
                 </button>
               )}
             </div>
-            <p className="mt-2 text-xs text-ink-soft">{t('push.otherPhones')}</p>
+            <p className="mt-2 text-xs text-ink-soft">
+              {t('push.otherPhones')} {t('push.signOutOff')}
+            </p>
           </>
         ) : null}
 

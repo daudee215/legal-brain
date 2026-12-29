@@ -5,9 +5,10 @@ name: Statutes refresh
 # pull request (new or renamed laws, counts in meta.json) and merge it to deploy.
 #
 # A source that cannot be reached keeps its committed list; fetch-statutes.mjs records it as "unreachable" in
-# meta.json. Punjab Code (punjabcode.punjab.gov.pk) does not answer GitHub's runners, so its list stays as committed.
-# A run that only moved the dates in meta.json (generatedAt / checkedAt / updatedAt, or a different wording of the
-# same error) is dropped, so no pull request is opened when nothing changed.
+# meta.json. Most of these sites do not answer GitHub's servers (on 3 Dec 2026 only the KP Code did), so a run in which
+# no law changed is dropped, whichever sites were down (scripts/ci/statutes-refresh.mjs): no pull request is opened.
+# So that this does not go on unnoticed, the run turns red when a list was last read more than 60 days ago. Then, on a
+# computer in Pakistan: `npm run statutes`, look at the change, and commit public/statutes.
 #
 # fetch-statutes.mjs is polite: one request at a time with a pause, robots.txt honoured, a generic User-Agent.
 # New laws' official PDF links are looked up (at most 300 law pages a run); pages already opened are remembered
@@ -52,10 +53,10 @@ jobs:
           restore-keys: statutes-pdf-links-
       - name: Refresh the statute lists from the official sites
         run: npm run statutes -- --pdfs=federal,kp,balochistan --max-details=300
-      - name: Drop a change that only moved dates
+      - name: Drop a change in which no law changed
+        id: lists
         run: |
-          others="$(git status --porcelain -- public/statutes ':(exclude)public/statutes/meta.json')"
-          if [ -z "$others" ] && node scripts/ci/only-timestamps-changed.mjs public/statutes/meta.json generatedAt,checkedAt,updatedAt,error; then
+          if node scripts/ci/statutes-refresh.mjs; then
             git checkout -- public/statutes/meta.json
           fi
           git status --short -- public/statutes
@@ -72,5 +73,13 @@ jobs:
             Automatic monthly refresh (`npm run statutes`) from the official code websites.
 
             Review before merging: `public/statutes/meta.json` shows each source's status and count. A source marked
-            `unreachable` or `failed` kept its committed list (Punjab Code does not answer GitHub's runners).
+            `unreachable` or `failed` kept its committed list (most of these sites do not answer GitHub's servers).
             Merging deploys the site.
+      # Last, so that what the other sites sent is still offered above. GitHub emails the owner about a red run.
+      - name: Say so when a list is too old
+        if: steps.lists.outputs.old != ''
+        env:
+          OLD: ${{ steps.lists.outputs.old }}
+        run: |
+          echo "::error title=Laws not refreshed for over 60 days::$OLD. The site does not answer GitHub. On a computer in Pakistan run: npm run statutes, then commit public/statutes."
+          exit 1

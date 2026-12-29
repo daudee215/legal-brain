@@ -1,3 +1,4 @@
+import { ASSISTANT } from '../../src/lib/i18n-assistant';
 import { expect, test } from './fixtures';
 import { ROUTES } from './routes';
 
@@ -28,7 +29,12 @@ test('judgment date on the reader matches the list 3 days after build', async ({
   await expect(page.getByText(`Decided ${listDate}`)).toBeVisible();
 });
 
-test('restricted page content is not in the static HTML (no flash for a clerk)', async ({ request }) => {
+test('restricted page content is not in the static HTML (no flash for a clerk)', async ({ page, request }) => {
+  // The page's own opening line, taken from the app so that rewording it cannot switch this check off.
+  const text = ASSISTANT['assistant.subtitle'].en;
+  await page.goto('/app/assistant/');
+  await expect(page.getByText(text)).toBeVisible(); // a senior does see it
   const html = await (await request.get('/app/assistant/')).text();
-  expect(html).not.toContain('The AI assistant is coming soon');
+  expect(html).toContain('<html'); // the page itself, not an error
+  expect(html).not.toContain(text);
 });

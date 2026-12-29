@@ -6,8 +6,8 @@ Lawyers get a phone notification **the evening before** a hearing day (8 pm by d
 - Android (Chrome, Edge, Firefox) and computers: switch on from **Account → Hearing reminders on this phone**.
 - iPhone / iPad (iOS 16.4 or later): first Share → *Add to Home Screen*, open Wakeel Pro from that icon, then switch on.
 - Each phone is switched on separately; a person can choose their own evening and morning hours.
-- The message names **no client and no case**: only how many hearings and which courts ("Tomorrow: 3 hearings —
-  LHC ×2 · SHC"), because phones show notifications on the lock screen.
+- The message names **no client and no case**: only the day, how many hearings and which courts ("Mon 14 Dec:
+  3 hearings", then "LHC ×2 · SHC"), because phones show notifications on the lock screen.
 
 ## How it works
 
@@ -21,6 +21,10 @@ Lawyers get a phone notification **the evening before** a hearing day (8 pm by d
 | Phone | `public/sw.js`, `src/lib/push.ts`, `src/components/reminders/PhoneReminders.tsx` | Subscribe, show the notification, open the cause list or Today when it is tapped. |
 
 The service key never leaves Supabase. The scheduler authenticates with its own `PUSH_CRON_TOKEN`.
+
+A phone the push service refuses for a moment is tried again at the next run. Failures go on the Admin page's error
+list. Once `stage1-2026-12.sql` is applied, the database adds a line there (and emails the operators, when email is set
+up) if there has been no good run for two hours: job `push-watch`, every hour at :22.
 
 ## Setup (operator, once)
 
@@ -40,4 +44,5 @@ anywhere else, the Account card says reminders "will be available soon".
 
 ## Turning it off
 
-`select cron.unschedule('push-reminders');` stops all reminders. A person turns their own phone off in Account.
+`select cron.unschedule('push-reminders');` stops all reminders. Once `stage1-2026-12.sql` is applied, also run
+`select cron.unschedule('push-watch');`, or it will report them as stopped. A person turns their own phone off in Account.

@@ -159,6 +159,14 @@ export function squashSpaces(s) {
 /** A case number somewhere in the text: "123/2026", "123-P/2026", "123 of 2026". */
 export const CASE_NO_RE = /\b\d{1,6}(?:\s*-\s*[A-Za-z]{1,2})?\s*(?:\/|\bof\b)\s*(?:19|20)\d{2}\b/i;
 
+/**
+ * True when the app can read the case number of an entry (parseCaseNo in src/lib/causeList.ts needs a full year), or when
+ * the court gave no year for the main case and the entry says so (see the Lahore High Court adapter).
+ */
+export function readableCaseNo(caseNo) {
+  return /\d(?:-[A-Z]{1,3})?\/(?:19|20)\d{2}\b|\(C\.M\. filed \d{4}\)$/i.test(caseNo ?? '');
+}
+
 export function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
 }

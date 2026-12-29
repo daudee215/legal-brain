@@ -1,9 +1,12 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { courts } from '../../src/data/courts';
 import { COURT_NAMES } from '../../supabase/functions/_shared/courtNames';
-import { addDays, courtsOnDay, courtSummary, dueSlots, pktDay, pktNow, planReminders, reminderNote, withSent, type PushRow } from '../../supabase/functions/_shared/pushPlan';
+import { formatPkIn, weekdayIn } from '../../src/lib/dates';
+import { hearingsOn } from '../../src/lib/repo';
+import type { Db } from '../../src/types';
+import { addDays, courtsOnDay, courtSummary, dayLabel, dueSlots, pktDay, pktNow, planReminders, reminderNote, runNote, secondsLeftToday, withSent, type CaseLite, type PushRow } from '../../supabase/functions/_shared/pushPlan';
 
 /** A moment given in Pakistan time. */
 const pkt = (day: string, hh: number, mm = 7) => new Date(Date.parse(`${day}T${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:00+05:00`));
@@ -39,6 +42,15 @@ describe('Pakistan time', () => {
     expect(pktDay('2026-12-14T04:00:00.000Z')).toBe('2026-12-14');
     expect(pktDay('nonsense')).toBe('');
     expect(pktDay(undefined)).toBe('');
+    // The last date there is: five hours later there is none.
+    expect(pktDay('+275760-09-13T00:00:00.000Z')).toBe('');
+    for (const odd of [{ toString: 1, valueOf: 1 }, ['2026-12-14'], 20261214, null]) expect(pktDay(odd)).toBe('');
+  });
+
+  it('counts the seconds left in the day', () => {
+    expect(secondsLeftToday(pkt('2026-12-13', 20, 0))).toBe(4 * 3600);
+    expect(secondsLeftToday(pkt('2026-12-13', 0, 0))).toBe(86400);
+    expect(secondsLeftToday(new Date('2026-12-13T18:59:59.900Z'))).toBe(1);
   });
 });
 
@@ -79,28 +91,60 @@ describe('which hearings', () => {
   ];
 
   it('counts a case once, by its next date or a hearing recorded that day', () => {
-    expect(courtsOnDay(cases, '2026-12-14')).toEqual(['lhc', 'lhc', 'shc']);
-    expect(courtsOnDay(cases, '2026-12-16')).toEqual([]);
+    expect(courtsOnDay(cases, '2026-12-14', '2026-12-13')).toEqual(['lhc', 'lhc', 'shc']);
+    expect(courtsOnDay(cases, '2026-12-16', '2026-12-13')).toEqual([]);
+  });
+
+  it('leaves out a closed case that still carries a next date, as the app does', async () => {
+    const day = '2026-12-14';
+    const closed = { courtId: 'lhc', status: 'disposed', nextHearing: day, hearings: [] as { date: string }[] };
+    const all = [
+      closed,
+      { ...closed, status: 'decided', hearings: [{ date: '2026-12-01' }] },
+      { ...closed, courtId: 'shc', status: 'decided', hearings: [{ date: day }] }, // written up for that day
+      { ...closed, courtId: 'ihc', status: 'adjourned' },
+    ];
+    // The evening before, then that morning.
+    for (const [today, expected] of [['2026-12-13', ['ihc']], [day, ['shc', 'ihc']]] as const) {
+      expect(courtsOnDay(all, day, today)).toEqual(expected);
+      vi.useFakeTimers({ now: pkt(today, 9), toFake: ['Date'] });
+      try {
+        const rows = await hearingsOn(day, { cases: all, courts, causeList: [] } as unknown as Db);
+        expect(rows.map((r) => r.court.id).sort()).toEqual([...expected].sort());
+      } finally {
+        vi.useRealTimers();
+      }
+    }
   });
 
   it('summarises by court, biggest first', () => {
     expect(courtSummary(['shc', 'lhc', 'lhc'], COURT_NAMES)).toBe('LHC ×2 · SHC');
     expect(courtSummary(['dc-x'], COURT_NAMES)).toBe('DC-X');
     expect(courtSummary(['sc', 'lhc', 'ihc', 'shc', 'phc'], COURT_NAMES)).toBe('IHC · LHC · PHC · SC …');
+    expect(courtSummary(['constructor', 'lhc'], COURT_NAMES)).toBe('CONSTRUCTOR · LHC');
   });
 });
 
 describe('the message', () => {
   it('English and Urdu, singular and plural, no client or case names', () => {
     expect(reminderNote('en', { slot: 'eve', day: '2026-12-14' }, ['lhc', 'lhc', 'shc'], COURT_NAMES)).toEqual({
-      title: 'Tomorrow: 3 hearings',
+      title: 'Mon 14 Dec: 3 hearings',
       body: 'LHC ×2 · SHC — open Wakeel Pro for the list.',
       tag: 'hearings-2026-12-14',
       url: '/app/cause-list/',
     });
-    expect(reminderNote('en', { slot: 'morn', day: '2026-12-14' }, ['shc'], COURT_NAMES).title).toBe('Today: 1 hearing');
-    expect(reminderNote('ur', { slot: 'eve', day: '2026-12-14' }, ['lhc', 'shc'], COURT_NAMES).title).toBe('کل: 2 پیشیاں');
-    expect(reminderNote('ur', { slot: 'morn', day: '2026-12-14' }, ['lhc'], COURT_NAMES)).toMatchObject({ title: 'آج: 1 پیشی', url: '/app/today/' });
+    expect(reminderNote('en', { slot: 'morn', day: '2026-12-14' }, ['shc'], COURT_NAMES).title).toBe('Today, Mon 14 Dec: 1 hearing');
+    expect(reminderNote('ur', { slot: 'eve', day: '2026-12-14' }, ['lhc', 'shc'], COURT_NAMES).title).toBe('پیر 14 دسمبر: 2 پیشیاں');
+    expect(reminderNote('ur', { slot: 'morn', day: '2026-12-14' }, ['lhc'], COURT_NAMES)).toMatchObject({ title: 'آج، پیر 14 دسمبر: 1 پیشی', url: '/app/today/' });
+  });
+
+  it('names days and months as the app does', () => {
+    for (let i = 0; i < 366; i += 5) {
+      const day = addDays('2026-12-27', i);
+      const date = (lang: 'en' | 'ur') => formatPkIn(day, lang).replace(/ \d{4}$/, '');
+      expect(dayLabel(day, 'en')).toBe(`${weekdayIn(day, 'en').slice(0, 3)} ${date('en')}`);
+      expect(dayLabel(day, 'ur')).toBe(`${weekdayIn(day, 'ur')} ${date('ur')}`);
+    }
   });
 });
 
@@ -113,7 +157,30 @@ describe('planning a run', () => {
 
   it('sends only where there are hearings and it was not sent yet', () => {
     const plan = planReminders(rows, (u) => byUser[u] ?? [], COURT_NAMES, pkt('2026-12-13', 20, 37));
-    expect(plan.map((p) => [p.row.endpoint, p.due.key, p.note.title])).toEqual([['https://fcm.googleapis.com/fcm/send/x', '2026-12-14:eve', 'Tomorrow: 1 hearing']]);
+    expect(plan.map((p) => [p.row.endpoint, p.due.key, p.note.title])).toEqual([['https://fcm.googleapis.com/fcm/send/x', '2026-12-14:eve', 'Mon 14 Dec: 1 hearing']]);
+  });
+
+  it('one person whose data cannot be read is left out and named; everyone else is still told', () => {
+    const three = ['u0', 'u1', 'u2'].map((u) => row({ endpoint: `https://e/${u}`, user_id: u }));
+    const skipped: string[] = [];
+    const casesFor = (u: string): CaseLite[] => {
+      if (u === 'u0') throw new TypeError('unreadable');
+      return u === 'u1' ? byUser.u1 : [{ nextHearing: '+275760-09-13T00:00:00.000Z' }, { nextHearing: '2026-12-14', courtId: { toString: 1, valueOf: 1 } as unknown as string }];
+    };
+    const plan = planReminders(three, casesFor, COURT_NAMES, pkt('2026-12-13', 20), (u) => skipped.push(u));
+    expect(plan.map((p) => [p.row.user_id, p.note.title])).toEqual([['u1', 'Mon 14 Dec: 1 hearing'], ['u2', 'Mon 14 Dec: 1 hearing']]);
+    expect(skipped).toEqual(['u0']);
+  });
+
+  it('sums up a run for the operator', () => {
+    const fine = { phones: 9, due: 3, sent: 3, gone: 0, failed: 0, skipped: [], problems: [] };
+    expect(runNote(fine)).toEqual({ good: true, note: '' });
+    expect(runNote({ ...fine, sent: 2, failed: 1, skipped: ['u7'] })).toEqual({
+      good: true,
+      note: '1 of 3 reminders could not be delivered. Saved cases could not be read for 1: u7.',
+    });
+    expect(runNote({ ...fine, sent: 0, failed: 3 }).good).toBe(false);
+    expect(runNote({ ...fine, problems: ['members: no answer'] })).toEqual({ good: false, note: 'members: no answer' });
   });
 
   it('keeps the last 20 sent keys, newest last, without duplicates', () => {

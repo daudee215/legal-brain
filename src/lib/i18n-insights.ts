@@ -35,7 +35,7 @@ export const INSIGHTS = {
   'ins.oldest': { en: 'Longest pending', ur: 'سب سے پرانے مقدمات' },
   'ins.pendingFor': { en: '{y} y {m} m', ur: '{y} سال {m} ماہ' },
   'ins.pendingDays': { en: '{n} days', ur: '{n} دن' },
-  'ins.noOpen': { en: 'No open cases', ur: 'کوئی زیرِ سماعت مقدمہ نہیں' },
+  'ins.noOpen': { en: 'No open cases with a filing date', ur: 'دائر ہونے کی تاریخ والا کوئی زیرِ سماعت مقدمہ نہیں' },
   'ins.fees': { en: 'Fees by client', ur: 'موکل وار فیس' },
   'ins.feesHelp': { en: 'Agreed fee across all of a client’s cases, and what is still to come.', ur: 'موکل کے تمام مقدمات کی طے شدہ فیس، اور جو ابھی باقی ہے۔' },
   'ins.client': { en: 'Client', ur: 'موکل' },

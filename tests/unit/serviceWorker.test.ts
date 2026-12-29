@@ -26,8 +26,8 @@ describe('offline worker', () => {
   it('saves the pages needed at court, Today among them', () => {
     const { ctx, listeners } = loadWorker();
     vm.runInContext('globalThis.__core = CORE', ctx);
-    expect(ctx.__core).toEqual(expect.arrayContaining(['/app/', '/app/today/', '/app/cases/', '/app/case/', '/app/cause-list/']));
-    expect(Object.keys(listeners).sort()).toEqual(['activate', 'fetch', 'install', 'notificationclick', 'push']);
+    expect(ctx.__core).toEqual(expect.arrayContaining(['/app/', '/app/today/', '/app/cases/', '/app/case/', '/app/cause-list/', '/app/tasks/', '/app/munshi/']));
+    expect(Object.keys(listeners).sort()).toEqual(['activate', 'fetch', 'install', 'notificationclick', 'push', 'pushsubscriptionchange']);
   });
 });
 
@@ -53,6 +53,10 @@ describe('hearing reminders in the worker', () => {
     expect(shown).toHaveLength(1);
     expect(shown[0].title).toBe('Tomorrow: 2 hearings');
     expect(shown[0].opts).toMatchObject({ tag: 'hearings-2026-12-14', data: { url: '/app/cause-list/' }, icon: '/icons/icon-192.png' });
+    // The morning note has the evening one's tag: it takes its place, and must sound again.
+    expect(shown[0].opts.renotify).toBe(true);
+    await fire(listeners.push, { data: { json: () => ({ title: 'x', tag: '' }) } });
+    expect(shown[1].opts).toMatchObject({ tag: undefined, renotify: false }); // sounding again without a tag is an error
   });
 
   it('falls back safely on a message it cannot read, and never opens another site', async () => {
@@ -77,5 +81,16 @@ describe('hearing reminders in the worker', () => {
     self.clients = { matchAll: async () => [], openWindow: async (u: string) => void opened.push(u) };
     await fire(listeners.notificationclick, { notification });
     expect(opened).toEqual(['https://wakeelpropk.com/app/cause-list/']);
+  });
+
+  it('takes a new push address when the browser drops the old one', async () => {
+    const { listeners, self } = withRegistration();
+    const asked: unknown[] = [];
+    const options = { userVisibleOnly: true, applicationServerKey: new ArrayBuffer(65) };
+    (self.registration as Record<string, unknown>).pushManager = { subscribe: async (o: unknown) => void asked.push(o) };
+    await fire(listeners.pushsubscriptionchange, { oldSubscription: { options }, newSubscription: null });
+    await fire(listeners.pushsubscriptionchange, { oldSubscription: { options }, newSubscription: {} });
+    await fire(listeners.pushsubscriptionchange, { oldSubscription: null, newSubscription: null });
+    expect(asked).toEqual([options]);
   });
 });

@@ -2,7 +2,16 @@
 -- Works before any merchant account: the lawyer pays to the account shown, types the transaction ID,
 -- and the operator approves it on /app/admin/, which sets the plan and extends paid_until.
 -- Prices and the accounts to pay into are set by the operator on the admin page, not in code.
--- Needs admin.sql (require_admin, is_app_admin), plans.sql and referrals.sql (credit_referral). Safe to re-run.
+-- Needs admin.sql (require_admin, is_app_admin), plans.sql and referrals.sql (credit_referral). Safe to run again until
+-- stage1-2026-12.sql, which replaces parts of it and works without referrals.sql, has been run.
+
+-- All or nothing, and never over a newer version: stop if later files have already replaced parts of this one.
+begin;
+do $$ begin
+  if to_regprocedure('public.payment_ref_key(text)') is not null then
+    raise exception 'Not run: later files have replaced parts of this one, and running it again would undo them. To change something, put the new version in a new file and run that.';
+  end if;
+end $$;
 
 alter table public.chambers add column if not exists paid_until timestamptz;
 
@@ -177,3 +186,5 @@ begin
 end $$;
 revoke all on function public.admin_decide_payment(bigint, boolean, text) from public, anon;
 grant execute on function public.admin_decide_payment(bigint, boolean, text) to authenticated;
+
+commit;

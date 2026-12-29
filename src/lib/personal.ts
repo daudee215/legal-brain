@@ -4,11 +4,12 @@
  * (Private cases, notes and tasks are kept separately, in lib/privateData.ts.)
  *
  * Kept on this device, and when signed in also in `user_private` (supabase/personal.sql), a table each person can
- * read and write only for themselves, so chamber colleagues (seniors included) never see it.
+ * read and write only for themselves, so chamber colleagues (seniors included) never see it. The server's copy is read
+ * before every save and only what was changed here is applied to it, so another device's bookmarks stay.
  * If that SQL has not been run yet, everything still works on this device.
  */
 import { useEffect, useState } from 'react';
-import { cloudEnabled, supabase } from './cloud/client';
+import { cloudEnabled, storedLogin, supabase } from './cloud/client';
 import type { ScheduleView } from './privateSplit';
 import { getMode, subscribe } from './store';
 
@@ -27,7 +28,11 @@ const PREFIX = 'lb.me.v1.';
 
 let who = 'local';
 let state: Personal = EMPTY;
+/** The copy last agreed with the server, null when this device has never compared: then nothing counts as taken away here. */
+let agreed: Personal | null = null;
 let loadedFor: string | null = null;
+let busy = false;
+let again = false;
 const listeners = new Set<() => void>();
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -42,18 +47,22 @@ function clean(v: unknown): Personal {
   };
 }
 
-function readLocal(id: string): Personal {
+function readLocal(id: string) {
+  [state, agreed] = [EMPTY, null];
   try {
     const raw = window.localStorage.getItem(PREFIX + id);
-    return raw ? clean(JSON.parse(raw)) : EMPTY;
+    if (!raw) return;
+    const o = JSON.parse(raw) as { agreed?: unknown };
+    state = clean(o);
+    agreed = o.agreed ? clean(o.agreed) : null;
   } catch {
-    return EMPTY;
+    /* unreadable: start empty */
   }
 }
 
 function writeLocal() {
   try {
-    window.localStorage.setItem(PREFIX + who, JSON.stringify(state));
+    window.localStorage.setItem(PREFIX + who, JSON.stringify(agreed ? { ...state, agreed } : state));
   } catch {
     /* storage full or blocked: the in-memory copy still works for this visit */
   }
@@ -65,6 +74,8 @@ function emit() {
 
 async function cloudUser(): Promise<string | null> {
   if (!cloudEnabled || getMode() !== 'cloud') return null;
+  const kept = storedLogin()?.id; // also when the login cannot be renewed without signal
+  if (kept) return kept;
   try {
     const { data } = await supabase().auth.getSession();
     return data.session?.user.id ?? null;
@@ -73,44 +84,71 @@ async function cloudUser(): Promise<string | null> {
   }
 }
 
-/** Load this person's copy (once per person), preferring whichever of device or server is newer. */
+/** Load this person's copy from the device (once per person), then compare it with the server's. */
 async function ensureLoaded() {
   const uid = await cloudUser();
   const id = uid ?? 'local';
   if (loadedFor === id) return;
   loadedFor = id;
   who = id;
-  state = readLocal(id);
+  readLocal(id);
   emit();
-  if (!uid) return;
-  try {
-    const { data, error } = await supabase().from('user_private').select('data').eq('user_id', uid).maybeSingle();
-    if (error) return; // table not created yet: stay on this device
-    const remote = clean(data?.data);
-    if (remote.updatedAt > state.updatedAt) {
-      state = remote;
-      writeLocal();
-      emit();
-    } else if (state.updatedAt && state.updatedAt > remote.updatedAt) {
-      scheduleSave();
-    }
-  } catch {
-    /* offline: the device copy is used until next time */
-  }
+  await syncNow();
 }
 
 function scheduleSave() {
   if (saveTimer) clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => void pushNow(), 800);
+  saveTimer = setTimeout(() => void syncNow(), 800);
 }
 
-async function pushNow() {
+/** The server's list with what was added and taken away on this device. */
+function together(was: string[], mine: string[], theirs: string[]): string[] {
+  const added = mine.filter((x) => !was.includes(x) && !theirs.includes(x));
+  return [...added, ...theirs.filter((x) => !was.includes(x) || mine.includes(x))];
+}
+function merged(remote: Personal): Personal {
+  const was = agreed ?? EMPTY;
+  const changedHere = agreed ? state.schedule !== agreed.schedule : state.updatedAt > remote.updatedAt;
+  return {
+    bookmarks: together(was.bookmarks, state.bookmarks, remote.bookmarks),
+    hidden: together(was.hidden, state.hidden, remote.hidden),
+    schedule: changedHere ? state.schedule : remote.schedule,
+    updatedAt: state.updatedAt > remote.updatedAt ? state.updatedAt : remote.updatedAt,
+  };
+}
+const sameChoices = (a: Personal, b: Personal) => a.schedule === b.schedule && `${a.bookmarks}|${a.hidden}` === `${b.bookmarks}|${b.hidden}`;
+
+/** Read the server's copy, bring both together and send the result if it is news there. Without an answer nothing is sent. */
+async function syncNow() {
   const uid = await cloudUser();
   if (!uid || uid !== who) return;
+  if (busy) {
+    again = true;
+    return;
+  }
+  busy = true;
   try {
-    await supabase().from('user_private').upsert({ user_id: uid, data: state, updated_at: new Date().toISOString() });
+    const { data, error } = await supabase().from('user_private').select('data').eq('user_id', uid).maybeSingle();
+    if (error || who !== uid) return; // offline, or the table is not created yet: the device copy is used until next time
+    const remote = clean(data?.data);
+    state = merged(remote);
+    agreed = remote;
+    writeLocal();
+    emit();
+    if (sameChoices(state, remote)) return;
+    const sent = state;
+    const saved = await supabase().from('user_private').upsert({ user_id: uid, data: sent, updated_at: new Date().toISOString() });
+    if (saved.error || who !== uid) return;
+    agreed = sent;
+    writeLocal();
   } catch {
-    /* kept on this device; sent with the next change */
+    /* offline: kept on this device; sent when the connection or the person is back */
+  } finally {
+    busy = false;
+    if (again) {
+      again = false;
+      scheduleSave();
+    }
   }
 }
 
@@ -138,8 +176,16 @@ export function setSchedule(view: ScheduleView) {
 export function resetPersonal() {
   loadedFor = null;
   who = 'local';
-  state = EMPTY;
+  [state, agreed] = [EMPTY, null];
   emit();
+}
+
+let listening = false;
+function listen() {
+  if (listening) return;
+  listening = true;
+  window.addEventListener('online', () => void syncNow());
+  window.addEventListener('focus', () => void syncNow());
 }
 
 export function usePersonal(): Personal {
@@ -147,6 +193,7 @@ export function usePersonal(): Personal {
   useEffect(() => {
     const fn = () => setP(state);
     listeners.add(fn);
+    listen();
     void ensureLoaded().then(fn);
     // Signing in or out switches the store's mode: load that person's own copy.
     const off = subscribe(() => void ensureLoaded());
@@ -160,5 +207,5 @@ export function usePersonal(): Personal {
 
 /** For tests. */
 export function _personalForTest() {
-  return { get: () => state, reset: () => ((loadedFor = null), (who = 'local'), (state = EMPTY)) };
+  return { get: () => state, load: () => (listen(), ensureLoaded()), reset: () => ((loadedFor = null), (who = 'local'), (state = EMPTY), (agreed = null)) };
 }

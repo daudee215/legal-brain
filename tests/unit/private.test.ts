@@ -4,8 +4,8 @@ import type { Backend, DocRow, Kind } from '../../src/lib/cloud/sync';
 import { startSync, stopSync } from '../../src/lib/cloud/sync';
 import { splitDb, type Half } from '../../src/lib/cloud/split';
 import { addCase, addDiary, addTask, deleteCase, updateCase, updateTask } from '../../src/lib/mutations';
-import { _privateForTest, privateStatus, setPrivateBackend, type PrivateBackend, type PrivateRow } from '../../src/lib/privateData';
-import { emptyPrivate, isPrivateItem, overlayPrivate, scheduleDb, splitPrivate } from '../../src/lib/privateSplit';
+import { _privateForTest, privateStatus, setPrivateBackend, type PrivateBackend, type PrivateRow, tableMissing } from '../../src/lib/privateData';
+import { emptyPrivate, isPrivateItem, overlayPrivate, scheduleDb, sharedHoldsPrivate, splitPrivate } from '../../src/lib/privateSplit';
 import { dataChangeProblem } from '../../src/lib/roleGuard';
 import { exportBackup, getDb, getSharedDb, privatePart, updateDb } from '../../src/lib/store';
 import type { Case, Client, Db, DiaryEntry, DocFile, Task } from '../../src/types';
@@ -86,6 +86,33 @@ describe('splitPrivate / overlayPrivate', () => {
     expect(shown.cases.filter((c) => c.id === 'k1').map((c) => c.title)).toEqual(['Muhammad Usman v. The State']);
   });
 
+  it('…with the hearing and the payment a colleague added before they knew it had become private', () => {
+    const db = withPrivateCase();
+    const { shared, priv } = splitPrivate(db, { meId: ME, booksPrivate: false });
+    const mine = priv.cases[0];
+    const theirs: Case = { ...structuredClone(mine), title: 'Old title', status: 'adjourned', nextHearing: '2099-02-01' };
+    delete theirs.private;
+    theirs.hearings.push({ date: '2099-01-01', proceedings: 'Recorded by a colleague', nextDate: '2099-02-01' });
+    const fee = { ...structuredClone(priv.fees[0] ?? { caseId: 'k1', agreed: 5, payments: [] }) };
+    fee.payments = [...fee.payments, { date: '2099-01-01', amount: 777, mode: 'Cash' }];
+    const both = { ...shared, cases: [...shared.cases, theirs], fees: [...shared.fees, fee] };
+    const shown = overlayPrivate(both, { ...priv, fees: priv.fees.length ? priv.fees : [{ caseId: 'k1', agreed: 5, payments: [] }] });
+    const c = shown.cases.find((x) => x.id === 'k1')!;
+    expect(c).toMatchObject({ title: mine.title, private: true, status: 'adjourned', nextHearing: '2099-02-01' });
+    expect(c.hearings).toHaveLength(mine.hearings.length + 1);
+    expect(shown.fees.find((f) => f.caseId === 'k1')!.payments.at(-1)!.amount).toBe(777);
+    // Moving it back into the private part takes both out of the chamber's copy, and showing it again adds nothing twice.
+    expect(sharedHoldsPrivate({ ...shared, fees: [...shared.fees, fee] }, priv, { meId: ME, booksPrivate: false })).toBe(true);
+    const moved = splitPrivate(shown, { meId: ME, booksPrivate: false });
+    expect(moved.shared.cases.some((x) => x.id === 'k1')).toBe(false);
+    expect(overlayPrivate({ ...moved.shared, cases: [...moved.shared.cases, theirs] }, moved.priv).cases.find((x) => x.id === 'k1')!.hearings).toEqual(c.hearings);
+  });
+  it('…and an old copy from a colleague does not move the private case back', () => {
+    const { shared, priv } = splitPrivate(withPrivateCase(), { meId: ME, booksPrivate: false });
+    const stale = { ...structuredClone(priv.cases[0]), nextHearing: '2020-01-01', status: 'adjourned' as const };
+    expect(overlayPrivate({ ...shared, cases: [...shared.cases, stale] }, priv).cases.find((c) => c.id === 'k1')).toEqual(priv.cases[0]);
+  });
+
   it('scheduleDb: mine = assigned to me + my private items; chamber = shared items only', () => {
     const db = withPrivateCase();
     db.cases.find((c) => c.id === 'k2')!.private = undefined;
@@ -104,6 +131,15 @@ describe('splitPrivate / overlayPrivate', () => {
     expect(isPrivateItem({ caseId: 'k2' }, db)).toBe(false);
     expect(isPrivateItem({ private: true }, db)).toBe(true);
   });
+});
+
+it.each(['zz not a date', '+275760-09-13T00:00:00.000Z', '9999-12-31T23:59:59.999Z'])('a move stamp nobody could have written (%s) does not stop the record from being saved', (stamp) => {
+  const db = buildSamplePractice();
+  const was = { shared: { ...db, cases: db.cases.map((c, i) => (i ? c : { ...c, sharedAt: stamp })) } as Db, priv: emptyPrivate() };
+  const next = { ...was.shared, cases: was.shared.cases.map((c, i) => (i ? c : { ...c, private: true })) };
+  const { shared, priv } = splitPrivate(next, { meId: 'm1', booksPrivate: false }, was);
+  expect(priv.cases.map((c) => c.id)).toEqual([db.cases[0].id]);
+  expect(shared.cases).toHaveLength(db.cases.length - 1);
 });
 
 describe('role guard is unaffected by private items', () => {
@@ -224,6 +260,51 @@ describe('private items in a cloud chamber', () => {
     expect(privatePart()!.cases).toEqual([]);
   });
 
+  /** A colleague saves on the server; Postgres gives every object back with its keys in its own order. */
+  const colleague = (srv: ReturnType<typeof fakeChamber>, fn: (d: { cases: Case[]; tasks: Task[] }) => void) => {
+    const sorted = (x: unknown): unknown =>
+      Array.isArray(x) ? x.map(sorted) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).sort(([p], [q]) => p.length - q.length || (p < q ? -1 : 1)).map(([k, v]) => [k, sorted(v)])) : x;
+    const d = structuredClone(srv.rows.data.data);
+    fn(d as never);
+    srv.rows.data = { data: sorted(d) as Half, version: srv.rows.data.version + 1 };
+  };
+
+  it('a case just made private stays out of the chamber copy when a colleague saves something else in between', async () => {
+    const srv = fakeChamber();
+    setPrivateBackend(fakePrivate().be);
+    await startSync('ch1', { backend: srv.be });
+    await settle();
+    const c = addCase({ title: 'Meant to be private', caseNo: '', category: 'Civil', courtId: 'lhc' });
+    await settle();
+    expect(serverText(srv.rows)).toContain('Meant to be private');
+    updateCase(c.id, { private: true });
+    colleague(srv, (d) => void (d.tasks[0].title = 'Changed by a colleague'));
+    await settle();
+    expect(serverText(srv.rows)).toContain('Changed by a colleague');
+    expect(serverText(srv.rows)).not.toContain('Meant to be private');
+    expect(getDb().cases.find((x) => x.id === c.id)?.private).toBe(true);
+  });
+
+  it('a hearing a colleague recorded on a case made private meanwhile is kept, in the private copy only', async () => {
+    const srv = fakeChamber();
+    const priv = fakePrivate();
+    setPrivateBackend(priv.be);
+    await startSync('ch1', { backend: srv.be });
+    await settle();
+    updateCase('k2', { private: true });
+    colleague(srv, (d) => {
+      const k2 = d.cases.find((x) => x.id === 'k2')!;
+      k2.hearings.push({ date: '2099-01-01', proceedings: 'Recorded by the clerk', nextDate: '2099-02-01' });
+      k2.nextHearing = '2099-02-01';
+    });
+    await settle();
+    await settle();
+    expect((srv.rows.data.data.cases as Case[]).some((c) => c.id === 'k2')).toBe(false);
+    expect(serverText(srv.rows)).not.toContain('Recorded by the clerk');
+    expect(getDb().cases.find((c) => c.id === 'k2')).toMatchObject({ private: true, nextHearing: '2099-02-01' });
+    expect(priv.store.row!.data.cases.find((c) => c.id === 'k2')!.hearings.at(-1)!.proceedings).toBe('Recorded by the clerk');
+  });
+
   it('a task of a private case stays private when moved to a shared case or when the case is deleted', async () => {
     const srv = fakeChamber();
     setPrivateBackend(fakePrivate().be);
@@ -328,4 +409,11 @@ describe('private items in a cloud chamber', () => {
     addTask({ title: 'In my backup', assigneeId: ME, private: true });
     expect(exportBackup()).toContain('In my backup');
   });
+});
+
+it('tells a server without the private table from a save the server refused', () => {
+  expect(tableMissing({ code: 'PGRST205', message: "Could not find the table 'public.user_private_data' in the schema cache" })).toBe(true);
+  expect(tableMissing({ code: '42P01', message: 'relation "public.user_private_data" does not exist' })).toBe(true);
+  expect(tableMissing({ code: '42501', message: 'new row violates row-level security policy for table "user_private_data"' })).toBe(false);
+  expect(tableMissing({ code: '23514', message: 'new row for relation "user_private_data" violates check constraint' })).toBe(false);
 });

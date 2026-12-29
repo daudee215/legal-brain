@@ -3,8 +3,8 @@
  *
  *   BACKUP_PASSPHRASE=… node scripts/backup/check-backup.mjs <backup-dir>
  *
- * Run by .github/workflows/offsite-backup.yml right after the export, so a backup that could not be restored
- * fails the run (and GitHub emails the owner) the same night, not on the day it is needed.
+ * Run by .github/workflows/offsite-backup.yml once the backup has been kept, so a backup that could not be restored,
+ * or that misses a document, fails the run (and GitHub emails the owner) the same night, not on the day it is needed.
  * Prints only counts, never names or contents: the Actions log of a public repo is public.
  */
 import { readFileSync } from 'node:fs';
@@ -35,6 +35,19 @@ export function problems(doc) {
   return [...new Set(out)];
 }
 
+/** The documents this backup does not hold, as counts with a reason. */
+export function fileProblems(doc) {
+  const out = [];
+  const files = doc.files ?? [];
+  const missed = new Map();
+  for (const f of files) if (!f.stored) missed.set(f.reason, (missed.get(f.reason) ?? 0) + 1);
+  for (const [reason, n] of missed) out.push(`documents not copied: ${n} (${reason})`);
+  if (doc.unlisted) out.push(`folders of documents that could not be listed: ${doc.unlisted}`);
+  const named = new Set(JSON.stringify(doc.tables ?? {}).match(/"storagePath":"[^"]+"/g)).size;
+  if (named && !files.length && !doc.unlisted) out.push(`no document was found in storage, but the records name some: ${named}`);
+  return out;
+}
+
 if (process.argv[1]?.endsWith('check-backup.mjs')) {
   const [src] = process.argv.slice(2);
   const pass = process.env.BACKUP_PASSPHRASE;
@@ -44,7 +57,7 @@ if (process.argv[1]?.endsWith('check-backup.mjs')) {
   }
   try {
     const doc = JSON.parse(open(readFileSync(join(src, 'data.wpb')), pass).toString('utf8'));
-    const found = problems(doc);
+    const found = [...problems(doc), ...fileProblems(doc)];
     let opened = 0;
     for (const f of doc.files ?? []) {
       if (!f.stored) continue;

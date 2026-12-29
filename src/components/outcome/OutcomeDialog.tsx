@@ -3,13 +3,17 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { CheckCircle2, MessageCircle, Mic, MicOff, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { addDays, formatDate, pktDateKey, pktIso, todayKey } from '../../lib/dates';
+import { LOCKED_EVENT } from '../../lib/appLock';
+import { addDays, formatDate, formatDayDate, isRealDate, isSunday, LAST_DAY, pktDateKey, pktIso, skipSunday, todayKey } from '../../lib/dates';
 import { recordOutcome } from '../../lib/mutations';
+import { hearingTimeOf } from '../../lib/nextHearing';
 import { useLang } from '../../lib/i18n';
 import { outcomeMessage, waLink } from '../../lib/whatsapp';
 import type { Case, CaseStatus, Client, Court } from '../../types';
 import { useRole } from '../shell/RoleProvider';
 import { btn, inputCls } from '../ui';
+import { errorText } from '../ui/errorText';
+import { focusWhenShown, useDialogFocus } from './useDialogFocus';
 
 const OUTCOMES = [
   'Adjourned',
@@ -50,19 +54,17 @@ function speechCtor(): SpeechRecCtor | null {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
-function timeOf(iso?: string) {
-  const m = iso?.match(/T(\d{2}:\d{2})/);
-  return m && iso?.endsWith('+05:00') ? m[1] : '09:00';
-}
-
 export function OutcomeDialog({ c, court, client, onClose }: { c: Case; court?: Court; client?: Client; onClose: () => void }) {
   const { member } = useRole();
   const { t: tr, lang: appLang } = useLang();
   const today = todayKey();
-  // the hearing being recorded: the listed date if it has arrived (or passed), else today
-  const [hearingIso] = useState(() => (c.nextHearing && pktDateKey(c.nextHearing) <= today ? c.nextHearing : pktIso(today, '09:00')));
-  const [nextTime] = useState(() => timeOf(c.nextHearing));
-  const baseKey = pktDateKey(hearingIso) < today ? today : pktDateKey(hearingIso);
+  // the hearing being recorded: the listed date if it has arrived (or passed), else today; the person can change it
+  const [listed] = useState(() => {
+    const day = pktDateKey(c.nextHearing ?? '');
+    return day && day <= today ? day : '';
+  });
+  const [hearingKey, setHearingKey] = useState(listed || today);
+  const [nextTime] = useState(() => hearingTimeOf(c.nextHearing));
 
   const [kind, setKind] = useState<OutcomeKind | null>(null);
   const [text, setText] = useState('');
@@ -76,23 +78,21 @@ export function OutcomeDialog({ c, court, client, onClose }: { c: Case; court?: 
   const [lang, setLang] = useState<'en-PK' | 'ur-PK'>(appLang === 'ur' ? 'ur-PK' : 'en-PK');
   const [listening, setListening] = useState(false);
   const recRef = useRef<SpeechRec | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  useDialogFocus(box, onClose);
+  /** Already saved: the form stays on screen while it fades, and a second tap must not record the hearing again. */
+  const savedRef = useRef(false);
 
   useEffect(() => {
     setSpeechOk(!!speechCtor());
+    // The form stays behind the app lock: it must not go on listening there.
+    const stop = () => recRef.current?.stop();
+    window.addEventListener(LOCKED_EVENT, stop);
     return () => {
+      window.removeEventListener(LOCKED_EVENT, stop);
       recRef.current?.abort();
     };
   }, []);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [onClose]);
 
   const toggleMic = () => {
     if (listening) {
@@ -127,16 +127,19 @@ export function OutcomeDialog({ c, court, client, onClose }: { c: Case; court?: 
 
   const save = (e: React.FormEvent) => {
     e.preventDefault();
+    if (savedRef.current) return;
     setError('');
+    if (!isRealDate(hearingKey) || hearingKey > today) return setError(tr('out.err.hearing'));
     if (!kind && !text.trim()) return setError(tr('out.err.pick'));
     if (!closing && !nextKey) return setError(tr('out.err.next'));
+    if (!closed && nextKey && (!isRealDate(nextKey) || nextKey < today)) return setError(tr('out.err.nextDay'));
     if (kind === 'Decided' && !result.trim()) return setError(tr('out.err.result'));
     const happened = kind ?? 'Hearing held';
     const proceedings = [kind, text.trim()].filter(Boolean).join(' — ');
     const nextDate = !closed && nextKey ? pktIso(nextKey, nextTime) : undefined;
     try {
       recordOutcome(c.id, {
-        date: hearingIso,
+        date: pktIso(hearingKey, listed ? nextTime : '09:00'),
         proceedings,
         nextDate,
         stage: stage.trim() || undefined,
@@ -144,10 +147,11 @@ export function OutcomeDialog({ c, court, client, onClose }: { c: Case; court?: 
         result: kind === 'Decided' ? result.trim() : undefined,
         authorId: member.id,
       });
+      savedRef.current = true;
       recRef.current?.abort();
       setSaved({ happened, nextDate, result: kind === 'Decided' ? result.trim() : undefined });
     } catch (err) {
-      setError(err instanceof Error ? err.message : tr('out.err.save'));
+      setError(err instanceof Error ? errorText(err, tr) : tr('out.err.save'));
     }
   };
 
@@ -156,7 +160,9 @@ export function OutcomeDialog({ c, court, client, onClose }: { c: Case; court?: 
 
   return (
     <div
-      className="fixed inset-0 z-50 grid place-items-end bg-night/50 p-0 sm:place-items-center sm:p-4"
+      ref={box}
+      tabIndex={-1}
+      className="fixed inset-0 z-50 grid place-items-end bg-night/50 p-0 outline-none sm:place-items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={tr('out.title')}
@@ -170,7 +176,7 @@ export function OutcomeDialog({ c, court, client, onClose }: { c: Case; court?: 
         <div className="mb-4 flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-bronze">
-              {tr('out.title')} · {formatDate(hearingIso)}
+              {tr('out.title')} · {formatDate(hearingKey)}
             </p>
             <h2 className="mt-1 truncate text-xl font-semibold">{c.title}</h2>
             <p className="text-xs text-ink-soft">
@@ -185,13 +191,13 @@ export function OutcomeDialog({ c, court, client, onClose }: { c: Case; court?: 
 
         <AnimatePresence mode="wait">
           {saved ? (
-            <motion.div key="done" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} className="space-y-4 text-center">
+            <motion.div key="done" ref={focusWhenShown} tabIndex={-1} initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} className="space-y-4 text-center outline-none">
               <CheckCircle2 className="mx-auto h-12 w-12 text-ok" />
-              <div>
+              <div role="status">
                 <p className="font-serif text-lg font-semibold">{tr('out.saved')}</p>
                 <p className="text-sm text-ink-soft">
                   {tr(`out.kind.${saved.happened}`, undefined, saved.happened)}
-                  {saved.nextDate ? tr('out.nextOn', { date: formatDate(saved.nextDate) }) : ''}
+                  {saved.nextDate ? tr('out.nextOn', { date: formatDayDate(pktDateKey(saved.nextDate)) }) : ''}
                 </p>
               </div>
               <a
@@ -203,6 +209,7 @@ export function OutcomeDialog({ c, court, client, onClose }: { c: Case; court?: 
                     caseNo: c.caseNo,
                     court: court?.shortName,
                     happened: saved.happened,
+                    hearingDate: hearingKey,
                     nextDate: saved.nextDate,
                     result: saved.result,
                     lang: client?.msgLang,
@@ -221,6 +228,11 @@ export function OutcomeDialog({ c, court, client, onClose }: { c: Case; court?: 
             </motion.div>
           ) : (
             <motion.form key="form" onSubmit={save} className="space-y-5" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+              <label className="block text-sm">
+                <span className="mb-1 block font-medium">{tr('out.hearingDate')}</span>
+                <input type="date" className={`${inputCls} sm:w-auto`} max={today} required value={hearingKey} onChange={(e) => setHearingKey(e.target.value)} />
+              </label>
+
               <fieldset>
                 <legend className="mb-2 text-sm font-medium">{tr('out.whatHappened')}</legend>
                 <div className="flex flex-wrap gap-2">
@@ -253,7 +265,7 @@ export function OutcomeDialog({ c, court, client, onClose }: { c: Case; court?: 
                   </p>
                   <div className="flex flex-wrap items-center gap-2">
                     {[7, 14, 30].map((n) => {
-                      const k = addDays(baseKey, n);
+                      const k = skipSunday(addDays(today, n));
                       return (
                         <button key={n} type="button" onClick={() => setNextKey(k)} className={chip(nextKey === k)}>
                           {tr('out.plusDays', { n })}
@@ -265,11 +277,17 @@ export function OutcomeDialog({ c, court, client, onClose }: { c: Case; court?: 
                       aria-label={tr('out.nextDate')}
                       className={`${inputCls} w-auto`}
                       min={today}
+                      max={LAST_DAY}
                       value={nextKey}
                       onChange={(e) => setNextKey(e.target.value)}
                     />
                   </div>
-                  {nextKey && <p className="mt-1.5 text-xs text-ink-soft">{formatDate(nextKey)}</p>}
+                  {nextKey && (
+                    <p className="mt-1.5 text-xs text-ink-soft">
+                      <span>{formatDayDate(nextKey)}</span>
+                      {isSunday(nextKey) && <span className="mt-1 block font-medium text-danger">{tr('out.sunday')}</span>}
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -307,7 +325,7 @@ export function OutcomeDialog({ c, court, client, onClose }: { c: Case; court?: 
                         onClick={toggleMic}
                         aria-pressed={listening}
                         aria-label={listening ? tr('out.voiceStop') : tr('out.voiceStart')}
-                        className={`relative inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${listening ? 'bg-danger text-ivory' : 'bg-bronze/15 text-bronze hover:bg-bronze/25'}`}
+                        className={`relative inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${listening ? 'bg-danger text-ivory dark:text-paper' : 'bg-bronze/15 text-bronze hover:bg-bronze/25'}`}
                       >
                         {listening && <span className="absolute inset-0 animate-ping rounded-lg bg-danger/40" aria-hidden />}
                         {listening ? <MicOff className="relative h-4 w-4" /> : <Mic className="relative h-4 w-4" />}

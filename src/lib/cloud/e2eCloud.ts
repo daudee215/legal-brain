@@ -72,7 +72,8 @@ export function e2ePrivateBackend(): PrivateBackend {
     async load(userId, chamberId) {
       return read<PrivateRow>(privKey(userId, chamberId));
     },
-    async save(userId, chamberId, row) {
+    async save(userId, chamberId, row, seen) {
+      if ((read<PrivateRow>(privKey(userId, chamberId))?.savedAt ?? null) !== seen) return 'clash';
       write(privKey(userId, chamberId), row);
     },
   };

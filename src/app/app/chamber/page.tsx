@@ -12,6 +12,7 @@ import { snapshot, type Snapshot } from '../../../lib/repo';
 import { useData } from '../../../lib/useData';
 import { Loading } from '../../../components/ui/Loading';
 import { CloudChamber } from './CloudChamber';
+import { LeaveCard } from './LeaveCard';
 import { RoleGate } from '../../../components/shell/RoleGate';
 
 const MATRIX_ROWS: { key: string; label: string; action?: Action }[] = [
@@ -145,7 +146,24 @@ function ChamberPageInner() {
   return <ChamberPageBody db={db} />;
 }
 
+/** For a member whose role may not see the team (a clerk): only their own membership. */
+function OwnMembership() {
+  const { t } = useLang();
+  const db = useData(() => snapshot());
+  if (!db) return <Loading />;
+  return (
+    <>
+      <PageHeader title={db.chamber.name} subtitle={t('chamber.yourRole', { role: t(`role.${db.me.role}`, undefined, ROLE_LABEL[db.me.role]) })} />
+      <div className="max-w-xl">
+        <LeaveCard db={db} />
+      </div>
+    </>
+  );
+}
+
 export default function ChamberPage() {
+  const { role, cloud } = useRole();
+  if (cloud && !can(role, 'team.view')) return <OwnMembership />;
   return (
     <RoleGate action="team.view">
       <ChamberPageInner />

@@ -8,6 +8,10 @@ export const CHAMBER = {
     en: 'Your chamber — members share cases, dates and documents. Fees are visible to seniors only.',
     ur: 'آپ کا چیمبر — ممبر مقدمے، تاریخیں اور کاغذات مل کر دیکھتے ہیں۔ فیس صرف سینئر کو نظر آتی ہے۔',
   },
+  'chamber.subtitleFirm': {
+    en: 'Your firm — partners and staff share cases, dates and documents. Fees are visible to seniors only.',
+    ur: 'آپ کی فرم — پارٹنر اور عملہ مقدمے، تاریخیں اور کاغذات مل کر دیکھتے ہیں۔ فیس صرف سینئر کو نظر آتی ہے۔',
+  },
 
   // Members table
   'chamber.col.member': { en: 'Member', ur: 'ممبر' },
@@ -25,6 +29,25 @@ export const CHAMBER = {
   'chamber.removeConfirm': { en: 'Remove member', ur: 'ممبر کو نکالیں' },
   'chamber.removed': { en: '{name} removed', ur: '{name} کو نکال دیا گیا' },
   'chamber.nowRole': { en: '{name} is now {role}', ur: '{name} اب {role} ہیں' },
+  'chamber.nowRoleOwn': { en: '{name} is now {role}. Their own rights were removed, so they follow the role.', ur: '{name} اب {role} ہیں۔ ان کی ذاتی اجازتیں ختم کر دی گئیں، اب عہدے والی اجازتیں لاگو ہوں گی۔' },
+  'chamber.ownNotEnded': {
+    en: '{name} still has the rights you gave them personally, because that change could not be saved online yet. Keep the app open until your connection is back.',
+    ur: '{name} کے پاس آپ کی دی ہوئی ذاتی اجازتیں ابھی باقی ہیں، کیونکہ یہ تبدیلی ابھی آن لائن محفوظ نہیں ہو سکی۔ انٹرنیٹ بحال ہونے تک ایپ کھلی رکھیں۔',
+  },
+  'chamber.removePrivate': {
+    en: 'Anything {name} kept private stays theirs. You cannot see it, and they can bring it into another chamber.',
+    ur: 'جو چیزیں {name} نے نجی رکھی ہیں وہ انہی کی رہیں گی۔ آپ انہیں نہیں دیکھ سکتے، اور وہ انہیں کسی اور چیمبر میں لے جا سکتے ہیں۔',
+  },
+
+  // Client status links made by someone who was removed, or who may no longer edit cases
+  'chamber.links.title': { en: 'End their client links too?', ur: 'کیا ان کے بنائے ہوئے موکل لنک بھی بند کرنے ہیں؟' },
+  'chamber.links.made': { en: 'Client links made by {name} that still work: {n}', ur: '{name} کے بنائے ہوئے موکل لنک جو ابھی چل رہے ہیں: {n}' },
+  'chamber.links.body': {
+    en: 'Clients use these links to see the status of their case. If you end them, those clients will need new links.',
+    ur: 'موکل ان لنکس پر اپنے مقدمے کی صورتحال دیکھتے ہیں۔ بند کریں گے تو ان موکلوں کو نئے لنک بھیجنے ہوں گے۔',
+  },
+  'chamber.links.end': { en: 'End these links', ur: 'یہ لنک بند کریں' },
+  'chamber.links.ended': { en: 'Client links ended', ur: 'موکل لنک بند ہو گئے' },
 
   // Role matrix
   'chamber.matrix.title': { en: 'What each role can do', ur: 'ہر عہدے والا کیا کر سکتا ہے' },
@@ -101,9 +124,14 @@ export const CHAMBER = {
     en: 'You will stop seeing this chamber’s cases on every device. A senior can invite you again later.',
     ur: 'اس چیمبر کے مقدمے آپ کو ہر ڈیوائس پر نظر آنا بند ہو جائیں گے۔ سینئر بعد میں آپ کو دوبارہ بلا سکتا ہے۔',
   },
+  'chamber.leavePrivate': {
+    en: 'You have {n} private item(s) here (cases, notes, books). They are not deleted. After you leave, the app lets you download them or bring them into your next chamber. Do it soon: if this chamber is ever deleted, they go with it.',
+    ur: 'یہاں آپ کی {n} نجی چیزیں ہیں (مقدمے، نوٹس، کتابیں)۔ یہ مٹائی نہیں جائیں گی۔ چیمبر چھوڑنے کے بعد ایپ میں آپ انہیں ڈاؤن لوڈ کر سکتے ہیں یا اپنے اگلے چیمبر میں لا سکتے ہیں۔ یہ جلد کر لیں: اگر یہ چیمبر کبھی حذف ہوا تو یہ بھی ساتھ مٹ جائیں گی۔',
+  },
+  'chamber.yourRole': { en: 'Your role here: {role}', ur: 'یہاں آپ کا عہدہ: {role}' },
   'chamber.leaveLastMember': {
-    en: 'You are the last member — nobody will be able to open this chamber after you leave.',
-    ur: 'آپ آخری ممبر ہیں — آپ کے جانے کے بعد یہ چیمبر کوئی نہیں کھول سکے گا۔',
+    en: 'You are the last member. Nobody will be able to open this chamber after you leave, and its data will stay on our server. To erase it, delete your account instead.',
+    ur: 'آپ آخری ممبر ہیں۔ آپ کے جانے کے بعد یہ چیمبر کوئی نہیں کھول سکے گا اور اس کا ڈیٹا ہمارے سرور پر رہے گا۔ اسے مٹانے کے لیے چیمبر چھوڑنے کے بجائے اپنا اکاؤنٹ مٹائیں۔',
   },
   'chamber.leaveOnlySenior': {
     en: 'You are the only senior. Make another member senior before leaving, so someone can still manage the chamber.',

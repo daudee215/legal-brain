@@ -60,7 +60,7 @@ export function AuthCard({
             {[
               [CalendarCheck, "Today's hearings across every court, before you leave home"],
               [Gavel, 'Free judgments from the courts’ own websites'],
-              [ShieldCheck, "Private to your chamber — no one else sees your clients"],
+              [ShieldCheck, "Private to your chamber — other chambers cannot see your clients"],
             ].map(([Icon, text], i) => {
               const I = Icon as typeof ShieldCheck;
               return (

@@ -16,12 +16,13 @@ import {
   type Chat,
   type Credits,
   type Inline,
+  type Passage,
 } from '../../lib/assistant';
 import { useLang } from '../../lib/i18n';
 import { Badge, btn, Card, EmptyState, inputCls } from '../ui';
 
 type Phase = 'checking' | 'ready' | 'setup';
-type Note = '' | 'error' | 'offline' | 'signedOut' | 'refused' | 'truncated';
+type Note = '' | 'error' | 'lost' | 'offline' | 'signedOut' | 'refused' | 'truncated';
 
 function Parts({ parts }: { parts: Inline[] }) {
   return (
@@ -81,8 +82,31 @@ function Answer({ chat }: { chat: Chat }) {
   );
 }
 
+function SourceList({ passages }: { passages: Passage[] }) {
+  const { t } = useLang();
+  return (
+    <ul className="mt-1 space-y-1 text-sm">
+      {passages.map((p) => (
+        <li key={p.tag} className="flex items-start gap-2">
+          {p.kind === 'judgment' ? <Gavel className="mt-0.5 h-3.5 w-3.5 shrink-0 text-bronze" aria-hidden /> : <BookOpen className="mt-0.5 h-3.5 w-3.5 shrink-0 text-bronze" aria-hidden />}
+          <span>
+            <span className="sr-only">{t(`assistant.kind.${p.kind}`)}: </span>
+            <Link href={p.href} className="text-ink hover:text-bronze hover:underline" dir="ltr">
+              {p.citation}
+            </Link>
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function ChatCard({ chat }: { chat: Chat }) {
   const { t } = useLang();
+  // Only what the answer cites is a source; the rest of what was found is listed apart.
+  const cited = new Set(parseAnswer(chat.answer, chat.passages).flatMap((b) => b.parts.flatMap((x) => (x.t === 'cite' ? [x.p.tag] : []))));
+  const used = chat.passages.filter((p) => cited.has(p.tag));
+  const unused = chat.passages.filter((p) => !cited.has(p.tag));
   return (
     <Card>
       <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">{t('assistant.you')}</p>
@@ -98,26 +122,18 @@ function ChatCard({ chat }: { chat: Chat }) {
           </p>
         )}
       </div>
-      <div className="mt-4">
-        <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">{t('assistant.sources')}</p>
-        {chat.passages.length === 0 ? (
-          <p className="mt-1 text-xs text-ink-soft">{t('assistant.noSources')}</p>
-        ) : (
-          <ul className="mt-1 space-y-1 text-sm">
-            {chat.passages.map((p) => (
-              <li key={p.tag} className="flex items-start gap-2">
-                {p.kind === 'judgment' ? <Gavel className="mt-0.5 h-3.5 w-3.5 shrink-0 text-bronze" aria-hidden /> : <BookOpen className="mt-0.5 h-3.5 w-3.5 shrink-0 text-bronze" aria-hidden />}
-                <span>
-                  <span className="sr-only">{t(`assistant.kind.${p.kind}`)}: </span>
-                  <Link href={p.href} className="text-ink hover:text-bronze hover:underline" dir="ltr">
-                    {p.citation}
-                  </Link>
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+      {!chat.refused && (
+        <div className="mt-4">
+          <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">{t('assistant.sources')}</p>
+          {used.length > 0 ? <SourceList passages={used} /> : <p className="mt-1 text-xs text-ink-soft">{t(unused.length ? 'assistant.notCited' : 'assistant.noSources')}</p>}
+        </div>
+      )}
+      {unused.length > 0 && (
+        <div className="mt-4">
+          <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">{t('assistant.unusedSources')}</p>
+          <SourceList passages={unused} />
+        </div>
+      )}
     </Card>
   );
 }
@@ -179,7 +195,8 @@ export function AssistantPanel({
     try {
       const passages = await backend.retrieve(q).catch(() => []);
       const r = await backend.ask(q, passages, isCacheable(q, names));
-      if (r.kind === 'not_configured') return setPhase('setup');
+      if (r.kind === 'not_configured' || (r.kind === 'unreachable' && !credits)) return setPhase('setup');
+      if (r.kind === 'unreachable') return setNote('lost'); // the assistant has answered before: only the connection dropped
       if (r.kind === 'no_credits') return setCredits(r.credits);
       if (r.kind === 'signed_out' || r.kind === 'offline') return setNote(r.kind === 'offline' ? 'offline' : 'signedOut');
       if (r.kind === 'error') {
@@ -193,7 +210,7 @@ export function AssistantPanel({
         question: q,
         answer: r.answer ?? '',
         lang: r.lang ?? 'en',
-        passages,
+        passages: r.used ? passages.filter((p) => r.used!.includes(p.tag)) : passages,
         cached: r.cached,
         truncated: r.truncated,
         refused: r.refused,

@@ -4,6 +4,7 @@
  * Titles, numbers, dates and links only — the text stays on the official site.
  */
 import type { Jurisdiction } from '../types';
+import { listUrl } from './listVersion';
 
 export type IndexProvince = Exclude<Jurisdiction, 'ICT'>;
 
@@ -48,35 +49,49 @@ export interface StatuteIndex {
   generatedAt: string;
   sources: IndexSource[];
   laws: IndexedStatute[];
+  /** sources whose list could not be loaded just now; the next loadStatuteIndex() asks for them again */
+  failed: string[];
 }
 
 let indexPromise: Promise<StatuteIndex> | null = null;
+const lists = new Map<string, IndexedStatute[]>();
 
-/** Every source's list (fetched once per page load). A source whose file fails to load is left out. */
+/** Every source's list (each fetched once per page load). A source whose file fails to load is left out and named in `failed`. */
 export function loadStatuteIndex(): Promise<StatuteIndex> {
-  indexPromise ??= (async () => {
+  if (indexPromise) return indexPromise;
+  const loading = (async () => {
     const r = await fetch('/statutes/meta.json');
     if (!r.ok) throw new Error(`statutes meta ${r.status}`);
     const meta = (await r.json()) as { generatedAt: string; sources: IndexSource[] };
-    const lists = await Promise.all(
+    const failed: string[] = [];
+    await Promise.all(
       meta.sources.map(async (s) => {
-        if (!s.count) return [];
+        if (!s.count || lists.has(s.id)) return;
         try {
-          const res = await fetch(`/statutes/${s.id}.json`);
-          if (!res.ok) return [];
+          const res = await fetch(listUrl(`/statutes/${s.id}.json`));
+          if (!res.ok) throw new Error(`${s.id} ${res.status}`);
           const rows = (await res.json()) as Omit<IndexedStatute, 'province'>[];
-          return rows.map((l) => ({ ...l, province: s.province }));
+          lists.set(
+            s.id,
+            rows.map((l) => ({ ...l, province: s.province })),
+          );
         } catch {
-          return [];
+          failed.push(s.id);
         }
       }),
     );
-    return { generatedAt: meta.generatedAt, sources: meta.sources, laws: lists.flat() };
+    return { generatedAt: meta.generatedAt, sources: meta.sources, laws: meta.sources.flatMap((s) => lists.get(s.id) ?? []), failed };
   })();
-  indexPromise.catch(() => {
-    indexPromise = null;
-  });
-  return indexPromise;
+  indexPromise = loading;
+  loading.then(
+    (i) => {
+      if (i.failed.length) indexPromise = null;
+    },
+    () => {
+      indexPromise = null;
+    },
+  );
+  return loading;
 }
 
 const fold = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[’'`]/g, '').replace(/[^a-z0-9\s]+/g, ' ');
@@ -102,12 +117,12 @@ export function findOfficialEntry(laws: IndexedStatute[], s: { title: string; ye
 
 /**
  * Every word of `query` must appear in the title, year, number, kind or department. Laws whose title holds all
- * the words come first; then newest first.
+ * the words come first; then newest first. The titles are in English, so a query in Urdu alone finds nothing here.
  */
 export function searchStatuteIndex(laws: IndexedStatute[], query: string, province: IndexProvince | '' | 'ICT'): IndexedStatute[] {
   const tokens = fold(query).split(/\s+/).filter(Boolean);
   const inProvince = province ? laws.filter((l) => l.province === province) : laws;
-  if (!tokens.length) return inProvince;
+  if (!tokens.length) return query.trim() ? [] : inProvince;
   const scored: { l: IndexedStatute; title: boolean }[] = [];
   for (const l of inProvince) {
     const title = fold(l.title);

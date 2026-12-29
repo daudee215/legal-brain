@@ -10,9 +10,11 @@
  *   public/caselaw/sc/index.json   — light list for search: case no., parties, date, bench, opening lines, laws cited
  *   public/caselaw/sc/<id>.json    — one judgment's cleaned text, loaded only when opened
  */
+import { dateDecided, endsOf, filingYear } from './lib/decision-date.mjs';
 import { judgmentOutcome } from './lib/outcome.mjs';
 import fs from 'node:fs';
-import { redactLines } from './lib/redact.mjs';
+import { redactLines, redactRow } from './lib/redact.mjs';
+import { citesTax2001 } from './lib/sections.mjs';
 import path from 'node:path';
 
 const OUT = path.join(process.cwd(), 'public', 'caselaw', 'sc');
@@ -132,7 +134,7 @@ const LAWS = [
   ['specific-relief-1877', 'Specific Relief Act', /Specific Relief Act/i],
   ['ata-1997', 'Anti-Terrorism Act', /Anti-?Terrorism Act/i],
   ['cnsa-1997', 'Control of Narcotic Substances Act', /Control of Narcotic Substances Act|\bCNSA\b/i],
-  ['income-tax-2001', 'Income Tax Ordinance', /Income Tax Ordinance/i],
+  ['income-tax-2001', 'Income Tax Ordinance', { test: citesTax2001 }],
   ['sales-tax-1990', 'Sales Tax Act', /Sales Tax Act/i],
   ['customs-1969', 'Customs Act', /Customs Act/i],
   // The federal Act of 1973, not the provinces' own Civil Servants Acts.
@@ -281,25 +283,22 @@ async function main() {
     const { id, file } = idFrom(r.details, used);
     const caseNo = caseNumber(lines) || file.replace(/\.pdf$/i, '').replace(/_/g, ' of ');
     const judges = bench(lines);
-    const tail = lines.slice(-25).join(' ');
-    const date =
-      parseDate(tail.match(/(?:Islamabad|Lahore|Karachi|Peshawar|Quetta)[^.]{0,20}?(?:the\s+)?\d{1,2}(?:st|nd|rd|th)?[^0-9]{0,15}\d{4}/i)?.[0] || '') ||
-      parseDate(tail.match(/\d{1,2}[./-]\d{1,2}[./-]\d{4}/)?.[0] || '') ||
-      parseDate(lines.slice(0, 80).join(' ').match(/Date of (?:hearing|decision)\s*:?\s*([^A-Za-z]{6,14}|\d{1,2}\w*\s+\w+,?\s+\d{4})/i)?.[1] || '');
-    const fy = +(file.match(/_(\d{4})\b/)?.[1] || 0);
-    const year = date ? +date.slice(0, 4) : fy >= 1947 && fy <= THIS_YEAR ? fy : 0;
     const title = parties(lines) || titleCase(caseNo);
-    const { header, body } = splitJudgment(lines);
+    const split = splitJudgment(lines);
+    const header = redactLines(split.header);
+    const body = redactLines(split.body);
+    const redacted = [...header, ...body].join('\n') !== [...split.header, ...split.body].join('\n');
+    const { date, dateKnown } = dateDecided(...endsOf(header, body), filingYear({ file, id, caseNo }));
     const summary = openingSummary(body);
     const laws = LAWS.filter(([, , re]) => re.test(text));
     const words = text.split(/\s+/).length;
-    index.push({
+    index.push(redactRow({
       id,
       courtId: 'sc',
       title,
       caseNo,
-      date: date || (year ? `${year}-01-01` : ''),
-      dateKnown: !!date,
+      date,
+      dateKnown,
       judges,
       summary,
       tags: [...subjects(caseNo, text), ...laws.map(([, label]) => label)].slice(0, 8),
@@ -307,9 +306,9 @@ async function main() {
       words,
       source: 'https://www.supremecourt.gov.pk/judgements/',
       file,
-      outcome: judgmentOutcome(body),
-    });
-    fs.writeFileSync(path.join(OUT, `${id}.json`), JSON.stringify({ id, header: redactLines(header), body: redactLines(body) }));
+      outcome: judgmentOutcome(body, caseNo, 'sc'),
+    }, redacted));
+    fs.writeFileSync(path.join(OUT, `${id}.json`), JSON.stringify({ id, header, body }));
   }
   index.sort((a, b) => (a.date < b.date ? 1 : -1));
   fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(index));

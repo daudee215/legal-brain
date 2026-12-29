@@ -76,7 +76,7 @@ function Sheet({ initial }: { initial: string }) {
       <style>{`@media print { @page { size: A4 landscape; margin: 12mm; } .day-sheet { padding: 0 !important; border: 0 !important; box-shadow: none !important; } }`}</style>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3 print:hidden">
         <Link href="/app/today/" className="inline-flex items-center gap-1 text-sm text-ink-soft hover:text-ink">
-          <ArrowLeft className="h-4 w-4" /> {T.en.back}
+          <ArrowLeft className="h-4 w-4 rtl:rotate-180" /> {T.en.back}
         </Link>
         <div className="flex flex-wrap items-center gap-2">
           <label className="flex items-center gap-2 text-sm">

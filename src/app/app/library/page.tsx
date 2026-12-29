@@ -6,7 +6,7 @@ import { updateBook } from '../../../lib/mutations';
 import type { Book } from '../../../types';
 import { useRef, useState } from 'react';
 import { useLang } from '../../../lib/i18n';
-import { hasFile, useDocFile } from '../../../components/docs/DocFiles';
+import { hasFile, UploadBadge, useDocFile } from '../../../components/docs/DocFiles';
 import { Contribute } from '../../../components/library/Contribute';
 import { SharedLibrary } from '../../../components/library/SharedLibrary';
 import { RoleGate } from '../../../components/shell/RoleGate';
@@ -47,6 +47,7 @@ function LibraryPageBody({ db }: { db: Snapshot }) {
     setErr('');
     const problems: string[] = [];
     let added = 0;
+    let pending = 0;
     for (const f of Array.from(files)) {
       if (!isPdf(f)) {
         problems.push(t('library.notPdf', { name: f.name }, `${f.name} is not a PDF.`));
@@ -59,7 +60,7 @@ function LibraryPageBody({ db }: { db: Snapshot }) {
       }
       setBusy(t('library.adding', { name: f.name }, `Adding ${f.name}…`));
       try {
-        const { doc, pages } = await uploadDocument(f, { folder: BOOK_FOLDER, uploadedBy: member.id, private: shelfPrivate }, (p) => setBusy(t('library.addingPct', { name: f.name, pct: Math.round(p * 100) }, `Adding ${f.name} · ${Math.round(p * 100)}%`)));
+        const { doc, pages, shared } = await uploadDocument(f, { folder: BOOK_FOLDER, uploadedBy: member.id, private: shelfPrivate }, (p) => setBusy(t('library.addingPct', { name: f.name, pct: Math.round(p * 100) }, `Adding ${f.name} · ${Math.round(p * 100)}%`)));
         updateDb((d) => {
           d.books.unshift({
             id: uid('book'),
@@ -72,6 +73,7 @@ function LibraryPageBody({ db }: { db: Snapshot }) {
           });
         });
         added++;
+        if (shared === 'pending') pending++;
       } catch (e) {
         problems.push(e instanceof Error ? e.message : t('library.couldNotAdd', { name: f.name }, `Could not add ${f.name}.`));
       }
@@ -81,9 +83,11 @@ function LibraryPageBody({ db }: { db: Snapshot }) {
     setErr(problems.join(' '));
     if (added)
       toast.show(
-        added === 1
-          ? t('library.addedOne', undefined, '1 book added to your shelf')
-          : t('library.addedMany', { n: added }, `${added} books added to your shelf`),
+        pending
+          ? t('library.addedPending', { n: pending })
+          : added === 1
+            ? t('library.addedOne', undefined, '1 book added to your shelf')
+            : t('library.addedMany', { n: added }, `${added} books added to your shelf`),
       );
   }
 
@@ -178,7 +182,8 @@ function LibraryPageBody({ db }: { db: Snapshot }) {
                     <p className="text-xs text-ink-soft">
                       {b.author ? `${b.author} · ` : ''}
                       {b.pages ? t('library.pagesDot', { n: b.pages.toLocaleString() }, `${b.pages.toLocaleString()} pages · `) : ''}
-                      {t('library.addedOn', { date: formatDate(b.addedOn) }, `added ${formatDate(b.addedOn)}`)}
+                      {t('library.addedOn', { date: formatDate(b.addedOn) }, `added ${formatDate(b.addedOn)}`)}{' '}
+                      {doc && <UploadBadge doc={doc} />}
                     </p>
                     <span className="flex shrink-0 gap-1 opacity-70 transition group-hover:opacity-100">
                       {openable && doc && (

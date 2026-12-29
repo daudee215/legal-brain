@@ -67,6 +67,7 @@ export function CourtFeeCalculator() {
             {halved ? t('fee.half', { full: result.fullFee.toLocaleString('en-PK') }) : t(ict ? 'fee.rateIct' : kp ? 'fee.rateKp' : 'fee.rate')} · {result.basis}
           </p>
           {result.capped && <p className="mt-2 text-sm text-ivory/80">{t(ict ? 'fee.cappedIct' : 'fee.capped')}</p>}
+          {result.s35A && <p className="mt-2 text-sm text-ivory/80">{t(result.s35A === 'more' ? 'fee.s35aMore' : 'fee.s35aLess')}</p>}
           {'minimum' in result && !!result.minimum && <p className="mt-2 text-sm text-ivory/80">{t('fee.minimumKp')}</p>}
           {result.mayBeExempt && <p className="mt-2 text-sm text-ivory/80">{t(kp ? 'fee.exemptKp' : 'fee.exempt')}</p>}
         </div>

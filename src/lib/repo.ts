@@ -3,7 +3,8 @@
  * from store.ts, so pages never touch storage directly.
  */
 import { getDb } from './store';
-import { addDays, pktDateKey } from './dates';
+import { addDays, pktDateKey, todayKey } from './dates';
+import { isClosed } from './nextHearing';
 import { searchItems } from './search';
 import type { ActivityItem, Case, CaseCategory, CaseStats, CaseStatus, CauseListEntry, Court, Db, FeeLedger } from '../types';
 import { CASE_STATUSES } from '../types';
@@ -23,10 +24,8 @@ export async function listCases(f: CaseFilter = {}, db: Db = getDb()): Promise<C
       (!f.courtId || c.courtId === f.courtId),
   );
   if (f.q) {
-    rows = searchItems(rows, f.q, (c) => {
-      const client = db.clients.find((x) => x.id === c.clientId);
-      return [c.title, c.caseNo, c.fileNo ?? '', c.category, c.judge, c.stage, client?.name ?? ''];
-    });
+    const names = new Map(db.clients.map((x) => [x.id, x.name]));
+    rows = searchItems(rows, f.q, (c) => [c.title, c.caseNo, c.fileNo ?? '', c.category, c.judge, c.stage, names.get(c.clientId) ?? '']);
   }
   return rows;
 }
@@ -58,13 +57,28 @@ export interface HearingRow {
   court: Court;
 }
 
+/**
+ * The day a case is fixed for, or ''. A decided or disposed case is not coming up, whatever date it still holds. The
+ * date itself is not touched, so a case closed by mistake is listed again as soon as it is opened. A day already past
+ * stays in its list, as the record of it.
+ */
+function fixedFor(c: Case): string {
+  const day = pktDateKey(c.nextHearing ?? '');
+  return isClosed(c) && day >= todayKey() ? '' : day;
+}
+/** An older Munshi Mode could write up a hearing on a day still to come. A closed case is not listed ahead for that either. */
+const mayList = (c: Case, day: string, today: string): boolean => !isClosed(c) || day <= today;
+
+/** A court this copy of the app does not know (a colleague's newer one added it): its hearings must still be listed. */
+const unknownCourt = (id: string): Court => ({ id, name: id, shortName: id.toUpperCase(), level: 'District', city: '', statusUrl: '' });
+
 export async function hearingsOn(dayKey: string, db: Db = getDb()): Promise<HearingRow[]> {
   const rows: HearingRow[] = [];
+  const today = todayKey();
   for (const c of db.cases) {
-    const listed = (c.nextHearing && pktDateKey(c.nextHearing) === dayKey) || c.hearings.some((h) => pktDateKey(h.date) === dayKey);
+    const listed = !!dayKey && mayList(c, dayKey, today) && (fixedFor(c) === dayKey || c.hearings.some((h) => pktDateKey(h.date) === dayKey));
     if (!listed) continue;
-    const court = db.courts.find((x) => x.id === c.courtId);
-    if (!court) continue;
+    const court = db.courts.find((x) => x.id === c.courtId) ?? unknownCourt(c.courtId || '?');
     const entry = db.causeList.find((e) => e.caseId === c.id && e.date === dayKey);
     rows.push({ case: c, entry, court });
   }
@@ -77,8 +91,7 @@ export async function upcomingHearings(fromKey: string, days: number, db: Db = g
   const end = addDays(fromKey, days);
   return db.cases
     .filter((c) => {
-      if (!c.nextHearing) return false;
-      const k = pktDateKey(c.nextHearing);
+      const k = fixedFor(c);
       return k >= fromKey && k < end;
     })
     .sort((a, b) => (a.nextHearing! < b.nextHearing! ? -1 : 1));
@@ -193,20 +206,21 @@ export async function feeSummary(db: Db = getDb()) {
   return { agreed: sum((r) => r.agreed), received: sum((r) => r.received), outstanding: sum((r) => r.outstanding), rows };
 }
 
-/** Number of cases listed per day (past hearings, adjourned-to dates and next dates), one bucket per day. */
+/** Number of cases listed per day (hearings held and next dates), one bucket per day. */
 export async function hearingLoad(fromKey: string, days: number, db: Db = getDb()): Promise<{ date: string; count: number }[]> {
   const perDay = new Map<string, Set<string>>();
-  const add = (iso: string | undefined, caseId: string) => {
-    if (!iso) return;
-    const k = pktDateKey(iso);
+  const add = (k: string, caseId: string) => {
+    if (!k) return;
     if (!perDay.has(k)) perDay.set(k, new Set());
     perDay.get(k)!.add(caseId);
   };
+  const today = todayKey();
   for (const c of db.cases) {
-    add(c.nextHearing, c.id);
+    add(fixedFor(c), c.id);
+    // Not h.nextDate: that date may have been changed since, and then no case is listed on it.
     for (const h of c.hearings) {
-      add(h.date, c.id);
-      add(h.nextDate, c.id);
+      const day = pktDateKey(h.date);
+      if (mayList(c, day, today)) add(day, c.id);
     }
   }
   return Array.from({ length: days }, (_, i) => {
@@ -215,10 +229,11 @@ export async function hearingLoad(fromKey: string, days: number, db: Db = getDb(
   });
 }
 
-/** What happened in the chamber up to and including `todayKey`, newest first. */
-export async function recentActivity(todayKey: string, limit: number, db: Db = getDb()): Promise<ActivityItem[]> {
+/** What happened in the chamber up to and including the day `upTo`, newest first. */
+export async function recentActivity(upTo: string, limit: number, db: Db = getDb()): Promise<ActivityItem[]> {
   const items: ActivityItem[] = [];
-  const title = (id?: string) => db.cases.find((c) => c.id === id)?.title ?? '';
+  const titles = new Map(db.cases.map((c) => [c.id, c.title]));
+  const title = (id?: string) => titles.get(id ?? '') ?? '';
   for (const c of db.cases)
     for (const h of c.hearings) items.push({ date: h.date, kind: 'hearing', title: c.title, detail: h.proceedings, href: `/app/case/?id=${c.id}` });
   for (const e of db.diary)
@@ -234,8 +249,11 @@ export async function recentActivity(todayKey: string, limit: number, db: Db = g
         detail: `${title(l.caseId)} · ${p.mode}`,
         href: `/app/case/?id=${l.caseId}`,
       });
+  // Each day is worked out once: doing it inside the sort froze the Dashboard of a large practice.
   return items
-    .filter((i) => pktDateKey(i.date) <= todayKey)
-    .sort((a, b) => (pktDateKey(a.date) === pktDateKey(b.date) ? (a.date < b.date ? 1 : -1) : pktDateKey(a.date) < pktDateKey(b.date) ? 1 : -1))
-    .slice(0, limit);
+    .map((item) => ({ item, day: pktDateKey(item.date) }))
+    .filter((x) => x.day <= upTo)
+    .sort((a, b) => (a.day === b.day ? (a.item.date < b.item.date ? 1 : -1) : a.day < b.day ? 1 : -1))
+    .slice(0, limit)
+    .map((x) => x.item);
 }

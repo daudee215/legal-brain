@@ -1,14 +1,17 @@
 'use client';
 
 import { AnimatePresence, motion } from 'framer-motion';
-import { BellRing, CalendarClock, Check, FileText, Gavel, Mic, MicOff, NotebookPen, Scale, Wallet, X } from 'lucide-react';
+import { BellRing, CalendarClock, Check, CheckCircle2, FileText, Gavel, Mic, MicOff, NotebookPen, Scale, Wallet, X } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
+import { useDialogFocus } from '../../../components/outcome/useDialogFocus';
 import { useRole } from '../../../components/shell/RoleProvider';
 import { Loading } from '../../../components/ui/Loading';
-import { addDays, formatDate, formatClock, pktIso, todayKey } from '../../../lib/dates';
+import { LOCKED_EVENT } from '../../../lib/appLock';
+import { addDays, formatDate, formatClock, formatDayDate, formatPkIn, isRealDate, isSunday, LAST_DAY, pktDateKey, pktIso, skipSunday, todayKey } from '../../../lib/dates';
 import { DICT, type DictKey } from '../../../lib/i18n-dict';
 import { addDiary, addPayment, addTask, recordOutcome } from '../../../lib/mutations';
+import { hearingTimeOf, recordedOn } from '../../../lib/nextHearing';
 import { can } from '../../../lib/permissions';
 import { hearingsOn, listCases, listClients, listMembers, type HearingRow } from '../../../lib/repo';
 import { nextCourtDay, remindersFor } from '../../../lib/reminders';
@@ -22,21 +25,23 @@ import type { FeePayment } from '../../../types';
  */
 
 type Sheet = { kind: 'hearing'; row: HearingRow } | { kind: 'copy' } | { kind: 'fee' } | { kind: 'note' } | null;
-type HearingStep = 'choose' | 'adjourned' | 'heard';
+type HearingStep = 'choose' | 'adjourned' | 'heard' | 'reserved';
 const MODES: FeePayment['mode'][] = ['Cash', 'Cheque', 'Bank transfer', 'Online'];
 
-const ur = (k: DictKey, n?: number) => DICT[k].ur.replace('{n}', String(n ?? ''));
-const en = (k: DictKey, n?: number) => DICT[k].en.replace('{n}', String(n ?? ''));
+const ur = (k: DictKey, n?: number | string) => DICT[k].ur.replace('{n}', String(n ?? ''));
+const en = (k: DictKey, n?: number | string) => DICT[k].en.replace('{n}', String(n ?? ''));
+/** Both languages on one line, for messages. */
+const both = (k: DictKey) => `${ur(k)} · ${en(k)}`;
 
-/** Urdu label with the English underneath. */
-function Bi({ k, n, big = false }: { k: DictKey; n?: number; big?: boolean }) {
+/** Urdu label with the English underneath. `date` fills {n} with a date, in each line's own language. */
+function Bi({ k, n, date, big = false }: { k: DictKey; n?: number; date?: string; big?: boolean }) {
   return (
     <span className="flex min-w-0 flex-col items-start text-start">
       <span lang="ur" className={`urdu ${big ? 'text-xl font-bold' : 'text-lg font-semibold'}`}>
-        {ur(k, n)}
+        {ur(k, date ? formatPkIn(date, 'ur') : n)}
       </span>
       <span lang="en" dir="ltr" className="font-sans text-xs font-medium leading-tight opacity-70">
-        {en(k, n)}
+        {en(k, date ? formatPkIn(date, 'en') : n)}
       </span>
     </span>
   );
@@ -46,7 +51,7 @@ const bigBtn =
   'flex min-h-14 w-full items-center gap-3 rounded-2xl px-4 py-3 text-start shadow-sm transition active:scale-[0.98] disabled:opacity-50';
 const tone = {
   primary: `${bigBtn} bg-night text-ivory hover:bg-night-2`,
-  bronze: `${bigBtn} bg-bronze text-ivory hover:bg-bronze/90`,
+  bronze: `${bigBtn} bg-bronze text-ivory hover:bg-bronze/90 dark:text-paper`,
   plain: `${bigBtn} border-2 border-line bg-paper text-ink hover:border-bronze/50`,
 };
 const fieldCls =
@@ -72,24 +77,19 @@ function speechCtor(): SpeechRecCtor | null {
 }
 
 function SheetFrame({ title, onClose, children }: { title: DictKey; onClose: () => void; children: React.ReactNode }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [onClose]);
+  const box = useRef<HTMLDivElement>(null);
+  useDialogFocus(box, onClose);
   return (
     <motion.div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
       <button className="absolute inset-0 bg-night/60 backdrop-blur-sm" aria-label={en('munshi.cancel')} onClick={onClose} />
       <motion.div
+        ref={box}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label={en(title)}
         dir="rtl"
-        className="relative max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-cream p-5 pb-8 shadow-2xl sm:rounded-3xl"
+        className="relative max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-cream p-5 pb-8 shadow-2xl outline-none sm:rounded-3xl"
         initial={{ y: 40 }}
         animate={{ y: 0 }}
         exit={{ y: 40 }}
@@ -107,13 +107,23 @@ function SheetFrame({ title, onClose, children }: { title: DictKey; onClose: () 
   );
 }
 
+/** Green line on a case whose hearing today is already written up. */
+function Recorded({ next }: { next?: string }) {
+  return (
+    <div className="mt-3 flex items-center gap-2 rounded-xl bg-ok/10 px-3 py-2 text-ok">
+      <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden />
+      {next ? <Bi k="out.munshi.recordedNext" date={next} /> : <Bi k="out.munshi.recorded" />}
+    </div>
+  );
+}
+
 function NextDatePicker({ baseKey, value, onChange }: { baseKey: string; value: string; onChange: (k: string) => void }) {
   return (
     <div className="space-y-3">
       <Bi k="munshi.nextDate" />
       <div className="grid grid-cols-3 gap-2">
         {[7, 14, 30].map((n) => {
-          const k = addDays(baseKey, n);
+          const k = skipSunday(addDays(baseKey, n));
           const on = value === k;
           return (
             <button
@@ -122,14 +132,14 @@ function NextDatePicker({ baseKey, value, onChange }: { baseKey: string; value: 
               onClick={() => onChange(k)}
               aria-pressed={on}
               className={`flex min-h-16 flex-col items-center justify-center rounded-2xl border-2 px-2 py-2 transition active:scale-[0.97] ${
-                on ? 'border-bronze bg-bronze text-ivory' : 'border-line bg-paper text-ink hover:border-bronze/50'
+                on ? 'border-bronze bg-bronze text-ivory dark:text-paper' : 'border-line bg-paper text-ink hover:border-bronze/50'
               }`}
             >
               <span lang="ur" className="urdu text-lg font-bold">
                 {ur('munshi.plusDays', n)}
               </span>
               <span dir="ltr" className="font-sans text-xs opacity-80">
-                {formatDate(k)}
+                {formatDayDate(k)}
               </span>
             </button>
           );
@@ -139,8 +149,18 @@ function NextDatePicker({ baseKey, value, onChange }: { baseKey: string; value: 
         <span className="mb-1 block">
           <Bi k="munshi.pickDate" />
         </span>
-        <input type="date" dir="ltr" min={baseKey} value={value} onChange={(e) => onChange(e.target.value)} className={fieldCls} />
+        <input type="date" dir="ltr" min={baseKey} max={LAST_DAY} value={value} onChange={(e) => onChange(e.target.value)} className={fieldCls} />
       </label>
+      {value && (
+        <p className="text-base font-medium text-ink" role="status">
+          {formatDayDate(value)}
+          {isSunday(value) && (
+            <span className="mt-1 block text-danger">
+              <Bi k="out.sunday" />
+            </span>
+          )}
+        </p>
+      )}
     </div>
   );
 }
@@ -187,10 +207,16 @@ export default function MunshiPage() {
   const [listening, setListening] = useState(false);
   const [speechOk, setSpeechOk] = useState(false);
   const recRef = useRef<SpeechRec | null>(null);
+  /** This sheet's work is saved: its buttons stay on screen while it closes, and a second tap must not save again. */
+  const savedRef = useRef(false);
 
   useEffect(() => {
     setSpeechOk(!!speechCtor());
+    // The page stays behind the app lock: it must not go on listening there.
+    const stop = () => recRef.current?.stop();
+    window.addEventListener(LOCKED_EVENT, stop);
     return () => {
+      window.removeEventListener(LOCKED_EVENT, stop);
       recRef.current?.abort();
     };
   }, []);
@@ -203,6 +229,7 @@ export default function MunshiPage() {
   }, [toast]);
 
   const open = (s: Exclude<Sheet, null>) => {
+    savedRef.current = false;
     setSheet(s);
     setStep('choose');
     setNextKey('');
@@ -221,28 +248,41 @@ export default function MunshiPage() {
     close();
   };
   const attempt = (fn: () => void) => {
+    if (savedRef.current) return;
     setError('');
     try {
       fn();
+      savedRef.current = true;
       done();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      const m = e instanceof Error ? e.message : String(e);
+      setError(`err.${m}` in DICT ? both(`err.${m}` as DictKey) : m);
     }
   };
 
   if (!data) return <Loading />;
   const clerkId = data.members.find((m) => m.role === 'clerk')?.id ?? member.id;
   const showFee = can(role, 'billing');
+  const canNote = can(role, 'diary.write');
+  const canRecord = canNote || can(role, 'cases.edit');
+  // The case in the open sheet as it is now: someone else may have recorded it since the sheet was opened.
+  const openRow = sheet?.kind === 'hearing' ? (data.hearings.find((r) => r.case.id === sheet.row.case.id) ?? sheet.row) : null;
 
   const saveHearing = (row: HearingRow, kind: 'adjourned' | 'heard' | 'reserved') => {
-    const hearingIso = row.case.nextHearing ?? pktIso(today);
     const procKey: DictKey = kind === 'adjourned' ? 'munshi.proc.adjourned' : kind === 'heard' ? 'munshi.proc.heard' : 'munshi.proc.reserved';
     if (kind !== 'reserved' && !nextKey) return setError(`${ur('munshi.nextDate')}? · Pick the next date`);
-    const time = row.case.nextHearing?.match(/T(\d{2}:\d{2})/)?.[1] ?? '09:00';
+    if (kind !== 'reserved' && (!isRealDate(nextKey) || nextKey < today)) return setError(both('out.err.nextDay'));
+    const time = hearingTimeOf(row.case.nextHearing);
+    const proceedings = `${en(procKey)} (${ur(procKey)})`;
+    // Saved again on the same day: a correction. It is added under the first entry (a clerk may add to the history,
+    // not change it) and dated today, never on the next date the first entry gave.
+    const again = recordedOn(row.case, today);
+    const last = row.case.hearings.filter((h) => pktDateKey(h.date) === today).at(-1);
+    if (again && last?.proceedings.endsWith(proceedings) && pktDateKey(last.nextDate ?? '') === (kind === 'reserved' ? '' : nextKey)) return setError(both('out.munshi.same'));
     attempt(() =>
       recordOutcome(row.case.id, {
-        date: hearingIso,
-        proceedings: `${en(procKey)} (${ur(procKey)})`,
+        date: pktIso(today, time),
+        proceedings: again ? `${en('out.munshi.correction')} (${ur('out.munshi.correction')}): ${proceedings}` : proceedings,
         nextDate: kind === 'reserved' ? undefined : pktIso(nextKey, time),
         status: kind === 'reserved' ? 'reserved' : kind === 'adjourned' ? 'adjourned' : undefined,
         authorId: member.id,
@@ -305,7 +345,7 @@ export default function MunshiPage() {
           <h2 id="munshi-today" className="m-0">
             <Bi k="munshi.today" big />
           </h2>
-          <span className="rounded-full bg-bronze px-3 py-1 font-sans text-lg font-bold text-ivory">{data.hearings.length}</span>
+          <span className="rounded-full bg-bronze px-3 py-1 font-sans text-lg font-bold text-ivory dark:text-paper">{data.hearings.length}</span>
         </div>
         {data.hearings.length === 0 ? (
           <div className="rounded-2xl border-2 border-dashed border-line bg-paper p-6 text-center text-ink-soft">
@@ -313,33 +353,38 @@ export default function MunshiPage() {
           </div>
         ) : (
           <>
-            <p lang="ur" className="urdu mb-2 text-sm text-ink-soft">
-              {ur('munshi.tapCase')}
-            </p>
+            {canRecord && (
+              <p lang="ur" className="urdu mb-2 text-sm text-ink-soft">
+                {ur('munshi.tapCase')}
+              </p>
+            )}
             <ul className="space-y-3">
-              {data.hearings.map((row) => (
-                <li key={row.case.id}>
-                  <button
-                    type="button"
-                    onClick={() => open({ kind: 'hearing', row })}
-                    className="w-full rounded-2xl border-2 border-line bg-paper p-4 text-start shadow-sm transition hover:border-bronze/60 active:scale-[0.99]"
-                  >
-                    <div dir="ltr" className="flex items-start justify-between gap-3 text-left">
-                      <div className="min-w-0">
-                        <p className="font-sans text-lg font-bold leading-snug text-ink">{row.case.title}</p>
-                        <p className="font-sans text-sm text-ink-soft">{row.case.caseNo}</p>
-                        <p className="mt-1 font-sans text-sm font-medium text-ink">
-                          {row.court.shortName}
-                          {row.entry?.srNo != null && <> · Sr. {row.entry.srNo}</>}
-                        </p>
+              {data.hearings.map((row) => {
+                const Row = canRecord ? 'button' : 'div';
+                return (
+                  <li key={row.case.id}>
+                    <Row
+                      {...(canRecord ? { type: 'button' as const, onClick: () => open({ kind: 'hearing', row }) } : {})}
+                      className={`w-full rounded-2xl border-2 border-line bg-paper p-4 text-start shadow-sm ${canRecord ? 'transition hover:border-bronze/60 active:scale-[0.99]' : ''}`}
+                    >
+                      <div dir="ltr" className="flex items-start justify-between gap-3 text-left">
+                        <div className="min-w-0">
+                          <p className="font-sans text-lg font-bold leading-snug text-ink">{row.case.title}</p>
+                          <p className="font-sans text-sm text-ink-soft">{row.case.caseNo}</p>
+                          <p className="mt-1 font-sans text-sm font-medium text-ink">
+                            {row.court.shortName}
+                            {row.entry?.srNo != null && <> · Sr. {row.entry.srNo}</>}
+                          </p>
+                        </div>
+                        {pktDateKey(row.case.nextHearing ?? '') === today && (
+                          <span className="shrink-0 rounded-xl bg-night px-3 py-2 font-sans text-base font-bold text-ivory">{formatClock(row.case.nextHearing!)}</span>
+                        )}
                       </div>
-                      {row.case.nextHearing && (
-                        <span className="shrink-0 rounded-xl bg-night px-3 py-2 font-sans text-base font-bold text-ivory">{formatClock(row.case.nextHearing)}</span>
-                      )}
-                    </div>
-                  </button>
-                </li>
-              ))}
+                      {recordedOn(row.case, today) && <Recorded next={row.case.nextHearing} />}
+                    </Row>
+                  </li>
+                );
+              })}
             </ul>
           </>
         )}
@@ -349,7 +394,12 @@ export default function MunshiPage() {
         <h2 id="munshi-quick" className="m-0">
           <Bi k="munshi.quick" big />
         </h2>
-        {data.remindLeft > 0 && (
+        {!canRecord && (
+          <p className="rounded-2xl border-2 border-dashed border-line bg-paper p-4 text-ink-soft">
+            <Bi k="out.munshi.noRight" />
+          </p>
+        )}
+        {canNote && data.remindLeft > 0 && (
           <Link href="/app/today/#reminders" className={tone.bronze}>
             <BellRing className="h-7 w-7 shrink-0" aria-hidden />
             <Bi k="munshi.remind" n={data.remindLeft} />
@@ -365,28 +415,41 @@ export default function MunshiPage() {
             <Bi k="munshi.feeReceived" />
           </button>
         )}
-        <button type="button" onClick={() => open({ kind: 'note' })} className={tone.plain}>
-          <NotebookPen className="h-7 w-7 shrink-0 text-bronze" aria-hidden />
-          <Bi k="munshi.note" />
-        </button>
+        {canNote && (
+          <button type="button" onClick={() => open({ kind: 'note' })} className={tone.plain}>
+            <NotebookPen className="h-7 w-7 shrink-0 text-bronze" aria-hidden />
+            <Bi k="munshi.note" />
+          </button>
+        )}
       </section>
 
       <AnimatePresence>
-        {sheet?.kind === 'hearing' && (
-          <SheetFrame key="hearing" title={step === 'heard' ? 'munshi.heard' : step === 'adjourned' ? 'munshi.dateGiven' : 'munshi.today'} onClose={close}>
+        {openRow && (
+          <SheetFrame key="hearing" title={step === 'heard' ? 'munshi.heard' : step === 'adjourned' ? 'munshi.dateGiven' : step === 'reserved' ? 'munshi.reserved' : 'munshi.today'} onClose={close}>
             <div dir="ltr" className="mb-4 rounded-2xl bg-paper p-3 text-left">
-              <p className="font-sans text-base font-bold text-ink">{sheet.row.case.title}</p>
+              <p className="font-sans text-base font-bold text-ink">{openRow.case.title}</p>
               <p className="font-sans text-sm text-ink-soft">
-                {sheet.row.case.caseNo} · {sheet.row.court.shortName}
+                {openRow.case.caseNo} · {openRow.court.shortName}
               </p>
+              {recordedOn(openRow.case, today) && <Recorded next={openRow.case.nextHearing} />}
             </div>
             {step === 'choose' ? (
               <div className="space-y-3">
+                {recordedOn(openRow.case, today) && (
+                  <p className="rounded-xl bg-bronze/10 px-4 py-3 text-ink">
+                    <Bi k="out.munshi.again" />
+                  </p>
+                )}
                 <button type="button" onClick={() => setStep('adjourned')} className={tone.primary}>
                   <CalendarClock className="h-7 w-7 shrink-0" aria-hidden />
                   <Bi k="munshi.dateGiven" big />
                 </button>
-                <button type="button" onClick={() => saveHearing(sheet.row, 'reserved')} className={tone.bronze}>
+                {/* A next date already given would be removed, so ask first. */}
+                <button
+                  type="button"
+                  onClick={() => (pktDateKey(openRow.case.nextHearing ?? '') > today ? setStep('reserved') : saveHearing(openRow, 'reserved'))}
+                  className={tone.bronze}
+                >
                   <Gavel className="h-7 w-7 shrink-0" aria-hidden />
                   <Bi k="munshi.reserved" big />
                 </button>
@@ -398,13 +461,19 @@ export default function MunshiPage() {
               </div>
             ) : (
               <div className="space-y-4">
-                <NextDatePicker baseKey={today} value={nextKey} onChange={setNextKey} />
+                {step === 'reserved' ? (
+                  <p className="rounded-xl bg-bronze/10 px-4 py-3 text-ink">
+                    <Bi k="out.munshi.clears" date={openRow.case.nextHearing} />
+                  </p>
+                ) : (
+                  <NextDatePicker baseKey={today} value={nextKey} onChange={setNextKey} />
+                )}
                 {errorBox}
                 <div className="grid grid-cols-2 gap-2">
                   <button type="button" onClick={() => setStep('choose')} className={tone.plain}>
                     <Bi k="munshi.back" />
                   </button>
-                  <button type="button" onClick={() => saveHearing(sheet.row, step)} disabled={!nextKey} className={tone.primary}>
+                  <button type="button" onClick={() => saveHearing(openRow, step)} disabled={step !== 'reserved' && !nextKey} className={tone.primary}>
                     <Check className="h-6 w-6 shrink-0" aria-hidden />
                     <Bi k="munshi.save" />
                   </button>
@@ -468,7 +537,7 @@ export default function MunshiPage() {
                       aria-pressed={mode === m}
                       onClick={() => setMode(m)}
                       className={`flex min-h-14 items-center justify-center rounded-2xl border-2 px-2 transition ${
-                        mode === m ? 'border-bronze bg-bronze text-ivory' : 'border-line bg-paper text-ink hover:border-bronze/50'
+                        mode === m ? 'border-bronze bg-bronze text-ivory dark:text-paper' : 'border-line bg-paper text-ink hover:border-bronze/50'
                       }`}
                     >
                       <Bi k={`munshi.mode.${m}` as DictKey} />
@@ -528,7 +597,7 @@ export default function MunshiPage() {
         {toast && (
           <motion.div
             role="status"
-            className="fixed inset-x-4 bottom-6 z-[60] mx-auto flex max-w-sm items-center justify-center gap-2 rounded-2xl bg-ok px-5 py-4 text-lg font-semibold text-ivory shadow-xl"
+            className="fixed inset-x-4 bottom-6 z-[60] mx-auto flex max-w-sm items-center justify-center gap-2 rounded-2xl bg-ok px-5 py-4 text-lg font-semibold text-ivory shadow-xl dark:text-paper"
             initial={{ y: 30, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 30, opacity: 0 }}

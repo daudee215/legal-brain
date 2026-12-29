@@ -1,9 +1,18 @@
 -- Wakeel Pro — cloud schema (Phase 2).
--- Run once in Supabase: Dashboard → SQL Editor → New query → paste → Run. Safe to re-run.
+-- Run once, on a new project: Dashboard → SQL Editor → New query → paste → Run. Not for a project already in use: later
+-- files replace parts of this one (the order is in docs/backups.md).
 --
 -- Model: each chamber's practice data is one JSON document, split in two rows so the database itself
 -- enforces privacy: 'chamber_data' (cases, clients, diary, tasks…) is readable by every member;
 -- 'chamber_billing' (fees, expenses) only by seniors. Writes use optimistic versioning; the app merges.
+
+-- All or nothing, and never over a newer version: stop if later files have already replaced parts of this one.
+begin;
+do $$ begin
+  if to_regprocedure('public.mfa_ok()') is not null then
+    raise exception 'Not run: later files have replaced parts of this one, and running it again would undo them. To change something, put the new version in a new file and run that.';
+  end if;
+end $$;
 
 create extension if not exists pgcrypto;
 
@@ -181,3 +190,5 @@ do $$ begin
   begin alter publication supabase_realtime add table public.chamber_data; exception when duplicate_object then null; end;
   begin alter publication supabase_realtime add table public.chamber_billing; exception when duplicate_object then null; end;
 end $$;
+
+commit;

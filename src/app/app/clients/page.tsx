@@ -1,8 +1,9 @@
 'use client';
 
-import { MapPin, Pencil, Phone } from 'lucide-react';
+import { ArrowLeft, MapPin, Pencil, Phone } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useState } from 'react';
 import { ClientFormModal } from '../../../components/clients/ClientForm';
 import { ConflictCheck } from '../../../components/clients/ConflictCheck';
 import { FeeStatementButton } from '../../../components/pdf/PdfButtons';
@@ -19,7 +20,9 @@ import { searchItems } from '../../../lib/search';
 import { useData } from '../../../lib/useData';
 import type { Client } from '../../../types';
 
-export default function ClientsPage() {
+function Clients() {
+  /** Opened from the search box for one client: /app/clients/?id=… */
+  const only = useSearchParams()?.get('id');
   const { role } = useRole();
   const { t } = useLang();
   const toast = useToast();
@@ -29,7 +32,7 @@ export default function ClientsPage() {
   const canEdit = can(role, 'cases.edit');
   const seeFees = can(role, 'billing');
 
-  const rows = data ? searchItems(data.clients, q, (c) => [c.name, c.city, c.phone]) : [];
+  const rows = !data ? [] : only ? data.clients.filter((c) => c.id === only) : searchItems(data.clients, q, (c) => [c.name, c.city, c.phone]);
 
   return (
     <>
@@ -41,7 +44,13 @@ export default function ClientsPage() {
         <span className="flex-1 rounded-lg bg-night px-4 py-1.5 text-center text-ivory">{t('cases.clients')}</span>
       </div>
       <ConflictCheck />
-      <input className={`${inputCls} mb-5 sm:max-w-sm`} placeholder={t('clients.search')} aria-label={t('clients.searchAria')} value={q} onChange={(e) => setQ(e.target.value)} />
+      {only ? (
+        <Link href="/app/clients/" className="mb-5 inline-flex items-center gap-1 text-sm text-bronze hover:underline">
+          <ArrowLeft className="h-4 w-4 rtl:rotate-180" aria-hidden /> {t('clients.all')}
+        </Link>
+      ) : (
+        <input className={`${inputCls} mb-5 sm:max-w-sm`} placeholder={t('clients.search')} aria-label={t('clients.searchAria')} value={q} onChange={(e) => setQ(e.target.value)} />
+      )}
       {!data ? (
         <Loading />
       ) : rows.length === 0 ? (
@@ -67,10 +76,10 @@ export default function ClientsPage() {
                   )}
                 </div>
                 <p className="mt-1 flex items-center gap-1.5 text-sm text-ink-soft">
-                  <Phone className="h-3.5 w-3.5" /> {cl.phone}
+                  <Phone className="h-3.5 w-3.5" /> <bdi dir="ltr">{cl.phone}</bdi>
                 </p>
                 <p className="flex items-center gap-1.5 text-sm text-ink-soft">
-                  <MapPin className="h-3.5 w-3.5" /> {cl.city} · {cl.cnicMasked}
+                  <MapPin className="h-3.5 w-3.5" /> {cl.city} · <bdi dir="ltr">{cl.cnicMasked}</bdi>
                 </p>
                 <ul className="mt-4 space-y-2 border-t border-line pt-3">
                   {cs.map((c) => (
@@ -106,5 +115,13 @@ export default function ClientsPage() {
       )}
       {toast.node}
     </>
+  );
+}
+
+export default function ClientsPage() {
+  return (
+    <Suspense fallback={<Loading />}>
+      <Clients />
+    </Suspense>
   );
 }

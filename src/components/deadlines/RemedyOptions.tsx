@@ -1,6 +1,7 @@
 'use client';
 
-import { REMEDY_UR } from '../../data/urduNames';
+import { AlertTriangle } from 'lucide-react';
+import { FROM_UR, REMEDY_UR } from '../../data/urduNames';
 import { useLang } from '../../lib/i18n';
 import { type Remedy, REMEDIES, REMEDY_KINDS } from '../../lib/limitation';
 
@@ -18,6 +19,38 @@ export function usePeriodLabel(): (r: Pick<Remedy, 'days' | 'months' | 'years'>)
 export function useRemedyName(): (r: Pick<Remedy, 'id' | 'label'>) => string {
   const { lang } = useLang();
   return (r) => (lang === 'ur' && REMEDY_UR[r.id]) || r.label;
+}
+
+/** "Runs from: The date of the death": the event the period starts with, in the screen language. */
+export function RunsFrom({ r }: { r: Pick<Remedy, 'from'> }) {
+  const { t, lang } = useLang();
+  const ur = lang === 'ur' ? FROM_UR[r.from] : undefined;
+  return (
+    <>
+      {t('lim.runsFrom')}: {ur ? <span>{ur}</span> : <span dir="ltr" lang="en">{r.from}</span>}
+    </>
+  );
+}
+
+/** The law a remedy rests on and when its period starts, shown under every remedy picker. */
+export function RemedyBasis({ r }: { r: Pick<Remedy, 'basis' | 'from'> }) {
+  return (
+    <span className="mt-1 block text-xs text-ink-soft">
+      <span dir="ltr" lang="en">{r.basis}</span> · <RunsFrom r={r} />
+    </span>
+  );
+}
+
+/** Which cases the remedy is not for, where picking it wrongly would give a date that is too late. */
+export function RemedyWarning({ r, className = '' }: { r: Pick<Remedy, 'warn'>; className?: string }) {
+  const { t } = useLang();
+  if (!r.warn) return null;
+  return (
+    <p role="note" className={`flex gap-2 rounded-lg border border-bronze/30 bg-bronze/10 px-3 py-2 text-xs text-ink ${className}`}>
+      <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-bronze" aria-hidden />
+      <span>{t(`lim.warn.${r.warn}`)}</span>
+    </p>
+  );
 }
 
 /** The remedies as <option>s, grouped into appeals, applications and suits, for any remedy <select>. */

@@ -13,8 +13,8 @@ export const STATUS = {
     ur: 'یہ لنک اب کارآمد نہیں رہا۔ براہِ کرم اپنے وکیل سے رابطہ کریں۔',
   },
   'status.page.offline': {
-    en: 'Could not load the status. Please check your internet and try again.',
-    ur: 'صورتحال لوڈ نہیں ہو سکی۔ براہِ کرم انٹرنیٹ چیک کر کے دوبارہ کوشش کریں۔',
+    en: 'Could not load the status just now. Please try again in a moment.',
+    ur: 'صورتحال ابھی لوڈ نہیں ہو سکی۔ براہِ کرم تھوڑی دیر بعد دوبارہ کوشش کریں۔',
   },
   'status.page.retry': { en: 'Try again', ur: 'دوبارہ کوشش کریں' },
   'status.page.next': { en: 'Next hearing', ur: 'اگلی پیشی' },

@@ -4,6 +4,7 @@ import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { pktDateKey } from '../../lib/dates';
 import { useLang } from '../../lib/i18n';
+import { moneyError } from '../../lib/money';
 import { deletePayment, PAYMENT_MODES, updatePayment, upsertFee } from '../../lib/mutations';
 import type { FeePayment } from '../../types';
 import { btn, inputCls } from '../ui';
@@ -27,19 +28,19 @@ export function AgreedFeeModal({ caseId, agreed, onClose, onDone }: { caseId: st
             if (!fee.trim()) throw new Error(t('edit.fee.need', undefined, 'Enter the agreed fee'));
             upsertFee(caseId, num(fee));
           },
-          setErr,
+          (m) => setErr(moneyError(t, m)),
           () => onDone(t('edit.fee.saved', undefined, 'Agreed fee saved')),
         )
       }
     >
       <Field label={t('edit.fee.agreed', undefined, 'Agreed fee (Rs)')}>
-        <input className={inputCls} inputMode="numeric" value={fee} onChange={(e) => setFee(e.target.value)} placeholder="e.g. 150000" />
+        <input className={inputCls} inputMode="numeric" value={fee} onChange={(e) => setFee(e.target.value)} placeholder={t('money.eg', { n: 150000 })} />
       </Field>
     </FormModal>
   );
 }
 
-/** Correct a recorded payment, or delete one recorded by mistake. `index` is its place in the ledger. */
+/** Correct a recorded payment, or delete one recorded by mistake. `index` is its place in the ledger when the form was opened. */
 export function PaymentEditModal({ caseId, index, payment, onClose, onDone }: { caseId: string; index: number; payment: FeePayment; onClose: () => void; onDone: (msg: string) => void }) {
   const { t } = useLang();
   const [amount, setAmount] = useState(String(payment.amount));
@@ -56,8 +57,8 @@ export function PaymentEditModal({ caseId, index, payment, onClose, onDone }: { 
       error={err}
       onSubmit={() =>
         attempt(
-          () => updatePayment(caseId, index, { amount: num(amount), mode, date, note }),
-          setErr,
+          () => updatePayment(caseId, index, { amount: num(amount), mode, date, note }, payment.id),
+          (m) => setErr(moneyError(t, m)),
           () => onDone(t('edit.payment.saved', undefined, 'Payment updated')),
         )
       }
@@ -68,7 +69,7 @@ export function PaymentEditModal({ caseId, index, payment, onClose, onDone }: { 
             <button
               type="button"
               className={`${btn.primary} bg-danger hover:bg-danger/90`}
-              onClick={() => attempt(() => deletePayment(caseId, index), setErr, () => onDone(t('edit.payment.deleted', undefined, 'Payment deleted')))}
+              onClick={() => attempt(() => deletePayment(caseId, index, payment.id), setErr, () => onDone(t('edit.payment.deleted', undefined, 'Payment deleted')))}
             >
               {t('edit.delete', undefined, 'Delete')}
             </button>
@@ -90,7 +91,7 @@ export function PaymentEditModal({ caseId, index, payment, onClose, onDone }: { 
         <Field label={t('edit.payment.mode', undefined, 'Mode')}>
           <select className={inputCls} value={mode} onChange={(e) => setMode(e.target.value as FeePayment['mode'])}>
             {PAYMENT_MODES.map((m) => (
-              <option key={m}>{m}</option>
+              <option key={m} value={m}>{t(`munshi.mode.${m}`, undefined, m)}</option>
             ))}
           </select>
         </Field>
@@ -98,10 +99,10 @@ export function PaymentEditModal({ caseId, index, payment, onClose, onDone }: { 
           <input type="date" className={inputCls} value={date} onChange={(e) => setDate(e.target.value)} />
         </Field>
         <Field label={t('edit.payment.note', undefined, 'Note')}>
-          <input className={inputCls} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Retainer, instalment…" />
+          <input className={inputCls} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('money.notePh')} />
         </Field>
       </div>
-      <p className="mt-3 text-xs text-ink-soft">{t('edit.payment.hint', undefined, 'Receipt numbers follow the order of payments, so deleting one renumbers the receipts after it.')}</p>
+      <p className="mt-3 text-xs text-ink-soft">{t('edit.payment.hint', undefined, 'Each payment keeps its receipt number. A deleted number is not used again.')}</p>
     </FormModal>
   );
 }

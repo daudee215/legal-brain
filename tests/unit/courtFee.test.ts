@@ -46,6 +46,18 @@ describe('Islamabad court fee (federal Court Fees Act 1870, Sch. I, Pakistan Cod
   });
 });
 
+describe('s.35A of the federal Act (15% less or more on suits)', () => {
+  it('is flagged on suits only, by value, without changing the figure', () => {
+    expect(islamabadCourtFee(2_000, 'plaint').s35A).toBeUndefined();
+    expect(islamabadCourtFee(10_000, 'plaint')).toMatchObject({ fee: 475, s35A: 'less' });
+    expect(islamabadCourtFee(15_000, 'plaint').s35A).toBe('less');
+    expect(islamabadCourtFee(15_001, 'possession-s9').s35A).toBe('more');
+    expect(islamabadCourtFee(100_000, 'plaint')).toMatchObject({ fee: 1_425, s35A: 'more' });
+    expect(islamabadCourtFee(100_000, 'appeal').s35A).toBeUndefined();
+    expect(punjabCourtFee(100_000, 'plaint').s35A).toBeUndefined();
+  });
+});
+
 describe('Khyber Pakhtunkhwa court fee (Sch. I No. 1 as substituted by the KP Finance Act 2011)', () => {
   it('7.5% of the value, at least Rs 500 and at most Rs 15,000', () => {
     expect(kpCourtFee(100_000, 'plaint')).toMatchObject({ fee: 7_500, capped: false, minimum: false, mayBeExempt: false });

@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { caseStats, hearingsOn, listCases, upcomingHearings, unreadCount } from '../../src/lib/repo';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { caseStats, hearingLoad, hearingsOn, listCases, upcomingHearings, unreadCount } from '../../src/lib/repo';
 import type { Case, Db } from '../../src/types';
 
 function mkCase(p: Partial<Case> & { id: string }): Case {
@@ -109,5 +109,65 @@ describe('hearingsOn after an outcome is recorded', () => {
     };
     expect((await hearingsOn('2026-11-23', moved)).map((r) => r.case.id)).toEqual(['9']);
     expect((await hearingsOn('2026-12-07', moved)).map((r) => r.case.id)).toEqual(['9']);
+  });
+});
+
+describe('a decided or disposed case that still holds a next date', () => {
+  beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-28T06:00:00Z') }));
+  afterEach(() => void vi.useRealTimers());
+  const at = (d: string) => `${d}T09:00:00+05:00`;
+  const only = (c: Case): Db => ({ ...db, cases: [c] });
+  /** How often it shows in the day's list, the coming week and the workload chart. */
+  const shown = async (c: Case, day: string) => [
+    (await hearingsOn(day, only(c))).length,
+    (await upcomingHearings('2026-12-28', 7, only(c))).length,
+    (await hearingLoad(day, 1, only(c)))[0].count,
+  ];
+
+  it('is not coming up any more', async () => {
+    const before = { date: at('2026-12-01'), proceedings: 'Adjourned', nextDate: at('2026-12-29') };
+    for (const status of ['decided', 'disposed'] as const) {
+      expect(await shown(mkCase({ id: 'x', status, nextHearing: at('2026-12-29'), hearings: [before] }), '2026-12-29')).toEqual([0, 0, 0]);
+      expect(await shown(mkCase({ id: 'y', status, nextHearing: at('2026-12-29') }), '2026-12-29')).toEqual([0, 0, 0]);
+    }
+    expect(await shown(mkCase({ id: 'z', nextHearing: at('2026-12-29') }), '2026-12-29')).toEqual([1, 1, 1]);
+  });
+
+  it('stays in the list of a day it was heard on, or was fixed for and never written up', async () => {
+    expect(await hearingsOn('2026-12-28', only(mkCase({ id: 'x', status: 'decided', hearings: [{ date: at('2026-12-28'), proceedings: 'Decided' }] })))).toHaveLength(1);
+    expect(await hearingsOn('2026-12-21', only(mkCase({ id: 'y', status: 'disposed', nextHearing: at('2026-12-21') })))).toHaveLength(1);
+  });
+
+  it('is not coming up on a later day that an older version wrote up too early', async () => {
+    const c = mkCase({ id: 'x', status: 'decided', hearings: [{ date: at('2026-12-29'), proceedings: 'Decided' }] });
+    expect(await shown(c, '2026-12-29')).toEqual([0, 0, 0]);
+    expect(await shown({ ...c, status: 'pending' }, '2026-12-29')).toEqual([1, 0, 1]);
+  });
+
+  it('is not coming up when its last hearing gave no next date either, and is again once it is opened', async () => {
+    const c = mkCase({ id: 'x', status: 'decided', nextHearing: at('2026-12-29'), hearings: [{ date: at('2026-10-01'), proceedings: 'Arguments heard' }] });
+    expect(await shown(c, '2026-12-29')).toEqual([0, 0, 0]);
+    expect(await shown({ ...c, nextHearing: at('2026-12-28') }, '2026-12-28')).toEqual([0, 0, 0]);
+    expect(c.nextHearing).toBe(at('2026-12-29'));
+    expect(await shown({ ...c, status: 'pending' }, '2026-12-29')).toEqual([1, 1, 1]);
+  });
+});
+
+describe('a case in a court this copy of the app does not know', () => {
+  it('is still listed on its day, as the diary calendar counts it', async () => {
+    const one: Db = { ...db, cases: [mkCase({ id: 'g', courtId: 'gb-sac', nextHearing: '2027-01-11T09:00:00+05:00' })] };
+    expect((await hearingsOn('2027-01-11', one)).map((r) => r.court.shortName)).toEqual(['GB-SAC']);
+    expect((await hearingLoad('2027-01-11', 1, one))[0].count).toBe(1);
+  });
+});
+
+describe('hearingLoad', () => {
+  it('forgets a date that was changed later, so it agrees with the lists', async () => {
+    const moved: Db = {
+      ...db,
+      cases: [mkCase({ id: 'm', nextHearing: '2027-01-20T09:00:00+05:00', hearings: [{ date: '2026-12-21T09:00:00+05:00', proceedings: 'Adjourned', nextDate: '2026-12-30T09:00:00+05:00' }] })],
+    };
+    expect((await hearingLoad('2026-12-20', 40, moved)).filter((d) => d.count).map((d) => d.date)).toEqual(['2026-12-21', '2027-01-20']);
+    expect(await hearingsOn('2026-12-30', moved)).toEqual([]);
   });
 });

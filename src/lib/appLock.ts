@@ -7,6 +7,8 @@
 export const LOCK_KEY = 'lb.lock';
 export const LOCK_CHANGE_EVENT = 'lb:lock-change';
 export const LOCK_NOW_EVENT = 'lb:lock-now';
+/** Sent as the lock engages. What is being typed stays, but anything that listens (dictation) must stop. */
+export const LOCKED_EVENT = 'lb:locked';
 
 export const PIN_MIN = 4;
 export const PIN_MAX = 6;

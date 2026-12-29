@@ -35,10 +35,22 @@ import {
   type ReviewState,
 } from '../../lib/templateImport';
 import { templateHref } from '../../lib/templates';
+import { formatDate } from '../../lib/dates';
+import { KeptNote } from './KeptNote';
+import { dropKept, keep, keptKey, readKept } from './keptDraft';
 import { CASE_CATEGORIES, type CaseCategory, type DraftTemplate, type TemplateField } from '../../types';
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const KINDS: TemplateField['type'][] = ['text', 'date', 'textarea'];
+
+/** Work not saved yet, kept on this device (see keptDraft.ts). */
+interface Work {
+  savedId?: string;
+  review: ReviewState | null;
+  meta: { title: string; category: CaseCategory; court: string };
+  shared: boolean;
+  paste: string;
+}
 
 /** A title to start with: the file name (pasted text starts without one). */
 function guessTitle(fileName?: string): string {
@@ -53,11 +65,42 @@ export function TemplateBuilder({ editId, userTemplates, builtinIds }: { editId?
   const pub = usePublished(cloud);
   const editing = editId ? userTemplates.find((x) => x.id === editId) : undefined;
 
-  const [savedId, setSavedId] = useState<string | undefined>(editing?.id);
-  const [review, setReview] = useState<ReviewState | null>(editing ? reviewOf(editing) : null);
-  const [meta, setMeta] = useState({ title: editing?.title ?? '', category: (editing?.category ?? 'Civil') as CaseCategory, court: editing?.court ?? '' });
-  const [shared, setShared] = useState(!editing?.private);
-  const [paste, setPaste] = useState('');
+  const [keptAs] = useState(() => keptKey(`template.${editId ?? 'new'}`));
+  const [asSaved] = useState<Work>(() => ({
+    savedId: editing?.id,
+    review: editing ? reviewOf(editing) : null,
+    meta: { title: editing?.title ?? '', category: editing?.category ?? 'Civil', court: editing?.court ?? '' },
+    shared: !editing?.private,
+    paste: '',
+  }));
+  const [restored, setRestored] = useState(() => {
+    const k = readKept<Work>(keptAs);
+    // A template saved again since then (on another device, say) is the newer one.
+    return k && k.v.meta && !(editing?.updatedAt && editing.updatedAt > k.at) ? k : null;
+  });
+  const from = restored?.v ?? asSaved;
+  // Saved once, changed again and then deleted from the list: the kept work is saved as a new template.
+  const [savedId, setSavedId] = useState<string | undefined>(userTemplates.some((x) => x.id === from.savedId) ? from.savedId : undefined);
+  const [review, setReview] = useState<ReviewState | null>(from.review);
+  const [meta, setMeta] = useState(from.meta);
+  const [shared, setShared] = useState(from.shared);
+  const [paste, setPaste] = useState(from.paste);
+  const [kept, setKept] = useState(true);
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!opened.current) {
+      opened.current = true;
+      return; // nothing changed yet
+    }
+    const work: Work = { savedId, review, meta, shared, paste };
+    const unchanged = JSON.stringify({ ...work, savedId: '' }) === JSON.stringify({ ...asSaved, savedId: '' });
+    if (!unchanged && (review || paste.trim())) setKept(keep(keptAs, work));
+    else {
+      dropKept(keptAs);
+      setKept(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keptAs, review, meta, shared, paste]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [makeText, setMakeText] = useState('');
@@ -112,6 +155,16 @@ export function TemplateBuilder({ editId, userTemplates, builtinIds }: { editId?
     return () => document.removeEventListener('selectionchange', onSelect);
   }, [onSelect]);
 
+  function startAgain() {
+    setSavedId(asSaved.savedId);
+    setReview(asSaved.review);
+    setMeta(asSaved.meta);
+    setShared(asSaved.shared);
+    setPaste('');
+    setErr('');
+    setRestored(null);
+  }
+
   function apply(fn: () => ReviewState) {
     try {
       setReview(fn());
@@ -129,10 +182,12 @@ export function TemplateBuilder({ editId, userTemplates, builtinIds }: { editId?
       const priv = available ? { private: !shared } : {};
       if (savedId) {
         updateTemplate(savedId, { ...meta, ...parts, ...priv });
+        dropKept(keptAs);
         return { id: savedId, ...meta, ...parts };
       }
       const tpl = addTemplate({ ...meta, ...parts, ...priv });
       setSavedId(tpl.id);
+      dropKept(keptAs);
       return tpl;
     } catch (e) {
       setErr(errText(e));
@@ -163,10 +218,15 @@ export function TemplateBuilder({ editId, userTemplates, builtinIds }: { editId?
   return (
     <RoleGate action="drafting">
       <Link href="/app/drafting/" className="mb-4 inline-flex items-center gap-1 text-sm text-ink-soft hover:text-ink">
-        <ArrowLeft className="h-4 w-4" aria-hidden /> {t('draft.back')}
+        <ArrowLeft className="h-4 w-4 rtl:rotate-180" aria-hidden /> {t('draft.back')}
       </Link>
       <PageHeader title={editing ? t('draft.new.editTitle') : t('draft.new.title')} subtitle={t('draft.new.subtitle')} />
       {!editing && <Notice>{t('draft.rights')}</Notice>}
+      {(restored || !kept) && (
+        <div className="mb-4">
+          <KeptNote saved={kept} text={restored ? t('draft.restoredTemplate', { date: formatDate(restored.at) }) : ''} onClear={startAgain} />
+        </div>
+      )}
 
       {!review && (
         <Card>
@@ -403,7 +463,7 @@ export function TemplateBuilder({ editId, userTemplates, builtinIds }: { editId?
                   {t('draft.startOver')}
                 </button>
               )}
-              <Link href="/app/drafting/" className={btn.ghost}>
+              <Link href="/app/drafting/" className={btn.ghost} onClick={() => dropKept(keptAs)}>
                 {t('draft.cancel')}
               </Link>
             </div>

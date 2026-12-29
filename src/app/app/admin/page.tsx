@@ -1,6 +1,6 @@
 'use client';
 
-import { AlertTriangle, Bug, Building2, Loader2, RefreshCw, UserPlus, Users } from 'lucide-react';
+import { AlertTriangle, BellRing, Bug, Building2, Loader2, RefreshCw, UserPlus, Users } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { AdminAiCard } from '../../../components/assistant/AdminAiCard';
 import { AdminLibraryCard } from '../../../components/library/AdminLibraryCard';
@@ -10,7 +10,7 @@ import { useCloud } from '../../../components/shell/CloudProvider';
 import { btn, Card, CardTitle, PageHeader, StatTile } from '../../../components/ui';
 import { adminErrors, adminOverview, adminSetPlan, amIAdmin, type AdminError, type AdminOverview } from '../../../lib/cloud/admin';
 import { friendlyError } from '../../../lib/cloud/client';
-import { formatPk } from '../../../lib/dates';
+import { formatPk, formatTime } from '../../../lib/dates';
 import { PLAN_IDS, PLANS, type Plan } from '../../../lib/plans';
 
 /** Supabase free-plan limits, to warn before they bite. */
@@ -106,7 +106,10 @@ export default function AdminPage() {
   }
 
   const dbBytes = data?.chambers.reduce((s, c) => s + c.dataBytes, 0) ?? 0;
-  const fileBytes = data?.chambers.reduce((s, c) => s + c.fileBytes, 0) ?? 0;
+  const fileBytes = data?.storedBytes ?? data?.chambers.reduce((s, c) => s + c.fileBytes, 0) ?? 0;
+  const push = data?.reminders;
+  /** The phone reminders run every half hour: two hours without a good run means they have stopped. */
+  const pushStopped = !!data && !!push && (!push.lastGood || Date.parse(data.generatedAt) - Date.parse(push.lastGood) > 2 * 3600 * 1000);
   const maxWeek = Math.max(1, ...(data?.signupsByWeek.map((w) => w.n) ?? [1]));
 
   return (
@@ -127,7 +130,7 @@ export default function AdminPage() {
       )}
       {data && (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className={`grid gap-4 sm:grid-cols-2 ${push ? 'lg:grid-cols-5' : 'lg:grid-cols-4'}`}>
             <StatTile label="People" value={data.users} hint={`${data.usersActive7d} signed in this week`} icon={Users} />
             <StatTile label="New this week" value={data.usersNew7d} icon={UserPlus} />
             <StatTile
@@ -137,7 +140,20 @@ export default function AdminPage() {
               icon={Building2}
             />
             <StatTile label="Errors, last 24 h" value={data.errors24h} icon={Bug} />
+            {push && (
+              <StatTile
+                label="Phone reminders"
+                value={pushStopped ? 'Stopped' : 'Working'}
+                hint={push.lastGood ? `Last worked ${formatPk(push.lastGood)}, ${formatTime(push.lastGood)}` : 'No good run yet'}
+                icon={BellRing}
+              />
+            )}
           </div>
+          {pushStopped && (
+            <p role="alert" className="flex items-start gap-2 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /> Phone reminders have not worked {push?.lastGood ? 'for more than 2 hours' : 'yet'}.{push?.note ? ` Last word from the server: ${push.note}` : ''}
+            </p>
+          )}
 
           <div className="grid gap-4 lg:grid-cols-2">
             <Card>

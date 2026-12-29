@@ -86,16 +86,31 @@ export async function smartModelCached(): Promise<boolean> {
 
 let worker: Worker | null = null;
 let readyPromise: Promise<boolean> | null = null;
+let settleReady: ((ok: boolean) => void) | null = null;
 let nextId = 1;
 const pending = new Map<number, (hits: SemanticHit[] | null) => void>();
 
-function fail(reason: SmartState['reason']) {
-  set({ status: 'unavailable', reason });
+/** Ends the worker, telling everyone who waits for it that there is no answer. */
+function stop() {
   pending.forEach((resolve) => resolve(null));
   pending.clear();
   worker?.terminate();
   worker = null;
-  readyPromise = null; // a failed download may be retried; an unsuitable device is not
+  readyPromise = null; // a failed or stopped download may be started again; an unsuitable device is not
+  settleReady?.(false);
+  settleReady = null;
+}
+
+function fail(reason: SmartState['reason']) {
+  set({ status: 'unavailable', reason });
+  stop();
+}
+
+/** Stops the one-time download when the switch is turned off. What has already arrived is kept for next time. */
+export function cancelSmartSearch(): void {
+  if (state.status !== 'loading') return;
+  set({ status: 'idle', loaded: 0, total: 0 });
+  stop();
 }
 
 /**
@@ -111,6 +126,7 @@ export function prepareSmartSearch(): Promise<boolean> {
   }
   set({ status: 'loading', loaded: 0, total: 0 });
   readyPromise = new Promise<boolean>((resolve) => {
+    settleReady = resolve;
     try {
       worker = new Worker(new URL('./embed.worker.ts', import.meta.url), { type: 'module' });
     } catch {
@@ -118,7 +134,9 @@ export function prepareSmartSearch(): Promise<boolean> {
       resolve(false);
       return;
     }
+    const mine = worker;
     worker.onmessage = (e: MessageEvent<FromWorker>) => {
+      if (worker !== mine) return; // stopped meanwhile
       const m = e.data;
       if (m.type === 'progress') set({ loaded: m.loaded, total: m.total });
       else if (m.type === 'ready') {

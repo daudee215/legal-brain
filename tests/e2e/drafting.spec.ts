@@ -6,6 +6,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { buildSamplePractice } from '../fixtures/samplePractice';
 import { sampleDocx } from '../fixtures/docx';
 import { splitDb } from '../../src/lib/cloud/split';
@@ -250,7 +251,7 @@ test('the 53 built-in templates can be searched and narrowed by area of law', as
   await page.getByRole('link', { name: 'Suit for Dissolution of Marriage (including Khula)' }).click();
   await expect(page.getByRole('heading', { name: 'Suit for Dissolution of Marriage (including Khula)' })).toBeVisible();
   await page.getByLabel('Date of Nikah').fill('2020-03-01');
-  await expect(page.locator('.legal-sheet')).toContainText('married on 2020-03-01');
+  await expect(page.locator('.legal-sheet')).toContainText('married on 01.03.2020');
   await expect(page.locator('.legal-sheet')).toHaveAttribute('dir', 'auto');
 
   await page.goto('/app/drafting/');
@@ -258,6 +259,23 @@ test('the 53 built-in templates can be searched and narrowed by area of law', as
   await expect(page.getByText('5 of 53 templates')).toBeVisible();
   await page.getByLabel('Search templates').fill('bail');
   await expect(page.getByText('No template matches.', { exact: false })).toBeVisible();
+});
+
+test('a long draft prints in full, over as many pages as it needs', async ({ page }) => {
+  await page.goto('/app/drafting/t-writ/');
+  const grounds = Array.from({ length: 40 }, (_, i) => `GROUND-${i + 1} That the impugned order was passed without notice and without hearing the petitioner,\nand is therefore liable to be set aside.`);
+  await page.getByLabel('Grounds', { exact: true }).fill(grounds.join('\n'));
+  await page.getByLabel('Advocate', { exact: true }).fill('Ayesha Khan');
+  await expect(page.locator('.legal-sheet')).toContainText('GROUND-40');
+
+  const task = getDocument({ data: new Uint8Array(await page.pdf({ format: 'A4' })), verbosity: 0 });
+  const paper = await task.promise;
+  expect(paper.numPages).toBeGreaterThan(1);
+  let text = '';
+  for (let p = 1; p <= paper.numPages; p++) for (const it of (await (await paper.getPage(p)).getTextContent()).items) if ('str' in it) text += it.str;
+  await task.destroy();
+  text = text.replace(/[^A-Za-z0-9]+/g, ''); // a PDF does not keep spaces and line ends as they were typed
+  for (const words of ['GROUND1That', 'GROUND40That', 'PRAYER', 'AyeshaKhan']) expect(text).toContain(words);
 });
 
 test('a new template fills its blanks and links the rule it rests on', async ({ page }) => {

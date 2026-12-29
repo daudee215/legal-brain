@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { AuthCard } from '../../components/marketing/AuthCard';
-import { Field, FormError, NotConfigured } from '../../components/marketing/AuthBits';
+import { Field, FormError, NotConfigured, okToSignOut } from '../../components/marketing/AuthBits';
 import { btn } from '../../components/ui';
 import { MfaChallenge } from '../../components/shell/MfaChallenge';
 import { currentUser, setNewPassword, signOut } from '../../lib/cloud/chamber';
@@ -94,6 +94,7 @@ export default function ResetPage() {
           email={email}
           onVerified={() => setState('ready')}
           onSignOut={async () => {
+            if (!okToSignOut()) return;
             await signOut();
             router.push('/login/');
           }}

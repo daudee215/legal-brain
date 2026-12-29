@@ -25,6 +25,7 @@ import { ACCOUNT } from './i18n-account';
 import { CAUSE } from './i18n-cause';
 import { LOCK } from './i18n-lock';
 import { FEEDBACK } from './i18n-feedback';
+import { PLAN } from './i18n-plan';
 import { PROMISES } from './i18n-promises';
 import { SAFETY } from './i18n-safety';
 import { SCAN } from './i18n-scan';
@@ -73,6 +74,7 @@ export const DICT = {
   ...CASE,
   ...BRIEFS,
   ...CAUSE,
+  ...PLAN,
   ...PROMISES,
   ...LOCK,
   ...FEEDBACK,
@@ -110,6 +112,7 @@ export const DICT = {
   'nav./app/laws/': { en: 'Laws & Statutes', ur: 'قوانین' },
   'nav./app/case-law/': { en: 'Case Law', ur: 'نظائر (کیس لاء)' },
   'nav./app/assistant/': { en: 'AI Assistant', ur: 'اے آئی معاون' },
+  'nav.assistantSoon': { en: 'AI Assistant (soon)', ur: 'اے آئی معاون (جلد)' },
   'nav./app/precedents/': { en: 'Precedents', ur: 'حوالہ جات' },
   'nav./app/library/': { en: 'Law Books', ur: 'قانونی کتب' },
   'nav./app/news/': { en: 'Legal News', ur: 'قانونی خبریں' },
@@ -145,6 +148,38 @@ export const DICT = {
   'top.langToggle': { en: 'اردو', ur: 'EN' },
   'top.langLabel': { en: 'Switch to Urdu', ur: 'انگریزی میں دیکھیں' },
 
+  // Search window (Ctrl+K). `hint.<href>`: what a page is for; the English must match nav.ts.
+  'cmd.title': { en: 'Command palette', ur: 'تلاش' },
+  'cmd.close': { en: 'Close search', ur: 'تلاش بند کریں' },
+  'cmd.placeholder': { en: 'Search cases, clients, laws, pages…', ur: 'مقدمات، موکل، قوانین، صفحات تلاش کریں…' },
+  'cmd.none': { en: 'Nothing matches that. Try a case number or client name.', ur: 'کچھ نہیں ملا۔ مقدمہ نمبر یا موکل کا نام لکھ کر دیکھیں۔' },
+  'cmd.goTo': { en: 'Go to', ur: 'صفحات' },
+  'cmd.laws': { en: 'Laws', ur: 'قوانین' },
+  'cmd.templates': { en: 'Templates', ur: 'نمونے' },
+  'cmd.actions': { en: 'Actions', ur: 'اختیارات' },
+  'cmd.previewAs': { en: 'Preview as {role}', ur: '{role} کے طور پر دیکھیں' },
+  'cmd.move': { en: 'to move', ur: 'اوپر نیچے' },
+  'cmd.open': { en: 'to open', ur: 'کھولیں' },
+  'hint./app/': { en: 'Your day at a glance', ur: 'آپ کا دن ایک نظر میں' },
+  'hint./app/today/': { en: 'Briefing, clashes, record outcomes', ur: 'آج کا خلاصہ، ٹکراؤ، کارروائی درج کریں' },
+  'hint./app/insights/': { en: 'Adjournments, waiting times, cases needing a date', ur: 'التوا، انتظار کا وقت، بغیر تاریخ کے مقدمات' },
+  'hint./app/cases/': { en: 'Every matter and client', ur: 'تمام مقدمات اور موکل' },
+  'hint./app/cause-list/': { en: 'Today in court', ur: 'آج عدالت میں' },
+  'hint./app/diary/': { en: 'Hearing notes & reminders', ur: 'پیشی کے نوٹ اور یاد دہانیاں' },
+  'hint./app/tasks/': { en: 'Tasks, limitation countdowns, calculator', ur: 'کام، میعاد کی گنتی، کیلکولیٹر' },
+  'hint./app/documents/': { en: 'Secure file storage', ur: 'فائلیں محفوظ رکھنے کی جگہ' },
+  'hint./app/laws/': { en: 'Acts, codes, ordinances', ur: 'ایکٹ، ضابطے، آرڈیننس' },
+  'hint./app/case-law/': { en: 'Judgments & precedents', ur: 'فیصلے اور نظائر' },
+  'hint./app/precedents/': { en: 'Your citation bank', ur: 'آپ کے محفوظ حوالے' },
+  'hint./app/library/': { en: 'Your private library', ur: 'آپ کی ذاتی لائبریری' },
+  'hint./app/assistant/': { en: 'Research questions with citations', ur: 'قانونی سوالوں کے جواب، حوالوں کے ساتھ' },
+  'hint.assistantSoon': { en: 'Research questions with citations', ur: 'قانونی سوالوں کے جواب، حوالوں کے ساتھ' },
+  'hint./app/drafting/': { en: 'Petitions & applications', ur: 'درخواستیں اور پٹیشنز' },
+  'hint./app/chamber/': { en: 'Team & roles', ur: 'ٹیم اور ذمہ داریاں' },
+  'hint.firm': { en: 'Partners, staff & roles', ur: 'شراکت دار، عملہ اور ذمہ داریاں' },
+  'hint./app/munshi/': { en: 'Simple Urdu screen for the clerk', ur: 'منشی کے لیے آسان اردو اسکرین' },
+  'hint./app/settings/': { en: 'Studio, data & backup', ur: 'اسٹوڈیو، ڈیٹا اور بیک اپ' },
+
   // Cloud sync (signed-in chambers)
   'cloud.status': { en: 'Sync status', ur: 'ہم آہنگی کی صورتحال' },
   'cloud.loading': { en: 'Connecting…', ur: 'رابطہ ہو رہا ہے…' },
@@ -166,10 +201,6 @@ export const DICT = {
   'account.firm': { en: 'Firm members', ur: 'فرم کے اراکین' },
   'account.plan': { en: 'Your plan', ur: 'آپ کا پلان' },
   'plan.soloPractice': { en: 'Solo practice', ur: 'انفرادی پریکٹس' },
-  'account.unsynced': {
-    en: 'Some changes have not reached the server yet (no internet?). Signing out now removes them from this device. Sign out anyway?',
-    ur: 'کچھ تبدیلیاں ابھی سرور تک نہیں پہنچیں (انٹرنیٹ؟)۔ ابھی لاگ آؤٹ کرنے سے یہ اس ڈیوائس سے مٹ جائیں گی۔ پھر بھی لاگ آؤٹ کریں؟',
-  },
 
   // Not signed in: the practice is kept only in this browser
   'device.text': {
@@ -289,12 +320,13 @@ export const DICT = {
   'dash.attention': { en: "Needs attention", ur: "توجہ طلب" },
   'dash.allClear': { en: "All clear", ur: "سب ٹھیک ہے" },
   'dash.allClearBody': { en: "Every live case has its next date.", ur: "ہر زیرِ سماعت مقدمے کی اگلی تاریخ مقرر ہے۔" },
+  'dash.overdueWhy': { en: 'The date {date} has passed with no outcome recorded', ur: '{date} کی تاریخ گزر گئی، کارروائی درج نہیں' },
   'dash.reservedWhy': { en: "Judgment reserved — watch for the announcement", ur: "فیصلہ محفوظ — اعلان کا انتظار کریں" },
   'dash.noDateWhy': { en: "No next date fixed — check the court website", ur: "اگلی تاریخ مقرر نہیں — عدالتی ویب سائٹ دیکھیں" },
   'dash.nothingScheduled': { en: "Nothing scheduled", ur: "کچھ مقرر نہیں" },
   'dash.noHearingsWeek': { en: "No hearings in the coming week.", ur: "آنے والے ہفتے میں کوئی پیشی نہیں۔" },
   'dash.checkCourt': { en: "Check on court website", ur: "عدالتی ویب سائٹ پر دیکھیں" },
-  'dash.inDay': { en: "In 1 day", ur: "1 دن بعد" },
+  'dash.tomorrow': { en: 'Tomorrow', ur: 'کل' },
   'dash.inDays': { en: "In {n} days", ur: "{n} دن بعد" },
   'dash.inHM': { en: "In {h}h {m}m", ur: "{h} گھنٹے {m} منٹ بعد" },
   'dash.inMin': { en: "In {n} min", ur: "{n} منٹ بعد" },
@@ -313,6 +345,13 @@ export const DICT = {
   'cat.Service': { en: "Service", ur: "سروس" },
   'cat.Corporate': { en: "Corporate", ur: "کارپوریٹ" },
   'dash.allCases': { en: 'All cases', ur: 'تمام مقدمات' },
+  'clients.all': { en: 'All clients', ur: 'تمام موکل' },
+  'load.failed': { en: 'This could not load', ur: 'یہ نہیں کھل سکا' },
+  'load.failedBody': {
+    en: 'Your saved work is safe. Load the page again. If it still does not open, press your picture at the top and tell us.',
+    ur: 'آپ کا محفوظ کام محفوظ ہے۔ صفحہ دوبارہ کھولیں۔ پھر بھی نہ کھلے تو اوپر اپنی تصویر دبا کر ہمیں بتائیں۔',
+  },
+  'load.again': { en: 'Load again', ur: 'دوبارہ کھولیں' },
 } satisfies Record<string, Entry>;
 
 export type DictKey = keyof typeof DICT;

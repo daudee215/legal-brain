@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { caseNameBefore, findCitations, normaliseCitation, parseCitation, treatmentNear } from '../../src/lib/citations';
-import { decodePrecedents, searchCited, type RawPrecedents } from '../../src/lib/precedents';
+import { decodePrecedents, searchCited, unlistedCitation, type RawPrecedents } from '../../src/lib/precedents';
 
 const cites = (s: string) => findCitations(s).map((c) => c.cite);
 
@@ -46,6 +46,25 @@ describe('citation extraction', () => {
     ['2023 SCP 123', '2023 SCP 123'],
     ['2024 LHC 1234', '2024 LHC 1234'],
     ['2025 PHC 4836', '2025 PHC 4836'],
+    ['PLD 1966 (W.P.) Lahore 16', 'PLD 1966 Lah 16'],
+    ['PLD 1959 (W. P) Karachi 423', 'PLD 1959 Kar 423'],
+    ['PLD 1963 (West Pakistan) Lahore 575', 'PLD 1963 Lah 575'],
+    ['PLD 2016 [Lahore] 73', 'PLD 2016 Lah 73'],
+    ['PLD 2008 (SC) 438', 'PLD 2008 SC 438'],
+    ['PLD 1995 LHR 76', 'PLD 1995 Lah 76'],
+    ['PLD 2001 SC-607', 'PLD 2001 SC 607'],
+    ['PLD 2005 Supreme Court page-600', 'PLD 2005 SC 600'],
+    ['PLD 1988 Supreme Court (AJ &K) 203', 'PLD 1988 SC (AJK) 203'],
+    ['PLD 2010 SC AJK 42', 'PLD 2010 SC (AJK) 42'],
+    ['PLD 2026 FCC 19', 'PLD 2026 FCC 19'],
+    ['2017 SCMR-1662', '2017 SCMR 1662'],
+    ['2005 SCMR – 1857', '2005 SCMR 1857'],
+    ['2012 SCMR, 455', '2012 SCMR 455'],
+    ['2016 SCMR page-750', '2016 SCMR 750'],
+    ['2007 PLC(CS) SC 140', '2007 PLC (C.S.) 140'],
+    ['1983 PLC [CS] 498', '1983 PLC (C.S.) 498'],
+    ['2021 YLR [Peshawar] 391', '2021 YLR 391'],
+    ['2007 CLC Lahore 1679', '2007 CLC 1679'],
   ])('%s → %s', (raw, want) => {
     expect(cites(raw)).toEqual([want]);
   });
@@ -72,6 +91,10 @@ describe('citation extraction', () => {
     const found = findCitations(text);
     expect(found.map((c) => c.cite)).toEqual(['PLD 2015 SC 354', '2014 SCMR 1630', '2019 PCrLJ 12']);
     expect(text.slice(found[2].start, found[2].end)).toBe('2019 P.Cr.L.J. 12');
+  });
+
+  it('does not take the year of the next citation for a page number', () => {
+    expect(cites('reported in 2013 SCMR, 2015 SCMR 353 and 2010 PLD Lahore, 2012 YLR 724')).toEqual(['2015 SCMR 353', '2012 YLR 724']);
   });
 
   it('normalises what a person types, and parses the parts', () => {
@@ -111,6 +134,39 @@ describe('case names and treatment', () => {
     const f = findCitations(t)[0];
     expect(treatmentNear(t, f.start, f.end)).toEqual(['overruled']);
   });
+
+  // Passages from judgments in the library. A wrong "overruled" would tell a lawyer that good law is gone.
+  const overruled = (t: string) => {
+    const f = findCitations(t);
+    return f.filter((c, i) => treatmentNear(t, c.start, c.end, f[i + 1]?.start).includes('overruled')).map((c) => c.cite);
+  };
+  it.each([
+    ['the case of Basharat Ali v. Special Judge (PLD 2004 Lahore 199) was overruled by this Court in the case of Mirza Shaukat Baig v. Shahid Jamil (PLD 2005 SC 530), which is the correct law.', 'PLD 2004 Lah 199'],
+    ['the said above case overruled the view taken in Sami Ullah Baloch case (PLD 2018 SC 405). For ready reference', 'PLD 2018 SC 405'],
+    ['"Shafique Ahmed Khan v. NESCOM" [PLD 2016 SC 377], has overruled the law enunciated in the case titled "Pakistan Red Crescent Society v. Syed Nazir Gillani" [PLD 2005 SC 806]: the respondents', 'PLD 2005 SC 806'],
+    ['The earlier view taken in Habib and Company v. MCB Bank Ltd. (PLD 2020 SC 227) was expressly overruled.', 'PLD 2020 SC 227'],
+    ['“Khizer Hayat and others v. Inspector-General of Police (Punjab), Lahore” (PLD 2005 Lahore 470) has only been partially overruled by the case of “Younas Abbas v. Additional Sessions Judge, Chakwal” (PLD 2016 SC 581)', 'PLD 2005 Lah 470'],
+    ['“Muhammad Ali v. Additional I.G., Faisalabad and others” (PLD 2014 SC 753), also stands overruled by Younas Abbas’s case', 'PLD 2014 SC 753'],
+    ['“NAVEED HUSSAIN Versus The STATE” reported as P L D 2020 Lahore 382, (supra) requires to be overruled and we do so.', 'PLD 2020 Lah 382'],
+    ['Their Lordships overruled Subedar Abdul Rehman and another v. The State (1981 PCr.LJ 61) which held', '1981 PCrLJ 61'],
+    ['Abdul Razak v. Karachi Building Control Authority PLD 1994 SC 512 was held to be not reflecting the correct legal position, overruled in the case of Ardeshir Cowasjee v. Karachi Building Control Authority 1999 SCMR 2883.', 'PLD 1994 SC 512'],
+  ])('marks only the case that was overruled: %s', (t, want) => {
+    expect(overruled(t)).toEqual([want]);
+  });
+  it.each([
+    'reported as Jamal Jute Baling & Co v. M. Sarkies & Sons (PLD 1971 SC 784) has not been overruled.',
+    'Workers Party Pakistan v. Federation of Pakistan (PLD 2012 SC 681). Thus, the petitions are maintainable and objection is overruled.',
+    'the objection raised thereof is overruled in terms of dicta laid down in Secretary, Establishment Division v. Aftab Maneka, 2015 SCMR 1006.',
+    'is without merit and is accordingly overruled. Reliance is placed upon Wali Ahmad v. Collector, Land Acquisition (1985 SCMR 224)',
+    'Muhammad Ramzan v. The State (1987 SCMR 272), wherein the objection of such nature was overruled',
+    'the earlier decisions were overruled, and it was held that the powers are quasi-judicial in PLD 2016 SC 581',
+    'Taqi Shah had been overruled the very same year by the Supreme Court in the judgment reported as 2018 SCMR 1607.',
+    'the law enunciated in Ahmed Ali U. Qureshi (PLD 2008 SC 522) should be declared as per incuriam and the said judgment should be overruled.',
+    'Gul Taiz Khan Marwat v. Registrar, Peshawar High Court [PLD 2021 SC 391], which overruled prior contrary views',
+    'this Court has overruled the same. Learned counsel relied upon Shamir Vs. Faiz Elahi (1993 SCMR 145)',
+  ])('does not call a case overruled when the words say something else: %s', (t) => {
+    expect(overruled(t)).toEqual([]);
+  });
 });
 
 describe('precedents index', () => {
@@ -147,6 +203,19 @@ describe('precedents index', () => {
       for (const id of p.citedBy) expect(ids.has(id), id).toBe(true);
       if (p.ourId) expect(ids.has(p.ourId), p.ourId).toBe(true);
     }
+  });
+
+  it('leaves out the "overruled" counts of a list built with the old, loose rule', () => {
+    const row = { c: '1999 SCMR 2883', n: 71, i: [], x: { o: 1, r: 3 } };
+    expect(decodePrecedents({ ...raw, v: 1, p: [row] }).list[0].treatment).toMatchObject({ overruled: 0, relied: 3 });
+    expect(decodePrecedents({ ...raw, v: 2, p: [row] }).list[0].treatment).toMatchObject({ overruled: 1, relied: 3 });
+  });
+
+  it('says when a full citation is not in the list, so near matches are not taken for it', () => {
+    expect(unlistedCitation(list, 'PLD 2006 SC 78')).toBe('PLD 2006 SC 78');
+    expect(searchCited(list, 'PLD 2006 SC 78').map((p) => p.citation)).not.toContain('PLD 2006 SC 78');
+    expect(unlistedCitation(list, list[0].citation)).toBeNull();
+    expect(unlistedCitation(list, 'Tariq Pervez')).toBeNull();
   });
 
   it('searches by citation however it is written, by name, journal and year', () => {

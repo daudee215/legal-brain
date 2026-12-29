@@ -6,7 +6,7 @@
 
 export const OPERATOR = 'Wakeel Pro';
 export const SUPPORT_EMAIL = 'support@wakeelpropk.com';
-export const LEGAL_UPDATED = '2026-12-11';
+export const LEGAL_UPDATED = '2026-12-26';
 export const DATA_REGION = { en: 'Singapore', ur: 'سنگاپور' };
 
 export type LegalSection = { h: string; p: string[] };
@@ -61,7 +61,7 @@ const privacyEn: LegalDoc = {
         'Anthropic (the maker of Claude): writes the AI assistant’s answers. When you ask the assistant a question, the question and a few short passages from our library of judgments and statute summaries are sent to Anthropic to write the answer. Nothing else from your practice is sent, unless you type it into the question, so leave out client names and personal details. Under Anthropic’s commercial API terms, what we send is not used to train their models. Your questions and answers are kept on your own device, not on our servers; we keep only how many questions each person asked and the credits used, which nobody else in your chamber or firm can see. Short general questions may be answered from a saved earlier answer to the same question.',
         'Fonts, pictures and the photo-reading tool are served from our own website, so browsing Wakeel Pro does not send your internet address to any other company.',
         'Reading dates from photos happens on your own device. WhatsApp reminders are sent from your own WhatsApp; we never see those messages.',
-        'Phone reminders, if you switch them on: your browser’s own push service (Google, Mozilla, Apple or Microsoft) delivers them. We keep the delivery address it gives your phone and the hours you chose. A reminder says only how many hearings you have and in which courts, never a client’s name or a case title. Switching reminders off, or deleting your account, deletes that address.',
+        'Phone reminders, if you switch them on: your browser’s own push service (Google, Mozilla, Apple or Microsoft) delivers them. We keep the delivery address it gives your phone and the hours you chose. A reminder says only how many hearings you have and in which courts, never a client’s name or a case title. Switching reminders off, signing out on that device, or deleting your account, deletes that address.',
       ],
     },
     {
@@ -69,7 +69,8 @@ const privacyEn: LegalDoc = {
       p: [
         'A senior can download all of the chamber’s data at any time from Settings → Data & Backup, or from Your account.',
         'You can correct anything you have entered, at any time.',
-        'You can delete your account from Your account (the menu under your name). When the last member of a chamber leaves, the chamber’s data and files leave the live system at once and leave the encrypted backups within 90 days.',
+        `You can delete your account from Your account (the menu under your name). When the last member of a chamber deletes their account, the chamber’s data and files leave the live system at once and leave the encrypted backups within 90 days. If the last member only leaves the chamber, its data and files stay on our server; write to ${E} to have them deleted.`,
+        'We keep a record of payments you made (chamber, your name and email, amount, date and transaction ID) for our accounts, even after an account is deleted.',
         `For anything else about your data, write to ${E}. We answer within 7 days.`,
       ],
     },
@@ -192,13 +193,13 @@ const privacyUr: LegalDoc = {
       p: [
         `آپ کا ڈیٹا ہمارے ڈیٹا بیس اور فائل اسٹوریج فراہم کنندہ Supabase کے ${DATA_REGION.ur} میں موجود سرورز پر رکھا جاتا ہے۔ یہ محفوظ (HTTPS) کنکشن سے جاتا ہے اور ان کی ڈسک پر بھی خفیہ (اِنکرپٹ) رہتا ہے۔`,
         'کاغذات نجی اسٹوریج میں رہتے ہیں جنہیں صرف آپ کے چیمبر کے ارکان کھول سکتے ہیں؛ فیس کی رسیدیں اور بل صرف سینئر۔',
-        'ہر اُس آلے پر بھی ایک نقل رہتی ہے جس پر آپ لاگ اِن کریں، تاکہ ایپ جلدی کھلے اور انٹرنیٹ کے بغیر چلے۔ سیٹنگز میں ایپ لاک سے آپ اسے محفوظ کر سکتے ہیں۔',
+        'ہر اُس آلے پر بھی ایک نقل رہتی ہے جس پر آپ لاگ اِن کریں، تاکہ ایپ جلدی کھلے اور انٹرنیٹ کے بغیر چلے۔ ترتیبات میں ایپ لاک سے آپ اسے محفوظ کر سکتے ہیں۔',
       ],
     },
     {
       h: 'بیک اپ',
       p: [
-        'ہر رات ہم ہر چیمبر کا ایک ریسٹور پوائنٹ بناتے ہیں، جس پر سینئر سیٹنگز سے واپس جا سکتے ہیں۔',
+        'ہر رات ہم ہر چیمبر کا ایک ریسٹور پوائنٹ بناتے ہیں، جس پر سینئر ترتیبات سے واپس جا سکتے ہیں۔',
         'ہر رات ہم سارا ڈیٹا اور فائلیں ایک الگ جگہ بھی نقل کرتے ہیں، AES-256 سے خفیہ کر کے، جس کی چابی صرف Wakeel Pro چلانے والے کے پاس ہے۔ یہ نقلیں 90 دن رہتی ہیں، پھر خود بخود مٹ جاتی ہیں۔',
       ],
     },
@@ -215,20 +216,21 @@ const privacyUr: LegalDoc = {
       h: 'ہم کن سروسز کو استعمال کرتے ہیں',
       p: [
         `Supabase: لاگ اِن، ڈیٹا بیس اور فائل اسٹوریج (${DATA_REGION.ur})۔`,
-        'GitHub: ویب سائٹ چلاتا ہے (آپ کی پریکٹس کا ڈیٹا اسے کبھی نہیں ملتا) اور رات کے خفیہ بیک اپ رکھتا ہے۔',
+        'GitHub: ویب سائٹ چلاتا ہے (آپ کی پریکٹس کا ڈیٹا اسے کبھی نہیں ملتا) اور رات کے انکرپٹڈ (تالا بند) بیک اپ رکھتا ہے۔',
         'ہمارا ای میل فراہم کنندہ: پاس ورڈ بدلنے کی ای میل اور صبح کی پیشیوں کی ای میل بھیجتا ہے جو آپ آن کریں۔',
         'Anthropic (Claude بنانے والی کمپنی): اے آئی معاون کے جواب لکھتی ہے۔ جب آپ معاون سے سوال پوچھتے ہیں تو آپ کا سوال اور ہماری لائبریری کے فیصلوں اور قوانین کے خلاصوں سے چند مختصر اقتباسات جواب لکھنے کے لیے Anthropic کو بھیجے جاتے ہیں۔ آپ کی پریکٹس کی کوئی اور چیز نہیں بھیجی جاتی، سوائے اس کے جو آپ خود سوال میں لکھیں، اس لیے موکل کے نام اور ذاتی تفصیل نہ لکھیں۔ Anthropic کی تجارتی API شرائط کے تحت جو ہم بھیجتے ہیں وہ ان کے ماڈلز کی تربیت میں استعمال نہیں ہوتا۔ آپ کے سوال اور جواب آپ کے اپنے آلے پر رہتے ہیں، ہمارے سرورز پر نہیں؛ ہم صرف یہ رکھتے ہیں کہ ہر شخص نے کتنے سوال پوچھے اور کتنے کریڈٹ استعمال ہوئے، جو آپ کے چیمبر یا فرم میں کوئی اور نہیں دیکھ سکتا۔ مختصر عمومی سوال کا جواب اسی سوال کے پہلے سے محفوظ جواب سے دیا جا سکتا ہے۔',
         'حروف، تصویریں اور تصویر سے متن پڑھنے کا آلہ ہماری اپنی ویب سائٹ سے آتے ہیں، اس لیے Wakeel Pro دیکھتے ہوئے آپ کا انٹرنیٹ پتا کسی دوسری کمپنی کو نہیں جاتا۔',
         'تصاویر سے تاریخ پڑھنا آپ کے اپنے آلے پر ہوتا ہے۔ واٹس ایپ یاد دہانیاں آپ کے اپنے واٹس ایپ سے جاتی ہیں؛ ہم وہ پیغامات کبھی نہیں دیکھتے۔',
-        'فون پر یاد دہانیاں، اگر آپ انہیں چالو کریں: یہ آپ کے براؤزر کی اپنی پُش سروس (گوگل، موزیلا، ایپل یا مائیکروسافٹ) پہنچاتی ہے۔ ہم وہ پتا رکھتے ہیں جو یہ سروس آپ کے فون کو دیتی ہے، اور وہ وقت جو آپ نے چنا۔ یاد دہانی میں صرف یہ ہوتا ہے کہ آپ کی کتنی پیشیاں ہیں اور کن عدالتوں میں، کبھی کسی مؤکل کا نام یا مقدمے کا عنوان نہیں۔ یاد دہانیاں بند کرنے یا اکاؤنٹ ختم کرنے پر وہ پتا مٹ جاتا ہے۔',
+        'فون پر یاد دہانیاں، اگر آپ انہیں چالو کریں: یہ آپ کے براؤزر کی اپنی پُش سروس (گوگل، موزیلا، ایپل یا مائیکروسافٹ) پہنچاتی ہے۔ ہم وہ پتا رکھتے ہیں جو یہ سروس آپ کے فون کو دیتی ہے، اور وہ وقت جو آپ نے چنا۔ یاد دہانی میں صرف یہ ہوتا ہے کہ آپ کی کتنی پیشیاں ہیں اور کن عدالتوں میں، کبھی کسی مؤکل کا نام یا مقدمے کا عنوان نہیں۔ یاد دہانیاں بند کرنے، اس آلے پر سائن آؤٹ کرنے یا اکاؤنٹ ختم کرنے پر وہ پتا مٹ جاتا ہے۔',
       ],
     },
     {
       h: 'آپ کے اختیارات اور حقوق',
       p: [
-        'سینئر کسی بھی وقت سیٹنگز ← ڈیٹا اور بیک اپ سے، یا "آپ کا اکاؤنٹ" سے، چیمبر کا سارا ڈیٹا ڈاؤن لوڈ کر سکتے ہیں۔',
+        'سینئر کسی بھی وقت ترتیبات ← ڈیٹا اور بیک اپ سے، یا "آپ کا اکاؤنٹ" سے، چیمبر کا سارا ڈیٹا ڈاؤن لوڈ کر سکتے ہیں۔',
         'آپ اپنی درج کی ہوئی کوئی بھی چیز کسی بھی وقت درست کر سکتے ہیں۔',
-        'آپ "آپ کا اکاؤنٹ" (اپنے نام کے نیچے والے مینو) سے اپنا اکاؤنٹ مٹا سکتے ہیں۔ جب کسی چیمبر کا آخری رکن نکل جائے تو چیمبر کا ڈیٹا اور فائلیں فوراً فعال نظام سے ہٹ جاتی ہیں اور 90 دن کے اندر خفیہ بیک اپ سے بھی۔',
+        `آپ "آپ کا اکاؤنٹ" (اپنے نام کے نیچے والے مینو) سے اپنا اکاؤنٹ مٹا سکتے ہیں۔ جب کسی چیمبر کا آخری رکن اپنا اکاؤنٹ مٹا دے تو چیمبر کا ڈیٹا اور فائلیں فوراً فعال نظام سے ہٹ جاتی ہیں اور 90 دن کے اندر انکرپٹڈ (تالا بند) بیک اپ سے بھی۔ اگر آخری رکن صرف چیمبر چھوڑے تو اس کا ڈیٹا اور فائلیں ہمارے سرور پر رہتی ہیں؛ انہیں مٹوانے کے لیے ${E} پر لکھیں۔`,
+        'آپ کی ادائیگیوں کا ریکارڈ (چیمبر، آپ کا نام اور ای میل، رقم، تاریخ اور ٹرانزیکشن آئی ڈی) ہم اپنے حساب کتاب کے لیے اکاؤنٹ مٹنے کے بعد بھی رکھتے ہیں۔',
         `اپنے ڈیٹا کے بارے میں کسی اور بات کے لیے ${E} پر لکھیں۔ ہم 7 دن کے اندر جواب دیتے ہیں۔`,
       ],
     },
@@ -356,7 +358,7 @@ const cookiesEn: LegalDoc = {
     {
       h: 'How to remove it',
       p: [
-        'Signing out removes your sign-in. Deleting your account from Your account also clears this device.',
+        'Signing out removes your sign-in. Deleting your account from Your account also clears this device, except a practice saved only in this browser, which the page asks you about, and work that other people using this browser have not sent yet.',
         'You can also clear it yourself at any time in your browser’s settings (site data for wakeelpropk.com). The app will then ask you to sign in again.',
       ],
     },
@@ -385,7 +387,7 @@ const cookiesUr: LegalDoc = {
       h: 'ہم آپ کے براؤزر میں کیا رکھتے ہیں، اور کیوں',
       p: [
         'آپ کا لاگ اِن: تاکہ آپ ہر بار آنے پر سائن اِن رہیں۔ اس کے بغیر ہر صفحے پر دوبارہ سائن اِن کرنا پڑتا۔',
-        'آپ کا ڈیٹا: آپ کے چیمبر کے مقدمات، کاغذات اور سیٹنگز کی ایک نقل آپ کے آلے پر رہتی ہے تاکہ ایپ جلد کھلے اور عدالت میں انٹرنیٹ کے بغیر بھی چلے۔ آپ اسے سیٹنگز میں ایپ لاک سے محفوظ کر سکتے ہیں۔',
+        'آپ کا ڈیٹا: آپ کے چیمبر کے مقدمات، کاغذات اور سیٹنگز کی ایک نقل آپ کے آلے پر رہتی ہے تاکہ ایپ جلد کھلے اور عدالت میں انٹرنیٹ کے بغیر بھی چلے۔ آپ اسے ترتیبات میں ایپ لاک سے محفوظ کر سکتے ہیں۔',
         'آپ کی ترجیحات: زبان (انگریزی یا اردو)، روشن یا گہرا رنگ، فہرستیں کیسے دکھیں، یاد دہانی کے انتخاب، آپ کے بُک مارکس اور ڈیش بورڈ کے وہ کارڈ جو آپ نے چھپائے۔',
         'یہ سب آپ کے براؤزر کی اپنی اسٹوریج (لوکل اسٹوریج اور IndexedDB) میں ہوتا ہے، ٹریکنگ کوکیز میں نہیں۔ یہ ایپ چلنے کے لیے لازمی ہیں، اسی لیے اجازت کے بینر کی ضرورت نہیں۔',
       ],
@@ -393,7 +395,7 @@ const cookiesUr: LegalDoc = {
     {
       h: 'اسے کیسے ہٹائیں',
       p: [
-        'سائن آؤٹ کرنے سے آپ کا لاگ اِن ہٹ جاتا ہے۔ "آپ کا اکاؤنٹ" سے اکاؤنٹ مٹانے پر یہ آلہ بھی صاف ہو جاتا ہے۔',
+        'سائن آؤٹ کرنے سے آپ کا لاگ اِن ہٹ جاتا ہے۔ "آپ کا اکاؤنٹ" سے اکاؤنٹ مٹانے پر یہ آلہ بھی صاف ہو جاتا ہے، سوائے اس پریکٹس کے جو صرف اسی براؤزر میں محفوظ ہو (اس کے بارے میں صفحہ آپ سے پوچھتا ہے) اور اس کام کے جو یہ براؤزر استعمال کرنے والے دوسرے لوگوں نے ابھی نہیں بھیجا۔',
         'آپ کسی بھی وقت براؤزر کی سیٹنگز میں wakeelpropk.com کا سائٹ ڈیٹا خود بھی صاف کر سکتے ہیں۔ پھر ایپ دوبارہ سائن اِن کا کہے گی۔',
       ],
     },

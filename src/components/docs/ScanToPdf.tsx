@@ -1,9 +1,9 @@
 'use client';
 
 import { ArrowDown, ArrowUp, CalendarClock, Camera, Check, ImagePlus, Loader2, Trash2, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { tooBigMessage } from '../../lib/cloud/storage';
-import { formatDate, formatPk, todayKey } from '../../lib/dates';
+import { formatDate, formatPk, isRealDate, LAST_DAY, pktDateKey, todayKey } from '../../lib/dates';
 import { uploadDocument } from '../../lib/docText';
 import { useLang } from '../../lib/i18n';
 import { setNextHearing } from '../../lib/nextHearing';
@@ -14,6 +14,8 @@ import { snapshot } from '../../lib/repo';
 import { defaultScanName, enhancePixels, fitSize, imagesToPdf, movePage, SCAN_JPEG_QUALITY, SCAN_MAX_SIDE, scanFileName, type ScanMode, type ScanPage } from '../../lib/scan';
 import { getMode } from '../../lib/store';
 import { useData } from '../../lib/useData';
+import type { Case } from '../../types';
+import { useDialogFocus } from '../outcome/useDialogFocus';
 import { useRole } from '../shell/RoleProvider';
 import { btn, inputCls } from '../ui';
 
@@ -116,6 +118,17 @@ export function ScanButton({ caseId, className, onSaved }: { caseId?: string; cl
   );
 }
 
+/** The sheet itself, there only while it is open: that is when it holds the keyboard. */
+function Sheet({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  useDialogFocus(box, onClose);
+  return (
+    <div ref={box} tabIndex={-1} className="fixed inset-0 z-50 grid place-items-end bg-night/50 p-0 outline-none sm:place-items-center sm:p-4" role="dialog" aria-modal="true" aria-label={label}>
+      {children}
+    </div>
+  );
+}
+
 /**
  * "Scan with camera": photograph court orders or papers page by page and save them as one clean PDF
  * in Documents, through the same upload path as any other file.
@@ -152,7 +165,13 @@ export function ScanToPdf({
   const [found, setFound] = useState<DateSuggestion[] | null>(null);
   const [ocrError, setOcrError] = useState<string | null>(null);
   const [pickDate, setPickDate] = useState('');
+  /** The date came from a photo (not typed), so it goes when that photo goes. */
+  const fromPhoto = useRef(false);
+  /** The photo being read, or the last one that was. */
+  const readShot = useRef('');
   const [hearingMsg, setHearingMsg] = useState<string | null>(null);
+  /** Saving waits for an answer: a date was picked but not set on the case. */
+  const [askDate, setAskDate] = useState(false);
   const ocrJob = useRef<OcrJob | null>(null);
   const ocrRun = useRef(0);
 
@@ -178,26 +197,35 @@ export function ScanToPdf({
     [],
   );
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !busy) close();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  });
-
   if (!open || !can(role, 'documents.upload')) return null;
 
-  function resetOcr() {
+  function stopOcr() {
     ocrRun.current++;
     ocrJob.current?.cancel();
     ocrJob.current = null;
     setOcr(null);
+  }
+
+  /** The photo that was read is gone, or another is to be read: what it said no longer stands. A typed date does. */
+  function forgetRead() {
+    stopOcr();
     setFound(null);
     setOcrError(null);
-    setPickDate('');
+    if (fromPhoto.current) choose('');
+  }
+
+  function choose(date: string, read = false) {
+    setPickDate(date);
+    fromPhoto.current = read;
     setHearingMsg(null);
+    setAskDate(false);
+  }
+
+  function resetOcr() {
+    stopOcr();
+    setFound(null);
+    setOcrError(null);
+    choose('');
     setOcrPage(0);
   }
 
@@ -234,8 +262,8 @@ export function ScanToPdf({
   }
 
   function removeShot(i: number) {
-    setFound(null);
-    setOcrError(null);
+    if (shots[i]?.id === readShot.current) forgetRead();
+    if (i < pageIdx) setOcrPage(pageIdx - 1);
     setShots((s) => {
       const gone = s[i];
       if (gone) revoke(gone);
@@ -247,6 +275,7 @@ export function ScanToPdf({
   async function readDate() {
     const shot = shots[Math.min(ocrPage, shots.length - 1)];
     if (!shot || ocr) return;
+    readShot.current = shot.id;
     setOcrError(null);
     setFound(null);
     setHearingMsg(null);
@@ -261,11 +290,12 @@ export function ScanToPdf({
       const job = startOcr(image, setOcr);
       ocrJob.current = job;
       const list = findNextDates(await job.promise, todayKey());
+      if (run !== ocrRun.current) return; // that photo was removed meanwhile
       setFound(list);
       const top = list.find((x) => x.strength === 'keyword');
-      setPickDate(top ? top.date : '');
+      if (top || fromPhoto.current) choose(top?.date ?? '', true); // a typed date is not wiped by a page that names none
     } catch (e) {
-      if (!(e instanceof Error && e.message === 'cancelled')) setOcrError(t('scan.ocr.failed', undefined, 'Could not read the page. You can still type the date.'));
+      if (run === ocrRun.current && !(e instanceof Error && e.message === 'cancelled')) setOcrError(t('scan.ocr.failed', undefined, 'Could not read the page. You can still type the date.'));
     } finally {
       if (run === ocrRun.current) {
         ocrJob.current = null;
@@ -274,23 +304,44 @@ export function ScanToPdf({
     }
   }
 
-  function applyHearing() {
-    const c = (db?.cases ?? []).find((x) => x.id === upCase);
-    if (!c || !pickDate) return;
-    if (!setNextHearing(c.id, pickDate)) {
-      setOcrError(t('scan.ocr.setFailed', undefined, 'Could not find that case. Nothing was changed.'));
-      return;
-    }
-    const msg = t('scan.ocr.done', { title: c.title, date: formatDate(pickDate) }, `Next hearing of ${c.title} set to ${formatDate(pickDate)}`);
-    setHearingMsg(msg);
-    onSaved?.(msg);
+  /** The title with what tells two cases between the same parties apart: the case number, or the court and file number. */
+  function caseLabel(c: Case): string {
+    const court = (db?.courts ?? []).find((x) => x.id === c.courtId)?.shortName;
+    const mark = c.caseNo || [court, c.fileNo].filter(Boolean).join(' · ');
+    return mark ? `${c.title} (${mark})` : c.title;
   }
 
-  async function save() {
+  /** Sets the picked date on the chosen case; the message to show, or null when it could not be set. */
+  function applyHearing(): string | null {
+    const c = (db?.cases ?? []).find((x) => x.id === upCase);
+    if (!c || !pickDate) return null;
+    if (!isRealDate(pickDate)) {
+      setOcrError(t('scan.ocr.badDate'));
+      return null;
+    }
+    if (!setNextHearing(c.id, pickDate)) {
+      setOcrError(t('scan.ocr.setFailed', undefined, 'Could not find that case. Nothing was changed.'));
+      return null;
+    }
+    const msg = t('scan.ocr.done', { title: caseLabel(c), date: formatDate(pickDate) }, `Next hearing of ${caseLabel(c)} set to ${formatDate(pickDate)}`);
+    setHearingMsg(msg);
+    setAskDate(false);
+    return msg;
+  }
+
+  /** `date`: 'ask' stops when a picked date is not on the case yet; 'set' puts it there first; 'leave' saves without it. */
+  async function save(date: 'ask' | 'set' | 'leave' = 'ask') {
     if (!shots.length) {
       setError(t('scan.noPages', undefined, 'Add at least one page first.'));
       return;
     }
+    if (date === 'ask' && dateWaiting) {
+      setAskDate(true);
+      return;
+    }
+    setAskDate(false);
+    const hearing = date === 'set' ? applyHearing() : null;
+    if (date === 'set' && !hearing) return;
     setError(null);
     const fileName = scanFileName(name, fallbackName);
     try {
@@ -317,9 +368,9 @@ export function ScanToPdf({
         r.shared === 'pending'
           ? t('scan.savedPending', { name: fileName }, `${fileName} saved on this device · will upload when online`)
           : getMode() === 'cloud'
-            ? t('scan.savedShared', { name: fileName, n, s }, `${fileName} shared with your chamber (${n} page${s})`)
+            ? t(chosenCase?.private ? 'scan.savedPrivate' : 'scan.savedShared', { name: fileName, n, s }, `${fileName} shared with your chamber (${n} page${s})`)
             : t('scan.saved', { name: fileName, n, s }, `${fileName} saved (${n} page${s})`);
-      onSaved?.(msg);
+      onSaved?.(hearing ? `${hearing} · ${msg}` : msg);
       close();
     } catch (e) {
       setBusy(null);
@@ -334,10 +385,13 @@ export function ScanToPdf({
   const pageIdx = Math.min(ocrPage, Math.max(0, n - 1));
   const canSetHearing = can(role, 'cases.edit');
   const chosenCase = (db?.cases ?? []).find((x) => x.id === upCase);
+  const currentDate = pktDateKey(chosenCase?.nextHearing ?? '');
+  /** A date is picked, and it is not (yet) the chosen case's next hearing. */
+  const dateWaiting = canSetHearing && !!pickDate && currentDate !== pickDate;
   const ocrPct = ocr ? Math.round(ocr.progress * 100) : 0;
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-end bg-night/50 p-0 sm:place-items-center sm:p-4" role="dialog" aria-modal="true" aria-label={t('scan.title', undefined, 'Scan to PDF')}>
+    <Sheet label={t('scan.title', undefined, 'Scan to PDF')} onClose={() => !busy && close()}>
       <div className="flex max-h-[100dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl border border-line bg-paper shadow-xl sm:max-h-[90dvh] sm:rounded-2xl">
         <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
           <h2 className="text-lg font-semibold">{t('scan.title', undefined, 'Scan to PDF')}</h2>
@@ -448,18 +502,27 @@ export function ScanToPdf({
             </label>
             <label className="sm:col-span-2">
               <span className="mb-1 block text-xs text-ink-soft">{t('docs.caseOptional', undefined, 'Case (optional)')}</span>
-              <select className={`${inputCls} min-h-11 text-base sm:text-sm`} value={upCase} onChange={(e) => setUpCase(e.target.value)}>
+              <select
+                className={`${inputCls} min-h-11 text-base sm:text-sm`}
+                value={upCase}
+                onChange={(e) => {
+                  setUpCase(e.target.value);
+                  setHearingMsg(null);
+                  setAskDate(false);
+                }}
+              >
                 <option value="">{t('docs.none', undefined, '— none —')}</option>
                 {(db?.cases ?? []).map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.title}
+                    {caseLabel(c)}
                   </option>
                 ))}
               </select>
             </label>
           </div>
 
-          {n > 0 && (
+          {n > 0 && !canSetHearing && <p className="text-xs text-ink-soft">{t('scan.ocr.notYours')}</p>}
+          {n > 0 && canSetHearing && (
             <section className="space-y-3 rounded-xl border border-line bg-cream/40 p-3" aria-label={t('scan.ocr.heading', undefined, 'Next hearing date')}>
               <h3 className="flex items-center gap-2 text-sm font-semibold">
                 <CalendarClock className="h-4 w-4 text-bronze" aria-hidden /> {t('scan.ocr.heading', undefined, 'Next hearing date')}
@@ -474,8 +537,7 @@ export function ScanToPdf({
                     disabled={!!ocr}
                     onChange={(e) => {
                       setOcrPage(Number(e.target.value));
-                      setFound(null);
-                      setOcrError(null);
+                      forgetRead();
                     }}
                   >
                     {shots.map((s, i) => (
@@ -495,7 +557,7 @@ export function ScanToPdf({
                       ? t('scan.ocr.reading', { p: ocrPct }, `Reading the page… ${ocrPct}%`)
                       : t('scan.ocr.loading', { p: ocrPct }, `Getting the reader ready… ${ocrPct}%`)}
                   </span>
-                  <button type="button" className={`${btn.ghost} min-h-11`} onClick={() => ocrJob.current?.cancel()}>
+                  <button type="button" className={`${btn.ghost} min-h-11`} onClick={stopOcr}>
                     {t('scan.ocr.stop', undefined, 'Stop reading')}
                   </button>
                 </div>
@@ -524,10 +586,7 @@ export function ScanToPdf({
                           type="button"
                           aria-pressed={pickDate === f.date}
                           aria-label={t('scan.ocr.use', { date: formatDate(f.date) }, `Use ${formatDate(f.date)}`)}
-                          onClick={() => {
-                            setPickDate(f.date);
-                            setHearingMsg(null);
-                          }}
+                          onClick={() => choose(f.date, true)}
                           className={`flex min-h-11 w-full flex-col items-start rounded-lg border px-3 py-2 text-start transition ${
                             pickDate === f.date ? 'border-bronze bg-bronze/10' : 'border-line bg-paper hover:bg-line/40'
                           }`}
@@ -548,25 +607,33 @@ export function ScanToPdf({
                 <input
                   type="date"
                   dir="ltr"
+                  max={LAST_DAY}
                   className={`${inputCls} min-h-11 text-base sm:text-sm`}
                   value={pickDate}
-                  onChange={(e) => {
-                    setPickDate(e.target.value);
-                    setHearingMsg(null);
-                  }}
+                  onChange={(e) => choose(e.target.value)}
                 />
               </label>
               {pickDate && pickDate < todayKey() && <p className="text-xs text-danger">{t('scan.ocr.past', undefined, 'That date has already passed.')}</p>}
 
-              {canSetHearing &&
-                (chosenCase ? (
-                  <button type="button" className={`${btn.bronze} min-h-11 w-full`} disabled={!pickDate || !!busy} onClick={applyHearing}>
+              {chosenCase ? (
+                <>
+                  {currentDate && <p className="text-xs text-ink-soft">{t('scan.ocr.now', { date: formatDate(currentDate) })}</p>}
+                  <button
+                    type="button"
+                    className={`${btn.bronze} min-h-11 w-full`}
+                    disabled={!pickDate || !!busy}
+                    onClick={() => {
+                      const msg = applyHearing();
+                      if (msg) onSaved?.(msg);
+                    }}
+                  >
                     <CalendarClock className="h-4 w-4" aria-hidden />{' '}
                     {pickDate ? t('scan.ocr.set', { date: formatDate(pickDate) }, `Set next hearing to ${formatDate(pickDate)}`) : t('scan.ocr.setEmpty', undefined, 'Set next hearing')}
                   </button>
-                ) : (
-                  <p className="text-xs text-ink-soft">{t('scan.ocr.needCase', undefined, 'Choose a case above to set its next hearing.')}</p>
-                ))}
+                </>
+              ) : (
+                <p className="text-xs text-ink-soft">{t('scan.ocr.needCase', undefined, 'Choose a case above to set its next hearing.')}</p>
+              )}
               {hearingMsg && (
                 <p className="flex items-center gap-2 text-sm text-ok" role="status">
                   <Check className="h-4 w-4 shrink-0" aria-hidden /> {hearingMsg}
@@ -587,6 +654,23 @@ export function ScanToPdf({
           )}
         </div>
 
+        {askDate && dateWaiting && (
+          <div className="space-y-2 border-t border-line bg-bronze/10 px-4 py-3 text-sm" role="alert">
+            <p>
+              {chosenCase ? t('scan.ocr.askCase', { title: caseLabel(chosenCase), date: formatDate(pickDate) }) : t('scan.ocr.askNoCase', { date: formatDate(pickDate) })}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {chosenCase && (
+                <button type="button" className={`${btn.bronze} min-h-11`} onClick={() => void save('set')}>
+                  {t('scan.ocr.setAndSave')}
+                </button>
+              )}
+              <button type="button" className={`${btn.ghost} min-h-11`} onClick={() => void save('leave')}>
+                {t('scan.ocr.saveWithout')}
+              </button>
+            </div>
+          </div>
+        )}
         <div className="flex gap-2 border-t border-line px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <button type="button" className={`${btn.ghost} min-h-11 flex-1`} onClick={close} disabled={!!busy}>
             {t('scan.cancel', undefined, 'Cancel')}
@@ -597,6 +681,6 @@ export function ScanToPdf({
           </button>
         </div>
       </div>
-    </div>
+    </Sheet>
   );
 }

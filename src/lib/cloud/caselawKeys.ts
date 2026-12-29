@@ -4,6 +4,7 @@
  * on this device and reopening a judgment (also offline) costs nothing.
  */
 import { JudgmentLockedError } from '../caselawLock';
+import { reportError } from '../errorReport';
 import { cloudEnabled, supabase, supabaseKey, supabaseUrl } from './client';
 import { e2eCloud } from './e2eCloud';
 
@@ -49,6 +50,12 @@ async function session(): Promise<{ token: string; url: string } | null> {
   return data.session ? { token: data.session.access_token, url: `${supabaseUrl}/functions/v1/caselaw-key` } : null;
 }
 
+/** The server will not give the key, which is likely true of the whole court: tell the operator which court, not which judgment. */
+function notReady(id: string, status: number) {
+  void reportError(new Error(`Judgment key refused: HTTP ${status}, ${id.split('-')[0]}`));
+  return new JudgmentLockedError('not_ready');
+}
+
 /** The key (base64) for one judgment. Throws JudgmentLockedError with the reason when it cannot be had. */
 export async function caselawKey(id: string): Promise<string> {
   const kept = readKept()[id];
@@ -67,10 +74,10 @@ export async function caselawKey(id: string): Promise<string> {
   }
   if (r.status === 401) throw new JudgmentLockedError('signed_out');
   if (r.status === 429) throw new JudgmentLockedError('limit');
-  if (!r.ok) throw new JudgmentLockedError('not_ready');
+  if (!r.ok) throw notReady(id, r.status);
   const body = (await r.json().catch(() => null)) as { keys?: Record<string, string> } | null;
   const key = body?.keys?.[id];
-  if (!key) throw new JudgmentLockedError('not_ready');
+  if (!key) throw notReady(id, r.status);
   keep(id, key);
   return key;
 }

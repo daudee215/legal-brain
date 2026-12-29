@@ -4,6 +4,7 @@
  */
 import type { Judgment } from '../types';
 import { isLocked, unlockText } from './caselawLock';
+import { listUrl } from './listVersion';
 
 export interface OfficialJudgment extends Judgment {
   /** false when the decision date could not be read and only the year is known */
@@ -36,7 +37,7 @@ export interface OfficialJudgment extends Judgment {
 let sectionCounts: Promise<Record<string, number>> | null = null;
 /** How many judgments cite each section ("crpc-1898:497" → 1,204), from public/caselaw/sections.json. */
 export function loadSectionCounts(): Promise<Record<string, number>> {
-  sectionCounts ??= fetch('/caselaw/sections.json')
+  sectionCounts ??= fetch(listUrl('/caselaw/sections.json'))
     .then((r) => (r.ok ? (r.json() as Promise<Record<string, number>>) : {}))
     .catch(() => {
       sectionCounts = null;
@@ -67,28 +68,44 @@ export type LibraryCourtId = (typeof LIBRARY_COURTS)[number]['id'];
 const PAKISTAN_CASE_LAW_FOLDER = 'pakistancaselaw';
 const PAKISTAN_CASE_LAW_ID = /^pcl-\d+$/;
 
-let indexPromise: Promise<OfficialJudgment[]> | null = null;
+/** The library's list files: one per court, and one for the judgments collected from Pakistan Case Law (of any court). */
+export type CourtList = LibraryCourtId | typeof PAKISTAN_CASE_LAW_FOLDER;
+export const COURT_LISTS: CourtList[] = [PAKISTAN_CASE_LAW_FOLDER, ...LIBRARY_COURTS.map((c) => c.id)];
+export const courtListName = (list: CourtList) => libraryCourt(list)?.name ?? 'Pakistan Case Law';
 
-async function loadCourt(court: string): Promise<OfficialJudgment[]> {
-  const r = await fetch(`/caselaw/${court}/index.json`);
-  if (!r.ok) throw new Error(`${court} index ${r.status}`);
-  return (await r.json()) as OfficialJudgment[];
-}
+const lists = new Map<CourtList, Promise<OfficialJudgment[]>>();
 
-/** Every judgment in the library, newest first (fetched once per page load). */
-export function loadOfficialJudgments(): Promise<OfficialJudgment[]> {
-  if (!indexPromise) {
-    indexPromise = Promise.all([
-      ...LIBRARY_COURTS.map((c) => loadCourt(c.id)),
-      loadCourt(PAKISTAN_CASE_LAW_FOLDER),
-    ])
-      .then((lists) => lists.flat().sort((a, b) => (a.date < b.date ? 1 : -1)))
+/** One court's list, fetched once per page load. A list that failed is asked for again next time. */
+export function loadCourtList(list: CourtList): Promise<OfficialJudgment[]> {
+  let p = lists.get(list);
+  if (!p) {
+    p = fetch(listUrl(`/caselaw/${list}/index.json`))
+      .then((r) => {
+        if (!r.ok) throw new Error(`${list} index ${r.status}`);
+        return r.json() as Promise<OfficialJudgment[]>;
+      })
       .catch((e) => {
-        indexPromise = null; // let the next visit try again
+        lists.delete(list);
         throw e;
       });
+    lists.set(list, p);
   }
-  return indexPromise;
+  return p;
+}
+
+export const newestFirst = (a: Pick<OfficialJudgment, 'date'>, b: Pick<OfficialJudgment, 'date'>) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
+
+let allPromise: Promise<OfficialJudgment[]> | null = null;
+
+/** Every judgment in the library, newest first: all the lists, about 5 MB. A page that needs less asks for one list, or one judgment's row. */
+export function loadOfficialJudgments(): Promise<OfficialJudgment[]> {
+  allPromise ??= Promise.all(COURT_LISTS.map(loadCourtList))
+    .then((all) => all.flat().sort(newestFirst))
+    .catch((e) => {
+      allPromise = null; // let the next visit try again
+      throw e;
+    });
+  return allPromise;
 }
 
 const ID_RE = new RegExp(`^(${LIBRARY_COURTS.map((court) => court.id).join('|')})-[a-z0-9-]+$`);
@@ -96,10 +113,18 @@ const ID_RE = new RegExp(`^(${LIBRARY_COURTS.map((court) => court.id).join('|')}
 export const isOfficialId = (id: string) => ID_RE.test(id) || PAKISTAN_CASE_LAW_ID.test(id);
 export const courtOfId = (id: string) => id.slice(0, id.indexOf('-'));
 export const libraryCourt = (id: string) => LIBRARY_COURTS.find((c) => c.id === id);
+/** The list that holds this judgment, or null when the id is not one of ours. */
+export const listOfId = (id: string): CourtList | null => (PAKISTAN_CASE_LAW_ID.test(id) ? PAKISTAN_CASE_LAW_FOLDER : ID_RE.test(id) ? (courtOfId(id) as LibraryCourtId) : null);
+
+/** One judgment's own row (title, bench, date, citation…), from its own court's list only. */
+export async function loadJudgmentRow(id: string): Promise<OfficialJudgment | undefined> {
+  const list = listOfId(id);
+  return list ? (await loadCourtList(list)).find((j) => j.id === id) : undefined;
+}
 
 export async function loadJudgmentText(id: string): Promise<JudgmentText | null> {
-  if (!isOfficialId(id)) return null;
-  const folder = PAKISTAN_CASE_LAW_ID.test(id) ? PAKISTAN_CASE_LAW_FOLDER : courtOfId(id);
+  const folder = listOfId(id);
+  if (!folder) return null;
   const r = await fetch(`/caselaw/${folder}/${id}.json`);
   if (!r.ok) return null;
   const body = (await r.json()) as unknown;

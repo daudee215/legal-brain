@@ -137,12 +137,10 @@ export async function fetchPhc(date, { court = 'phc', bench = PHC_BENCHES[court]
     timeoutMs: 45_000,
   });
   const html = await res.text();
-  if (!html.includes(`Causelist date: ${date}`) && !parseResultPage(html).length) {
-    log(court, `no list published for ${date} yet`);
-    return null;
-  }
   const pdfs = parseResultPage(html);
   if (!pdfs.length) {
+    // The court's own words when there is none: "There is no causelist uploaded for the selected date".
+    if (!/no\s+cause\s*list\s+uploaded/i.test(html)) throw new Error('no list link on the page, and it does not say there is none (has it changed?)');
     log(court, `no list published for ${date} yet`);
     return null;
   }
@@ -155,5 +153,6 @@ export async function fetchPhc(date, { court = 'phc', bench = PHC_BENCHES[court]
     log(court, `${url.split('/').pop()}: ${pages.length} pages, ${found.length} entries`);
     entries.push(...found);
   }
-  return entries.length ? { source: pdfs[0], entries } : null;
+  if (!entries.length) throw new Error('a list is published, but no case in it could be read');
+  return { source: pdfs[0], entries };
 }

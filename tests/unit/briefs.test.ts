@@ -174,6 +174,11 @@ describe('month logic', () => {
     expect(decidedOn(db.cases[0])).toBeUndefined();
   });
 
+  it('does not count a case as filed in the month it was typed in, when its filing date was not given', () => {
+    const cases = db.cases.map((c) => (c.caseNo === 'No e' ? { ...c, filedOnUnknown: true } : c));
+    expect(practiceStats({ ...db, cases }, '2026-11', false).filed.map((r) => r.caseNo)).toEqual(['No a', 'No d']);
+  });
+
   it('counts what is pending now by category and court', () => {
     const s = practiceStats(db, '2026-11', false);
     expect(s.pendingTotal).toBe(3); // a, b, e

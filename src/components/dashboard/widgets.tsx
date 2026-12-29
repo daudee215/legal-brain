@@ -18,7 +18,9 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { formatDate, formatClock, greeting, todayKey, weekday } from '../../lib/dates';
+import { overdueCases } from '../../lib/clashes';
+import { formatDate, formatClock, greeting, pktDateKey, todayKey, weekdayIn } from '../../lib/dates';
+import { pkr } from '../../lib/money';
 import type { FeeRow, HearingRow } from '../../lib/repo';
 import type { ActivityItem, Case, CaseCategory, CaseStats, Court } from '../../types';
 import { useLang } from '../../lib/i18n';
@@ -28,10 +30,22 @@ import { Card, CardTitle, EmptyState, StatusBadge, btn } from '../ui';
 import { LockBadge } from '../ui/Privacy';
 import { BarList, Ring, Sparkline } from './charts';
 
-export const pkr = (n: number) => `Rs ${n.toLocaleString('en-PK')}`;
+export { pkr };
 export const pkrShort = (n: number) => (n >= 100000 ? `Rs ${(n / 100000).toFixed(n >= 1000000 ? 1 : 2).replace(/\.?0+$/, '')} lakh` : pkr(n));
 
-/** Live "in 2h 15m" label for the next hearing; falls back to the day count for later dates. */
+/**
+ * The hearing to show as "Next up", from cases in date order: the next one today by the clock, then one of today's still
+ * without an outcome (courts call cases all day, so a passed time does not mean it is over), then the next day's.
+ */
+export function pickNextUp(cases: Case[], now: number = Date.now()): Case | undefined {
+  const today = todayKey(new Date(now));
+  const isToday = (c: Case) => pktDateKey(c.nextHearing!) === today;
+  const ahead = cases.find((c) => Date.parse(c.nextHearing!) >= now);
+  if (ahead && isToday(ahead)) return ahead;
+  return cases.find((c) => isToday(c) && !c.hearings.some((h) => pktDateKey(h.date) === today)) ?? ahead;
+}
+
+/** Live "in 2h 15m" label for a hearing today; "Tomorrow" or the number of calendar days for a later one. */
 function Countdown({ iso }: { iso: string }) {
   const { t: tr } = useLang();
   const [now, setNow] = useState<number | null>(null);
@@ -47,8 +61,8 @@ function Countdown({ iso }: { iso: string }) {
   if (ms < 0) return null;
   else {
     const mins = Math.round(ms / 60000);
-    const days = Math.floor(mins / 1440);
-    label = days >= 1 ? (days === 1 ? tr('dash.inDay') : tr('dash.inDays', { n: days })) : mins >= 60 ? tr('dash.inHM', { h: Math.floor(mins / 60), m: mins % 60 }) : tr('dash.inMin', { n: mins });
+    const days = Math.round((Date.parse(pktDateKey(iso)) - Date.parse(todayKey(new Date(now)))) / 86_400_000);
+    label = days >= 1 ? (days === 1 ? tr('dash.tomorrow') : tr('dash.inDays', { n: days })) : mins >= 60 ? tr('dash.inHM', { h: Math.floor(mins / 60), m: mins % 60 }) : tr('dash.inMin', { n: mins });
   }
   return <p className="mt-3 inline-flex rounded-full bg-bronze/25 px-2.5 py-1 text-[11px] font-semibold tabular-nums text-bronze-soft">{label}</p>;
 }
@@ -64,7 +78,7 @@ export function WelcomeHero({
   weekCount: number;
   next?: { case: Case; court?: Court };
 }) {
-  const { t: tr, dir } = useLang();
+  const { t: tr, dir, lang } = useLang();
   const first = name.split(' ')[0];
   const t = todayKey();
   const todayText = todayCount === 0 ? tr('dash.todayNone') : todayCount === 1 ? tr('dash.todayOne') : tr('dash.todayMany', { n: todayCount });
@@ -83,7 +97,7 @@ export function WelcomeHero({
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_auto] lg:items-end">
         <div>
           <p className="text-xs uppercase tracking-[0.2em] text-bronze-soft">
-            {weekday(t)} · {formatDate(t)}
+            {weekdayIn(t, lang)} · {formatDate(t)}
           </p>
           <motion.h1
             initial={{ opacity: 0, y: 12 }}
@@ -165,7 +179,7 @@ export function KpiTile({
     <>
       <div className="flex items-center justify-between">
         <span className="text-xs font-medium uppercase tracking-wide text-ink-soft">{label}</span>
-        <span className="chip-bronze grid h-8 w-8 place-items-center rounded-lg text-bronze transition group-hover:bg-bronze group-hover:text-ivory">
+        <span className="chip-bronze grid h-8 w-8 place-items-center rounded-lg text-bronze transition group-hover:bg-bronze group-hover:text-ivory dark:group-hover:text-paper">
           <Icon className="h-4 w-4" aria-hidden />
         </span>
       </div>
@@ -220,14 +234,16 @@ export function TodayHearings({ rows }: { rows: HearingRow[] }) {
                   {c.caseNo} · {c.stage}
                   {entry ? ` · Ct ${entry.courtRoom}, Sr. ${entry.srNo}` : ''}
                 </p>
-                <a
-                  href={court.statusUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-1 inline-flex items-center gap-1 text-xs text-bronze opacity-80 hover:underline group-hover:opacity-100"
-                >
-                  {tr('dash.checkCourt')} <ExternalLink className="h-3 w-3" />
-                </a>
+                {court.statusUrl && (
+                  <a
+                    href={court.statusUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-1 inline-flex items-center gap-1 text-xs text-bronze opacity-80 hover:underline group-hover:opacity-100"
+                  >
+                    {tr('dash.checkCourt')} <ExternalLink className="h-3 w-3" />
+                  </a>
+                )}
               </div>
             </motion.li>
           ))}
@@ -372,7 +388,7 @@ export function FeesCard({ agreed, received, outstanding, rows, onHide }: { agre
         }
       >{tr('dash.fees')}</CardTitle>
       <div className="flex items-center gap-5">
-        <Ring value={received / agreed} label={tr('dash.collected')} />
+        <Ring value={(agreed - outstanding) / agreed} label={tr('dash.collected')} />
         <dl className="min-w-0 space-y-2 text-sm">
           <div>
             <dt className="text-xs text-ink-soft">{tr('dash.received')}</dt>
@@ -446,12 +462,14 @@ export function ActivityFeed({ items }: { items: ActivityItem[] }) {
   );
 }
 
-/** Matters that need a decision: judgments reserved, and live cases with no next date fixed. */
+/** Matters that need a decision: dates that passed with no outcome, judgments reserved, and live cases with no next date. */
 export function AttentionCard({ cases }: { cases: Case[] }) {
   const { t: tr } = useLang();
-  const reserved = cases.filter((c) => c.status === 'reserved');
+  const overdue = overdueCases(cases, todayKey());
+  const reserved = cases.filter((c) => c.status === 'reserved' && !overdue.includes(c));
   const noDate = cases.filter((c) => !c.nextHearing && (c.status === 'pending' || c.status === 'adjourned'));
   const items = [
+    ...overdue.map((c) => ({ c, icon: AlertTriangle, why: pktDateKey(c.nextHearing!) ? tr('dash.overdueWhy', { date: formatDate(c.nextHearing!) }) : tr('today.badDate') })),
     ...reserved.map((c) => ({ c, icon: Hourglass, why: tr('dash.reservedWhy') })),
     ...noDate.map((c) => ({ c, icon: AlertTriangle, why: tr('dash.noDateWhy') })),
   ];

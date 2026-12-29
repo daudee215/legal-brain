@@ -1,4 +1,5 @@
--- Wakeel Pro: hardening, part 2 (December 2026). Run after hardening-2026-12.sql. Safe to re-run.
+-- Wakeel Pro: hardening, part 2 (December 2026). Run after hardening-2026-12.sql. Safe to run again until
+-- stage1-2026-12.sql, which replaces send_my_digest, has been run.
 --
 -- 1. Table rights: signed-in people reach data only through the row rules, never by emptying or altering tables.
 -- 2. Invites: the server picks the code and caps how long an invite lasts.
@@ -8,6 +9,14 @@
 -- 5. "Email me today's digest" at most 3 times a day.
 -- 6. AI credits: a chamber's plan counts once it is paid, or in its first 30 days (the trial); otherwise the
 --    standard allowance.
+
+-- All or nothing, and never over a newer version: stop if later files have already replaced parts of this one.
+begin;
+do $$ begin
+  if to_regprocedure('public.payment_ref_key(text)') is not null then
+    raise exception 'Not run: later files have replaced parts of this one, and running it again would undo them. To change something, put the new version in a new file and run that.';
+  end if;
+end $$;
 
 -- 1 ---------------------------------------------------------------------------------------------------------------
 do $$ declare t record; begin
@@ -113,3 +122,5 @@ $$;
 --   select not has_table_privilege('authenticated', 'public.chamber_data', 'TRUNCATE');
 --   select count(*) = 1 from pg_trigger where tgname = 'invites_defaults';
 --   select count(*) = 1 from pg_trigger where tgname = 'members_keep_senior';
+
+commit;

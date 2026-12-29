@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { benchFromText, cleanName, makeRoster, misreadCost, splitNames } from '../../scripts/lib/judges.mjs';
 import { fillJudges } from '../../scripts/fill-judges.mjs';
+import { judgesOf } from '../../scripts/high-court-import.mjs';
 
 const rows = (name: string, count: number, from: number, to = from) =>
   Array.from({ length: count }, (_, i) => ({ id: `${name}-${i}`, date: `${from + (i % (to - from + 1))}-01-01`, judges: [name] }));
@@ -18,6 +19,24 @@ const index = [
 ];
 
 describe('judges’ names', () => {
+  it('takes a name after "Justice" in the text only as far as it is capitalised', () => {
+    // lhc-20113881, lhc-20114141, lhc-20269738, phc-6112640801783300034
+    expect(judgesOf('The Hon’ble Chief Justice while dismissing the writ petition has observed as under', true)).toEqual([]);
+    expect(judgesOf('the system of administration of justice was to help and not to thwart', true)).toEqual([]);
+    expect(judgesOf('placed before the Hon’ble Chief Justice as well.', true)).toEqual([]);
+    expect(judgesOf('Mr. Justice Ijaz Anwar when informed that one of the accused', true)).toEqual(['Justice Ijaz Anwar']);
+    expect(judgesOf('Mr. Justice Khurshid lqbal, Mr. Justice Salah ud Din, JUSTICE SYED ARSHAD ALI', true)).toEqual(['Justice Khurshid lqbal', 'Justice Salah ud Din', 'Justice Syed Arshad Ali']);
+    // The court's own bench field is trusted as it is.
+    expect(judgesOf('justice ijaz anwar')).toEqual(['Justice ijaz anwar']);
+  });
+
+  it('leaves out phrases that are no one’s name, and keeps a judge the court has few judgments from', () => {
+    const names = ['Justice Affairs', 'Justice Officio', 'Justice Sharif Scheme', 'Justice Aluminum', 'Justice The State', 'Justice Was To Help', 'Justice Of This', 'Justice As Well', 'Justice While'];
+    const { next } = fillJudges([...index, ...names.map((name, i) => ({ id: `x-${i}`, date: '2022-01-01', judges: [name, 'Justice Wiqar Ahmad'] })), { id: 'new', date: '2026-01-01', judges: ['Justice Musarrat Hilali'] }], () => []);
+    expect(next.filter((row: { id: string }) => row.id.startsWith('x-')).map((row: { judges: string[] }) => row.judges)).toEqual(names.map(() => ['Justice Wiqar Ahmad']));
+    expect(next.at(-1)!.judges).toEqual(['Justice Musarrat Hilali']);
+  });
+
   it('cleans what a bench line leaves around a name', () => {
     expect(cleanName('Justice Ijaz Anwar and')).toBe('Justice Ijaz Anwar');
     expect(cleanName('Justice Mushir Alam, Chairman')).toBe('Justice Mushir Alam');

@@ -1,7 +1,7 @@
 'use client';
 
 import { Lock, X } from 'lucide-react';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   AUTO_LOCK_CHOICES,
@@ -18,6 +18,7 @@ import {
   verifyPin,
 } from '../../lib/appLock';
 import { useLang } from '../../lib/i18n';
+import { DialogFocus } from '../outcome/useDialogFocus';
 import { btn, inputCls } from '../ui';
 import { useToast } from '../ui/Toast';
 
@@ -61,6 +62,7 @@ export function AppLockSettings({ open, onClose }: { open: boolean; onClose: () 
   const [pin2, setPin2] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const autoId = useId();
 
@@ -84,13 +86,6 @@ export function AppLockSettings({ open, onClose }: { open: boolean; onClose: () 
     window.addEventListener(LOCK_CHANGE_EVENT, refresh);
     return () => window.removeEventListener(LOCK_CHANGE_EVENT, refresh);
   }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    document.addEventListener('keydown', esc);
-    return () => document.removeEventListener('keydown', esc);
-  }, [open, onClose]);
 
   const checkCurrent = async (): Promise<boolean> => {
     const r = await verifyPin(current);
@@ -266,7 +261,8 @@ export function AppLockSettings({ open, onClose }: { open: boolean; onClose: () 
         typeof document !== 'undefined' &&
         createPortal(
           <div className="fixed inset-0 z-[60] flex items-end justify-center overflow-y-auto bg-night/50 p-4 sm:items-center" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-            <div role="dialog" aria-modal="true" aria-labelledby={titleId} className="w-full max-w-md rounded-2xl border border-line bg-paper p-6 text-ink shadow-2xl">
+            <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} className="w-full max-w-md rounded-2xl border border-line bg-paper p-6 text-ink shadow-2xl outline-none">
+              <DialogFocus box={box} onClose={onClose} />
               <div className="flex items-start justify-between gap-3">
                 <h2 id={titleId} className="flex items-center gap-2 font-serif text-xl font-semibold">
                   <Lock className="h-5 w-5 text-bronze" aria-hidden /> {t('lock.settingsTitle')}

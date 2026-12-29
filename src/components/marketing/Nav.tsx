@@ -3,8 +3,9 @@
 import { AnimatePresence, motion, useMotionValueEvent, useScroll } from 'framer-motion';
 import { Menu, X } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { DialogFocus } from '../outcome/useDialogFocus';
 import { Logo } from '../shell/Logo';
 
 const LINKS = [
@@ -19,18 +20,16 @@ export function MarketingNav() {
   const { scrollY } = useScroll();
   const [solid, setSolid] = useState(false);
   const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
   useMotionValueEvent(scrollY, 'change', (v) => setSolid(v > 24));
 
-  // While the menu is open: the page behind it does not scroll, and Escape closes it.
+  // While the menu is open the page behind it does not scroll.
   useEffect(() => {
     if (!open) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    window.addEventListener('keydown', onKey);
     return () => {
       document.body.style.overflow = prev;
-      window.removeEventListener('keydown', onKey);
     };
   }, [open]);
 
@@ -40,14 +39,17 @@ export function MarketingNav() {
     <AnimatePresence>
       {open && (
         <motion.div
+          ref={box}
+          tabIndex={-1}
           role="dialog"
           aria-modal="true"
           aria-label="Site menu"
-          className="fixed inset-0 z-[60] overflow-y-auto bg-night px-6 py-6 text-ivory md:hidden"
+          className="fixed inset-0 z-[60] overflow-y-auto outline-none bg-night px-6 py-6 text-ivory md:hidden"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
         >
+          <DialogFocus box={box} onClose={() => setOpen(false)} />
           <div className="flex items-center justify-between">
             <Logo light />
             <button onClick={() => setOpen(false)} aria-label="Close site menu" className="rounded-md p-2 hover:bg-white/10" autoFocus>

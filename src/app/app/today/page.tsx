@@ -3,7 +3,8 @@
 import { motion } from 'framer-motion';
 import { AlertTriangle, CalendarClock, CheckCircle2, ClipboardCheck, ExternalLink, MessageCircle, Printer, Siren, UserPlus } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { DeadlinesDueCard } from '../../../components/dashboard/DeadlinesDue';
 import { AutoCauseListAlert } from '../../../components/causelist/AutoCauseListPanel';
 import { useAutoCauseLists } from '../../../components/causelist/useAutoCauseLists';
 import { OutcomeDialog } from '../../../components/outcome/OutcomeDialog';
@@ -18,12 +19,14 @@ import { LockBadge, ScheduleToggle, useSchedule } from '../../../components/ui/P
 import { useToast } from '../../../components/ui/Toast';
 import { assignCover, findClashes, overdueCases } from '../../../lib/clashes';
 import { addDays, formatDate, formatClock, formatTime, greeting, pktDateKey, pktHour, todayKey, weekday } from '../../../lib/dates';
+import { recordedOn } from '../../../lib/nextHearing';
 import { nextCourtDay, remindersFor } from '../../../lib/reminders';
 import { can } from '../../../lib/permissions';
 import { scheduleDb } from '../../../lib/privateSplit';
 import { hearingsOn, listCases, listClients, listCourts, listMembers, type HearingRow } from '../../../lib/repo';
 import { getDb } from '../../../lib/store';
 import { useData } from '../../../lib/useData';
+import { useToday } from '../../../lib/useToday';
 import { useLang } from '../../../lib/i18n';
 import { briefingMessage, waLink } from '../../../lib/whatsapp';
 import type { Case, Client, Court, Member } from '../../../types';
@@ -42,7 +45,7 @@ const dayIndex = (key: string) => new Date(`${key}T00:00:00Z`).getUTCDay();
 function HearingCard({ row, i, canEdit, onRecord, members }: { row: HearingRow; i: number; canEdit: boolean; onRecord: () => void; members: Member[] }) {
   const { t } = useLang();
   const { case: c, court, entry } = row;
-  const done = c.hearings.some((h) => pktDateKey(h.date) === todayKey());
+  const done = recordedOn(c, todayKey());
   const people = members.filter((m) => c.assignedTo.includes(m.id));
   return (
     <motion.li
@@ -73,9 +76,11 @@ function HearingCard({ row, i, canEdit, onRecord, members }: { row: HearingRow; 
           {people.map((m) => (
             <Badge key={m.id}>{m.name}</Badge>
           ))}
-          <a href={court.statusUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs text-bronze hover:underline">
-            {t('today.courtSite')} <ExternalLink className="h-3 w-3" />
-          </a>
+          {court.statusUrl && (
+            <a href={court.statusUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs text-bronze hover:underline">
+              {t('today.courtSite')} <ExternalLink className="h-3 w-3" />
+            </a>
+          )}
         </div>
       </div>
       {done ? (
@@ -99,6 +104,7 @@ export default function TodayPage() {
   const auto = useAutoCauseLists();
   const schedule = useSchedule();
   const { t: tr } = useLang();
+  const day = useToday();
 
   const data = useData(async () => {
     const t = todayKey();
@@ -115,18 +121,36 @@ export default function TodayPage() {
       listMembers(),
     ]);
     return { t, today, tomorrow, remindDay, reminders: remindersFor(remindDay, remindRows, clients), cases, courts, clients, members };
-  }, [schedule.available, schedule.view, member.id]);
+  }, [schedule.available, schedule.view, member.id, day]);
+
+  // Opened from a "client reminders" link: the card is not there yet when the browser looks for it, so go to it once.
+  const hasReminders = !!data?.reminders.length;
+  const jumped = useRef(false);
+  useEffect(() => {
+    if (!hasReminders || jumped.current) return;
+    jumped.current = true;
+    if (window.location.hash === '#reminders') document.getElementById('reminders')?.scrollIntoView();
+  }, [hasReminders]);
 
   if (!data) return <Loading label={tr('today.loading')} />;
   const { t, today, tomorrow, remindDay, reminders, cases, courts, clients, members } = data;
   const canRemind = can(role, 'diary.write');
   // From noon the evening job comes first; in the morning, today's hearings do.
   const remindFirst = pktHour() >= 12;
-  const remindCard = <ClientReminders dayKey={remindDay} rows={reminders} canSend={canRemind} />;
-  const clashes = findClashes(cases, courts, t);
-  const overdue = overdueCases(cases, t);
-  const pendingToday = today.filter((r) => !r.case.hearings.some((h) => pktDateKey(h.date) === t)).length;
+  // A case the court's newer list no longer has: its client is not told the room and serial number of the earlier one.
+  const off = new Set((auto.analysis?.dropped ?? []).filter((d) => d.date === remindDay).map((d) => d.caseId));
+  const remindList = reminders.map((r) => (off.has(r.case.id) ? { ...r, courtRoom: undefined, srNo: undefined } : r));
+  const remindCard = <ClientReminders dayKey={remindDay} rows={remindList} canSend={canRemind} />;
   const advocates = members.filter((m) => m.role !== 'clerk');
+  // Two lawyers with a case each is no clash. One lawyer down for both stays on the page, calmly, once another can go.
+  // Clerks and people who have left are not counted: they cannot appear.
+  const appearing = cases.map((c) => ({ ...c, assignedTo: c.assignedTo.filter((id) => advocates.some((m) => m.id === id)) }));
+  const clashes = findClashes(appearing, courts, t)
+    .filter((g) => !g.covered || g.doubleBooked.length > 0)
+    .map((g) => ({ ...g, cases: g.cases.map((c) => cases.find((x) => x.id === c.id)!) }));
+  const uncovered = clashes.filter((g) => !g.covered).length;
+  const overdue = overdueCases(cases, t);
+  const pendingToday = today.filter((r) => !recordedOn(r.case, t)).length;
   const name = (id: string) => members.find((m) => m.id === id)?.name ?? id;
   const courtOf = (c: Case): Court | undefined => courts.find((x) => x.id === c.courtId);
   const clientOf = (c: Case): Client | undefined => clients.find((x) => x.id === c.clientId);
@@ -169,7 +193,7 @@ export default function TodayPage() {
             </motion.h1>
             <p className="mt-2 text-ivory/75">
               {summary}
-              {clashes.length > 0 && (clashes.length === 1 ? tr('today.clash1') : tr('today.clashN', { n: clashes.length }))}
+              {uncovered > 0 && (uncovered === 1 ? tr('today.clash1') : tr('today.clashN', { n: uncovered }))}
               {overdue.length > 0 && (overdue.length === 1 ? tr('today.overdue1') : tr('today.overdueN', { n: overdue.length }))}
             </p>
           </div>
@@ -204,18 +228,18 @@ export default function TodayPage() {
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.05 * gi, ease: EASE }}
-          className="rounded-2xl border border-danger/40 bg-danger/5 p-5"
-          role="alert"
+          className={`rounded-2xl border p-5 ${g.covered ? 'border-line bg-paper' : 'border-danger/40 bg-danger/5'}`}
+          role={g.covered ? undefined : 'alert'}
         >
           <div className="flex items-start gap-3">
-            <Siren className="mt-0.5 h-5 w-5 shrink-0 text-danger" />
+            {g.covered ? <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-ok" aria-hidden /> : <Siren className="mt-0.5 h-5 w-5 shrink-0 text-danger" />}
             <div className="min-w-0 flex-1">
-              <p className="font-semibold text-danger">
-                {tr(g.reason === 'city' ? 'today.clashCity' : 'today.clashTime', { n: g.cases.length })}
+              <p className={`font-semibold ${g.covered ? '' : 'text-danger'}`}>
+                {tr(g.covered ? 'today.covered' : g.reason === 'city' ? 'today.clashCity' : 'today.clashTime', { n: g.cases.length })}
               </p>
               <p className="text-sm text-ink-soft">
                 {g.doubleBooked.length > 0 ? tr('today.cannotBoth', { names: g.doubleBooked.map(name).join(', ') }) : ''}
-                {tr('today.sendCover')}
+                {tr(g.covered ? 'today.coveredBody' : 'today.sendCover')}
               </p>
               <ul className="mt-3 space-y-2">
                 {g.cases.map((c) => {
@@ -230,7 +254,12 @@ export default function TodayPage() {
                         {c.title}
                         <span className="block text-xs font-normal text-ink-soft">{c.assignedTo.map(name).join(', ') || tr('today.nobody')}</span>
                       </Link>
+                      <LockBadge item={c} />
+                      {/* A colleague never sees a private case, so nobody can be sent until it is shared. */}
+                      {canEdit && !g.covered && c.private && free.length > 0 && <span className="text-xs text-ink-soft">{tr('today.shareFirst')}</span>}
                       {canEdit &&
+                        !g.covered &&
+                        !c.private &&
                         free.map((m) => (
                           <button
                             key={m.id}
@@ -252,6 +281,8 @@ export default function TodayPage() {
         </motion.div>
       ))}
 
+      <DeadlinesDueCard />
+
       {overdue.length > 0 && (
         <Card className="border-danger/40">
           <CardTitle action={<Badge tone="danger">{overdue.length}</Badge>}>
@@ -262,7 +293,8 @@ export default function TodayPage() {
           <p className="-mt-2 mb-4 text-sm text-ink-soft">{tr('today.overdueBody')}</p>
           <ul className="divide-y divide-line">
             {overdue.map((c) => {
-              const d = daysAgo(pktDateKey(c.nextHearing!), t);
+              const was = pktDateKey(c.nextHearing!);
+              const d = daysAgo(was, t);
               return (
                 <li key={c.id} className="flex flex-wrap items-center gap-3 py-3">
                   <div className="min-w-0 flex-1">
@@ -273,7 +305,7 @@ export default function TodayPage() {
                       {c.caseNo} · {courtOf(c)?.shortName} · {tr('today.listed', { date: formatDate(c.nextHearing!) })}
                     </p>
                   </div>
-                  <span className="text-xs font-semibold text-danger">{d === 1 ? tr('today.yesterday') : tr('today.daysAgo', { n: d })}</span>
+                  <span className="text-xs font-semibold text-danger">{!was ? tr('today.badDate') : d === 1 ? tr('today.yesterday') : tr('today.daysAgo', { n: d })}</span>
                   {canEdit && (
                     <button onClick={() => setRecording(c.id)} className={`${btn.primary} px-3 py-1.5 text-xs`}>
                       <ClipboardCheck className="h-4 w-4" /> {tr('today.recordOutcome')}

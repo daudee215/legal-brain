@@ -40,6 +40,7 @@ export const DOCS = {
   },
   'docs.hintLocal': { en: 'Files are kept on this device.', ur: 'فائلیں اس ڈیوائس پر رکھی جاتی ہیں۔' },
   'docs.hintPdf': { en: 'PDFs with text become searchable.', ur: 'متن والی PDF قابلِ تلاش ہو جاتی ہیں۔' },
+  'docs.showing': { en: 'Showing {n} of {total} files', ur: '{total} میں سے {n} فائلیں' },
   'docs.emptyFolder': { en: 'This folder is empty', ur: 'یہ فولڈر خالی ہے' },
   'docs.colName': { en: 'Name', ur: 'نام' },
   'docs.colCase': { en: 'Case', ur: 'مقدمہ' },
@@ -71,4 +72,57 @@ export const DOCS = {
     ur: '{what} اس ڈیوائس پر محفوظ · {pending} ابھی اپ لوڈ نہیں ہوئیں — آن لائن ہوتے ہی دوبارہ کوشش ہوگی',
   },
   'docs.toastShared': { en: '{what} shared with your chamber{searchable}', ur: '{what} آپ کے چیمبر کے ساتھ شیئر ہو گئی{searchable}' },
+  'docs.toastPrivate': {
+    en: '{what} saved{searchable}. This case is private, so only you can see its files.',
+    ur: '{what} محفوظ{searchable}۔ یہ مقدمہ نجی ہے، اس لیے اس کی فائلیں صرف آپ دیکھ سکتے ہیں۔',
+  },
+  // A file on its way to the chamber (components/docs/DocFiles.tsx)
+  'docs.up.uploading': { en: 'Uploading {n}%', ur: 'اپ لوڈ ہو رہی ہے {n}%' },
+  'docs.up.pending': { en: 'Not yet uploaded — will retry', ur: 'ابھی اپ لوڈ نہیں ہوئی — دوبارہ کوشش ہوگی' },
+  'docs.up.lastTry': { en: 'Last try: {msg}', ur: 'پچھلی کوشش: {msg}' },
+  'docs.up.refused': { en: 'Not uploaded', ur: 'اپ لوڈ نہیں ہوئی' },
+  'docs.up.again': { en: 'Try again', ur: 'دوبارہ کوشش کریں' },
+  'docs.up.elsewhere': { en: 'Not uploaded yet', ur: 'ابھی اپ لوڈ نہیں ہوئی' },
+  'docs.up.elsewhereHint': {
+    en: 'The member who added this file has not been online since — it will appear when their device uploads it.',
+    ur: 'جس رکن نے یہ فائل شامل کی وہ اس کے بعد آن لائن نہیں ہوئے — جب ان کی ڈیوائس اسے اپ لوڈ کرے گی تو یہ یہاں آ جائے گی۔',
+  },
+  'docs.up.notYet': { en: 'This file has not been uploaded to the chamber yet', ur: 'یہ فائل ابھی چیمبر میں اپ لوڈ نہیں ہوئی' },
+  'docs.up.notHere': { en: 'This file is not on this device', ur: 'یہ فائل اس ڈیوائس پر نہیں ہے' },
+  'docs.up.failed': { en: 'Could not get this file', ur: 'یہ فائل نہیں مل سکی' },
+  // What went wrong with a file (lib/cloud/storage.ts)
+  'docs.err.offline': { en: 'No internet connection', ur: 'انٹرنیٹ کنکشن نہیں ہے' },
+  'docs.err.offlineOpen': {
+    en: 'No internet connection — this file is not on this device yet. Try again when you are online.',
+    ur: 'انٹرنیٹ کنکشن نہیں ہے — یہ فائل ابھی اس ڈیوائس پر نہیں آئی۔ آن لائن ہو کر دوبارہ کوشش کریں۔',
+  },
+  'docs.err.login': { en: 'Please log in again.', ur: 'براہِ کرم دوبارہ لاگ اِن کریں۔' },
+  'docs.err.tooBig': {
+    en: 'This file is larger than the 25 MB the chamber storage accepts. It is on this device only.',
+    ur: 'یہ فائل 25 MB سے بڑی ہے، اس لیے چیمبر میں اپ لوڈ نہیں ہو سکتی۔ یہ صرف اسی ڈیوائس پر ہے۔',
+  },
+  'docs.err.over': {
+    en: '“{name}” is {size} — shared chamber files can be up to 25 MB each. Compress or split the PDF (or scan at a lower resolution) and upload it again.',
+    ur: '“{name}” کا سائز {size} ہے — چیمبر کی ہر فائل زیادہ سے زیادہ 25 MB ہو سکتی ہے۔ PDF کو چھوٹا کریں یا حصوں میں بانٹیں (یا کم ریزولوشن پر سکین کریں) اور دوبارہ اپ لوڈ کریں۔',
+  },
+  'docs.err.gone': { en: 'This file is no longer on the chamber server.', ur: 'یہ فائل اب چیمبر کے سرور پر نہیں ہے۔' },
+  'docs.err.full': { en: 'The online file storage is full. Tell your senior.', ur: 'آن لائن فائلوں کی جگہ بھر گئی ہے۔ اپنے سینئر کو بتائیں۔' },
+  'docs.err.denied': { en: 'You do not have access to this file.', ur: 'آپ کو اس فائل تک رسائی نہیں ہے۔' },
+  'docs.err.noUpload': { en: 'You are not allowed to upload files in this chamber. Ask a senior.', ur: 'آپ کو اس چیمبر میں فائلیں اپ لوڈ کرنے کی اجازت نہیں۔ سینئر سے کہیں۔' },
+  // Searching files that are not on this device yet
+  'docs.find.reading': { en: 'Reading file {n} of {total} that this device has not read before…', ur: 'اس ڈیوائس کے لیے نئی فائلیں پڑھی جا رہی ہیں: {n} از {total}…' },
+  'docs.find.ask': {
+    en: '{n} files are not on this device yet, so they were not searched (about {size} to download).',
+    ur: '{n} فائلیں ابھی اس ڈیوائس پر نہیں ہیں، اس لیے ان میں تلاش نہیں ہوئی (تقریباً {size} ڈاؤن لوڈ ہوگا)۔',
+  },
+  'docs.find.readAll': { en: 'Search them too', ur: 'ان میں بھی تلاش کریں' },
+  'docs.pb.protected': {
+    en: '“{name}” is a protected PDF and would come out blank. Open it, print it to a new PDF, and add that.',
+    ur: '“{name}” لاک شدہ PDF ہے اور پیپر بک میں خالی چھپے گی۔ اسے کھول کر نئی PDF میں پرنٹ کریں اور وہ شامل کریں۔',
+  },
+  'docs.pb.repeated': { en: 'More than one annexure is marked {marks}. Change one before you file the book.', ur: 'ایک سے زیادہ ضمیموں پر {marks} کا نشان ہے۔ بک دائر کرنے سے پہلے ایک بدل دیں۔' },
+  'docs.pb.pending': {
+    en: 'Saved on this device, not yet uploaded. Your chamber can open it once it uploads; the app will retry when online.',
+    ur: 'اس ڈیوائس پر محفوظ ہو گئی، ابھی اپ لوڈ نہیں ہوئی۔ اپ لوڈ ہونے پر چیمبر اسے کھول سکے گا؛ آن لائن ہوتے ہی ایپ دوبارہ کوشش کرے گی۔',
+  },
 } satisfies Record<string, Entry>;

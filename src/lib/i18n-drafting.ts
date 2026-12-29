@@ -14,7 +14,7 @@ export const DRAFTING = {
   'draft.src.alsoPublished': { en: 'Published', ur: 'شائع شدہ' },
   'draft.restsOn': { en: 'Rests on:', ur: 'قانونی بنیاد:' },
   'draft.search': { en: 'Search templates', ur: 'ٹیمپلیٹس تلاش کریں' },
-  'draft.searchHint': { en: 'Search, e.g. bail, khula, 12(2), execution', ur: 'انگریزی میں تلاش کریں، مثلاً bail، khula، 12(2)' },
+  'draft.searchHint': { en: 'Search, e.g. bail, khula, 12(2), execution', ur: 'تلاش کریں، مثلاً ضمانت، خلع، 12(2)' },
   'draft.area': { en: 'Area of law', ur: 'قانون کا شعبہ' },
   'draft.allAreas': { en: 'All areas', ur: 'تمام شعبے' },
   'draft.shown': { en: '{n} of {total} templates', ur: '{total} میں سے {n} ٹیمپلیٹس' },
@@ -108,6 +108,22 @@ export const DRAFTING = {
   'draft.startOver': { en: 'Use a different draft', ur: 'کوئی اور ڈرافٹ لیں' },
   'draft.cancel': { en: 'Cancel', ur: 'منسوخ' },
   'draft.notFound': { en: 'Template not found', ur: 'ٹیمپلیٹ نہیں ملا' },
+  'draft.pdfLost': { en: 'PDF downloaded, but these characters print as “?”: {chars}. Replace them in the draft and download it again.', ur: 'PDF ڈاؤن لوڈ ہو گئی، مگر یہ حروف “?” چھپیں گے: {chars}۔ ڈرافٹ میں انہیں بدل کر دوبارہ ڈاؤن لوڈ کریں۔' },
+  // Typing kept on this device
+  'draft.kept': { en: 'Kept on this device as you type.', ur: 'آپ جو لکھتے ہیں وہ اسی ڈیوائس پر محفوظ رہتا ہے۔' },
+  'draft.keptCloud': { en: 'Kept on this device as you type, until you sign out.', ur: 'آپ جو لکھتے ہیں وہ لاگ آؤٹ کرنے تک اسی ڈیوائس پر محفوظ رہتا ہے۔' },
+  'draft.restored': {
+    en: 'Your unfinished draft of {date} is back. Check that it is for the right client, or clear it.',
+    ur: '{date} کا آپ کا نامکمل ڈرافٹ واپس آ گیا ہے۔ دیکھ لیں کہ یہ درست موکل کا ہے، ورنہ اسے صاف کر دیں۔',
+  },
+  'draft.restoredTemplate': { en: 'Your unsaved work of {date} is back.', ur: '{date} کا آپ کا غیر محفوظ کام واپس آ گیا ہے۔' },
+  'draft.notKept': {
+    en: 'This device has no room to keep what you type. Finish and save or download it before you leave this page.',
+    ur: 'اس ڈیوائس پر جگہ نہیں، اس لیے آپ کا لکھا ہوا محفوظ نہیں ہو رہا۔ یہ صفحہ چھوڑنے سے پہلے اسے مکمل کر کے محفوظ یا ڈاؤن لوڈ کر لیں۔',
+  },
+  'draft.clear': { en: 'Clear and start again', ur: 'صاف کر کے نئے سرے سے شروع کریں' },
+  'draft.clearQ': { en: 'Clear what you typed here?', ur: 'جو یہاں لکھا ہے اسے صاف کر دیں؟' },
+  'draft.clearBody': { en: 'This cannot be undone.', ur: 'یہ واپس نہیں ہو سکے گا۔' },
   'draft.builtinReadOnly': { en: 'Built-in templates cannot be changed.', ur: 'ایپ کے اپنے ٹیمپلیٹ تبدیل نہیں کیے جا سکتے۔' },
   'draft.publishFailed': { en: 'Saved for you, but it could not be published: {why}', ur: 'آپ کے لیے محفوظ ہو گیا، مگر شائع نہیں ہو سکا: {why}' },
 } satisfies Record<string, Entry>;

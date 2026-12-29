@@ -1,6 +1,12 @@
-import { describe, expect, it } from 'vitest';
-import { pickPublicStatus } from '../../src/lib/cloud/statusLinks';
-import { courtName, expiryLabel, isStatusToken, shareText, statusUrl } from '../../src/lib/statusLink';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+vi.hoisted(() => {
+  process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://fake.supabase.co';
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'anon-key';
+});
+
+import { getCaseStatus, memberStatusLinks, pickPublicStatus } from '../../src/lib/cloud/statusLinks';
+import { courtName, daysUntil, expiryLabel, isStatusToken, shareText, statusUrl } from '../../src/lib/statusLink';
 
 const URDU = /[؀-ۿ]/;
 const TOKEN = 'abcDEF0123456789_-abcDEF0123456789_-abcDEF0';
@@ -16,6 +22,61 @@ describe('statusUrl', () => {
     expect(isStatusToken('short')).toBe(false);
     expect(isStatusToken(`${TOKEN.slice(0, 42)}=`)).toBe(false);
     expect(isStatusToken(null)).toBe(false);
+  });
+});
+
+describe('getCaseStatus (the real client, a pretend server behind fetch)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const answer = (f: () => Promise<Response>) => {
+    vi.stubGlobal('fetch', f);
+    return getCaseStatus(TOKEN);
+  };
+  const reply = (status: number, body: string, type = 'application/json') => async () => new Response(body, { status, headers: { 'content-type': type } });
+
+  it('says the link is dead only when the server answered that it knows no such case', async () => {
+    expect(await answer(reply(200, 'null'))).toEqual({ ok: false, reason: 'invalid' });
+    expect(await answer(reply(200, JSON.stringify({ caseTitle: 'Ali v. State' })))).toMatchObject({ ok: true, status: { caseTitle: 'Ali v. State' } });
+  });
+
+  it('offers another try after a dropped connection (in Safari\'s words too) or a server fault', async () => {
+    for (const m of ['Failed to fetch', 'Load failed', 'The Internet connection appears to be offline.']) {
+      expect(await answer(async () => Promise.reject(new TypeError(m))), m).toEqual({ ok: false, reason: 'network' });
+    }
+    expect(await answer(reply(502, '<html>Bad gateway</html>', 'text/html'))).toEqual({ ok: false, reason: 'network' });
+    expect(await answer(reply(503, JSON.stringify({ code: 'PGRST002', message: 'Could not query the database for the schema cache. Retrying.' })))).toEqual({ ok: false, reason: 'network' });
+  });
+});
+
+describe('the link itself', () => {
+  it('opens in Urdu when asked, with the token always last', () => {
+    expect(statusUrl('tok', 'https://example.pk/')).toBe('https://example.pk/status/?t=tok');
+    expect(statusUrl('tok', 'https://example.pk', 'ur')).toBe('https://example.pk/status/?lang=ur&t=tok');
+  });
+  it('counts no days to a date that cannot be read', () => {
+    const now = new Date('2026-12-26T06:00:00Z');
+    expect(daysUntil('2026-12-28T09:00:00+05:00', now)).toBe(2);
+    expect(daysUntil('20277-01-05T09:00:00+05:00', now)).toBe(0);
+    expect(daysUntil('', now)).toBe(0);
+  });
+});
+
+describe('memberStatusLinks', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const answer = (status: number, body: unknown) => vi.stubGlobal('fetch', async () => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } }));
+  const missing = { code: 'PGRST202', message: 'Could not find the function public.member_status_links' };
+
+  it('counts them, and counts none on a server that cannot say', async () => {
+    answer(200, 3);
+    expect(await memberStatusLinks('c1', 'u2')).toBe(3);
+    answer(404, missing);
+    expect(await memberStatusLinks('c1', 'u2')).toBe(0);
+  });
+
+  it('never says they were ended when they were not', async () => {
+    answer(200, 3);
+    expect(await memberStatusLinks('c1', 'u2', true)).toBe(3);
+    answer(404, missing);
+    await expect(memberStatusLinks('c1', 'u2', true)).rejects.toMatchObject({ code: 'PGRST202' });
   });
 });
 

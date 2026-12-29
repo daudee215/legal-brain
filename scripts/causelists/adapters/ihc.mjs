@@ -74,6 +74,12 @@ export function parseIhcResponse(json) {
   return out.map((e) => /** @type {import('../lib/common.mjs').Entry} */ (Object.fromEntries(Object.entries(e).filter(([, v]) => v !== undefined))));
 }
 
+/** True when the court itself says it has no list, as opposed to rows we cannot read. */
+export function ihcSaysEmpty(json) {
+  const d = JSON.parse(json)?.d;
+  return typeof d === 'string' && /^["\s]*(?:empty|\[\s*\])?["\s]*$/i.test(d);
+}
+
 export async function fetchIhc(date, court = 'ihc') {
   const circuit = IHC_CIRCUITS[court];
   const res = await politeFetch(URL_, {
@@ -82,8 +88,10 @@ export async function fetchIhc(date, court = 'ihc') {
     body: JSON.stringify(ihcBody(date, circuit)),
     timeoutMs: 90_000,
   });
-  const entries = parseIhcResponse(await res.text());
+  const body = await res.text();
+  const entries = parseIhcResponse(body);
   if (!entries.length) {
+    if (!ihcSaysEmpty(body)) throw new Error('the court answered, but no row could be read (has the answer changed?)');
     log(court, `no list published for ${date} yet`);
     return null;
   }

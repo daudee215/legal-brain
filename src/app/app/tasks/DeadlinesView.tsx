@@ -6,11 +6,11 @@ import { DeadlineCard, DeadlineForm, VERIFY_NOTE } from '../../../components/dea
 import { btn, Card, CardTitle, EmptyState, Notice, StatTile } from '../../../components/ui';
 import { Loading } from '../../../components/ui/Loading';
 import { useToast } from '../../../components/ui/Toast';
-import { todayKey } from '../../../lib/dates';
 import { computeDeadline, sortByUrgency } from '../../../lib/deadlines';
 import { REMEDIES } from '../../../lib/limitation';
 import { getDb } from '../../../lib/store';
 import { useData } from '../../../lib/useData';
+import { useToday } from '../../../lib/useToday';
 import { can } from '../../../lib/permissions';
 import { useRole } from '../../../components/shell/RoleProvider';
 import { useLang } from '../../../lib/i18n';
@@ -22,14 +22,14 @@ export function DeadlinesView() {
   const [adding, setAdding] = useState(false);
   const { t: tr } = useLang();
   const [showFiled, setShowFiled] = useState(false);
+  const today = useToday();
   const data = useData(async () => {
-    const t = todayKey();
     const db = getDb();
     const rows = db.deadlines
       .filter((d) => REMEDIES.some((r) => r.id === d.remedyId))
-      .map((d) => ({ d, info: computeDeadline(d, t), title: db.cases.find((c) => c.id === d.caseId)?.title ?? tr('dl.removed') }));
+      .map((d) => ({ d, info: computeDeadline(d, today), title: db.cases.find((c) => c.id === d.caseId)?.title ?? tr('dl.removed') }));
     return { rows: sortByUrgency(rows), cases: db.cases };
-  });
+  }, [today]);
 
   if (!data) return <Loading label={tr('dl.loading')} />;
   const open = data.rows.filter((r) => r.info.status !== 'filed');

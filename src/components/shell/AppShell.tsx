@@ -2,11 +2,14 @@
 
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { X } from 'lucide-react';
+import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { dismissUndone } from '../../lib/cloud/sync';
-import { LanguageProvider, useLang } from '../../lib/i18n';
+import { LanguageProvider, useLang, type Lang } from '../../lib/i18n';
+import { DICT, type Entry } from '../../lib/i18n-dict';
 import type { Role } from '../../types';
+import { DialogFocus } from '../outcome/useDialogFocus';
 import { Loading } from '../ui/Loading';
 import { AppLock } from './AppLock';
 import { CloudProvider, useCloud } from './CloudProvider';
@@ -15,6 +18,8 @@ import { CommandPalette } from './CommandPalette';
 import { DeviceBanner } from './DeviceBanner';
 import { MfaGate } from './MfaChallenge';
 import { MobileTabBar } from './MobileTabBar';
+import { PageTitle } from './PageTitle';
+import { RemindersStopped } from './RemindersStopped';
 import { RoleProvider, useRole } from './RoleProvider';
 import { Sidebar } from './Sidebar';
 import { ThemeProvider } from './ThemeProvider';
@@ -44,31 +49,30 @@ function MobileRoleSwitch() {
   );
 }
 
-const PART_NAME: Record<string, string> = {
-  cases: 'cases',
-  clients: 'clients',
-  causeList: 'the cause list',
-  deadlines: 'deadlines',
-  diary: 'the diary',
-  notifications: 'reminders',
-  docs: 'documents',
-  books: 'law books',
-  precedents: 'precedents',
-  settings: 'chamber settings',
-};
-
-/** Shown when the server rules said a change was not allowed for this person's role, so it was undone. */
+/**
+ * Shown when the server rules said a change was not allowed for this person's role, so it was undone. In both languages:
+ * the clerk is the likeliest to see it, and Munshi Mode is in Urdu even where the app is in English.
+ */
 function UndoneNotice() {
   const { sync } = useCloud();
+  const { t, lang } = useLang();
   if (!sync.undone.length) return null;
-  const parts = sync.undone.map((k) => PART_NAME[k] ?? k).join(', ');
+  const say = (l: Lang) => {
+    const text = (key: string) => (DICT as Record<string, Entry | undefined>)[key]?.[l];
+    const [before, after] = text('safety.undone')!.split('{parts}');
+    return (
+      <p key={l} lang={l} dir={l === 'ur' ? 'rtl' : 'ltr'} className={l === 'ur' ? 'urdu' : undefined}>
+        {before}
+        <strong>{sync.undone.map((k) => text(`studio.nounp.${k}`) ?? k).join(l === 'ur' ? '، ' : ', ')}</strong>
+        {after}
+      </p>
+    );
+  };
   return (
     <div role="alert" className="flex items-start gap-3 border-b border-bronze/30 bg-bronze/10 px-4 py-2.5 text-sm">
-      <span className="min-w-0 flex-1">
-        Some changes to <strong>{parts}</strong> were not saved, because your role in this chamber does not allow them. Ask the senior advocate if you need that access.
-      </span>
+      <div className="min-w-0 flex-1 space-y-1">{lang === 'ur' ? [say('ur'), say('en')] : [say('en'), say('ur')]}</div>
       <button className="shrink-0 font-medium text-bronze hover:underline" onClick={dismissUndone}>
-        Dismiss
+        {t('safety.dismiss')}
       </button>
     </div>
   );
@@ -76,6 +80,7 @@ function UndoneNotice() {
 
 function Shell({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
+  const menu = useRef<HTMLDivElement>(null);
   const [palette, setPalette] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const pathname = usePathname();
@@ -84,6 +89,8 @@ function Shell({ children }: { children: React.ReactNode }) {
   const { view } = useCloud();
   const { t, dir } = useLang();
   const off = dir === 'rtl' ? '100%' : '-100%';
+  // Someone without a chamber must still reach their account, to delete it (docs/play-store.md gives this address).
+  const account = pathname?.startsWith('/app/account');
 
   useEffect(() => {
     setOpen(false);
@@ -121,6 +128,17 @@ function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-dvh bg-cream text-ink">
+      <PageTitle />
+      <a
+        href="#main"
+        onClick={(e) => {
+          e.preventDefault();
+          document.getElementById('main')?.focus();
+        }}
+        className="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-3 focus:z-[60] focus:rounded-lg focus:bg-night focus:px-4 focus:py-3 focus:text-sm focus:font-medium focus:text-ivory"
+      >
+        {t('safety.skip')}
+      </a>
       <motion.aside
         className="sticky top-0 hidden h-dvh shrink-0 lg:block"
         animate={{ width: collapsed ? 76 : 260 }}
@@ -133,7 +151,9 @@ function Shell({ children }: { children: React.ReactNode }) {
       <AnimatePresence>
         {open && (
           <motion.div
-            className="fixed inset-0 z-40 lg:hidden"
+            ref={menu}
+            tabIndex={-1}
+            className="fixed inset-0 z-40 outline-none lg:hidden"
             role="dialog"
             aria-modal="true"
             aria-label={t('shell.menu')}
@@ -141,6 +161,7 @@ function Shell({ children }: { children: React.ReactNode }) {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
           >
+            <DialogFocus box={menu} onClose={() => setOpen(false)} />
             <button className="absolute inset-0 bg-night/50 backdrop-blur-sm" aria-label={t('shell.closeMenu')} onClick={() => setOpen(false)} />
             <motion.div
               className="absolute inset-y-0 start-0 flex w-72 max-w-[85vw] flex-col shadow-2xl"
@@ -169,14 +190,28 @@ function Shell({ children }: { children: React.ReactNode }) {
         <Topbar onMenu={() => setOpen(true)} onSearch={() => setPalette(true)} />
         <DeviceBanner />
         <UndoneNotice />
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-24 pt-5 lg:px-8 lg:py-8">
+        <RemindersStopped />
+        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-7xl flex-1 px-4 pb-24 pt-5 outline-none lg:px-8 lg:py-8">
           <motion.div
             key={pathname}
             initial={reduce ? false : { opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
           >
-            {view === 'choose' ? <ChamberSetup /> : view === 'unreachable' ? <Unreachable /> : children}
+            {view === 'choose' && !account ? (
+              <>
+                <ChamberSetup />
+                <p className="mt-6 text-center text-sm">
+                  <Link href="/app/account/" className="inline-flex min-h-11 items-center font-medium text-bronze hover:underline">
+                    {t('acct.menu')}
+                  </Link>
+                </p>
+              </>
+            ) : view === 'unreachable' ? (
+              <Unreachable />
+            ) : (
+              children
+            )}
           </motion.div>
         </main>
       </div>

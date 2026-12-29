@@ -178,7 +178,7 @@ function DraftingPageBody({ db }: { db: Snapshot }) {
               deleteTemplate(x.t.id);
               toast.show(t('draft.deleted'));
             } catch (e) {
-              toast.show(errText(e));
+              toast.fail(errText(e));
             }
           },
         })
@@ -191,7 +191,7 @@ function DraftingPageBody({ db }: { db: Snapshot }) {
           run: () => {
             publishTemplate(x.t).then(
               () => toast.show(t('draft.published')),
-              (e) => toast.show(errText(e)),
+              (e) => toast.fail(errText(e)),
             );
           },
         })
@@ -205,7 +205,7 @@ function DraftingPageBody({ db }: { db: Snapshot }) {
           run: () => {
             unpublishTemplate(x.t.id).then(
               () => toast.show(t('draft.unpublished')),
-              (e) => toast.show(errText(e)),
+              (e) => toast.fail(errText(e)),
             );
           },
         })

@@ -32,14 +32,21 @@ test('Laws page lists laws from the official codes, searchable and filtered by p
 });
 
 test('a code that could not be reached says so and links to the official site', async ({ page }) => {
+  // Every list is there today, so the page is given one that has never been read.
+  await page.route('**/statutes/meta.json*', async (route) => {
+    const response = await route.fetch();
+    const meta = (await response.json()) as { sources: { id: string; status: string; count: number }[] };
+    Object.assign(meta.sources.find((s) => s.id === 'punjab')!, { status: 'unreachable', count: 0 });
+    await route.fulfill({ response, json: meta });
+  });
   await page.goto('/app/laws/');
   await page.getByRole('button', { name: 'Punjab', exact: true }).click();
   const sources = page.getByRole('list', { name: 'Official sources' });
   await expect(sources).toBeVisible();
   const punjab = sources.getByRole('listitem').filter({ hasText: 'Punjab Code' });
-  // whichever way the last refresh went, the Punjab line names the official site
   await expect(punjab).toHaveCount(1);
-  if (await punjab.getByRole('link').count()) await expect(punjab.getByRole('link', { name: 'punjabcode.punjab.gov.pk' })).toHaveAttribute('href', 'https://punjabcode.punjab.gov.pk/');
+  await expect(punjab).toContainText('could not be reached');
+  await expect(punjab.getByRole('link', { name: 'punjabcode.punjab.gov.pk' })).toHaveAttribute('href', 'https://punjabcode.punjab.gov.pk/');
 });
 
 test('the official list reads in Urdu', async ({ page }) => {

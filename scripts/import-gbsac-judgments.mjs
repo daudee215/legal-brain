@@ -3,6 +3,8 @@
  *
  *   node scripts/import-gbsac-judgments.mjs [cache-dir] [--merge]
  *
+ *   node scripts/import-gbsac-judgments.mjs --tidy    only the titles, benches and dates again, from the stored texts
+ *
  * This court's orders often carry only the hearing date. "Order dated" is taken as the decision date; a hearing
  * date gives the year alone (dateKnown false), since a reserved judgment may be announced later.
  */
@@ -22,22 +24,26 @@ export const tidyTitle = (title) =>
     .replace(/[\s.,]+$/, '')
     .trim();
 
+// The order under appeal, wrapped on the cover page: "AGAINST THE IMPUGNED" / "ORDER DATED 29-04-2013 PASSED BY THE SINGLE".
+const APPEALED_BEFORE = /(?:against|impugned|judge?ment|its|the|\/)\s*$/i;
+const APPEALED_AFTER = /^[\s,]*(?:passed|by|of|whereby|regarding)\b|^.{0,30}\bchief\s+court\b/i;
+
 // Only a label at the start of its own line counts: "order dated …" in running text is the order under appeal.
-const dated = (lines, label, start = '^\\s*') => {
-  for (const line of lines) {
-    const found = line.match(new RegExp(`${start}(?:${label})[\\s:\\-–—]*(\\d{1,2}\\s*[./-]\\s*\\d{1,2}\\s*[./-]\\s*\\d{4})`, 'i'));
+const dated = (lines, label, start = '^\\s*') =>
+  lines.flatMap((line, i) => {
+    const found = line.match(new RegExp(`${start}(?:${label})[\\s:\\-–—]*(\\d{1,2}\\s*[./-]\\s*\\d{1,2}\\s*[./-]\\s*\\d{4})(.*)`, 'i'));
+    if (/^\s*order\s+dated/i.test(found?.[0] ?? '') && (APPEALED_BEFORE.test(lines[i - 1] ?? '') || APPEALED_AFTER.test(found[2]))) return [];
     const date = found && parseDate(found[1].replace(/\s+/g, ''));
     // The court's own judgments start in this century.
-    if (date && date >= '2000') return date;
-  }
-  return '';
-};
+    return date && date >= '2000' ? [date] : [];
+  });
 
 export function datesFrom(lines) {
-  const decided = dated(lines, 'order dated|date of order|date of decision|date of announcement|date of detail(?:ed)? judge?ment|announced(?: on)?');
-  if (decided) return { date: decided, dateKnown: true };
   // A hearing date is always this case's own, so it may sit inside a paragraph.
-  const heard = dated(lines, 'dates? of hearing', '\\b');
+  const [heard = ''] = dated(lines, 'dates? of hearing', '\\b');
+  // Nothing is decided before it is heard: an earlier date is an order made on the way.
+  const decided = dated(lines, 'order dated|date of (?:order|decision|judge?ment)|date of announcement(?: of (?:order|judge?ment))?|date of detail(?:ed)? (?:order|judge?ment)|announced(?: on)?').find((date) => date >= heard);
+  if (decided) return { date: decided, dateKnown: true };
   return heard ? { date: `${heard.slice(0, 4)}-01-01`, dateKnown: false } : { date: '', dateKnown: false };
 }
 
@@ -58,7 +64,8 @@ function finish() {
 
 if (process.argv[1]?.endsWith('import-gbsac-judgments.mjs')) {
   const [dir, ...flags] = process.argv.slice(2);
-  importJudgments('gbsac', dir?.startsWith('--') ? undefined : dir, { merge: [dir, ...flags].includes('--merge') })
+  const imported = dir === '--tidy' ? Promise.resolve() : importJudgments('gbsac', dir?.startsWith('--') ? undefined : dir, { merge: [dir, ...flags].includes('--merge') });
+  imported
     .then(finish)
     .catch((error) => { console.error(error.message); process.exitCode = 1; });
 }

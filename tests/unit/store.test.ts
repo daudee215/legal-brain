@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { samplePractice as seed, loadSamplePractice, savedSamplePractice } from '../fixtures/samplePractice';
-import { exportBackup, getDb, getMode, importBackup, startFresh, subscribe, uid, updateDb } from '../../src/lib/store';
+import { damagedSave, dropDamagedSave, exportBackup, getDb, getMode, importBackup, startFresh, subscribe, uid, updateDb } from '../../src/lib/store';
+import { hearingsOn, listDiary, snapshot } from '../../src/lib/repo';
 import { listCases } from '../../src/lib/repo';
 
 beforeEach(() => {
@@ -59,7 +60,12 @@ describe('store', () => {
   });
 
   it('startFresh replaces the practice with an empty one but keeps the reference library', () => {
+    window.localStorage.setItem('lb.draft.v1.local.t-bail', 'typed');
+    window.localStorage.setItem('lb.lang', 'ur');
     startFresh();
+    // What was typed on the Drafting pages goes too; how the app is set up stays.
+    expect(window.localStorage.getItem('lb.draft.v1.local.t-bail')).toBeNull();
+    expect(window.localStorage.getItem('lb.lang')).toBe('ur');
     const db = getDb();
     expect(db.cases).toEqual([]);
     expect(db.clients).toEqual([]);
@@ -112,10 +118,62 @@ describe('store', () => {
     expect(() => importBackup('{"nope":1}')).toThrow();
   });
 
-  it('survives corrupt storage by showing an empty practice', () => {
-    window.localStorage.setItem('lb.db.v1', '{not json');
+  it('a backup without lists that came later still opens, with every page working', async () => {
+    const x = JSON.parse(exportBackup());
+    for (const k of ['diary', 'docs', 'notifications', 'causeList', 'books', 'tasks', 'me']) delete x.db[k];
+    delete x.db.chamber.members;
+    delete x.db.cases[0].hearings;
+    importBackup(JSON.stringify(x));
+    expect(getDb().cases).toHaveLength(seed.cases.length);
+    expect(getDb().me.role).toBe('senior');
+    await expect(Promise.all([snapshot(), hearingsOn('2026-12-28'), listDiary()])).resolves.toBeTruthy();
+  });
+
+  it.each<[string, (db: Record<string, unknown>) => void]>([
+    ['an empty case', (db) => (db.cases as unknown[]).push(null)],
+    ['a case that is only text', (db) => (db.cases as unknown[]).push('Khan v State')],
+    ['a case without a title', (db) => delete (db.cases as { title?: string }[])[0].title],
+    ['fees that are not a list', (db) => (db.fees = { a: 1 })],
+    ['a diary with an empty entry', (db) => (db.diary as unknown[]).push(null)],
+    ['hearings that are not a list', (db) => ((db.cases as { hearings: unknown }[])[0].hearings = 'none')],
+  ])('refuses a damaged backup (%s) and leaves the practice alone', (_, spoil) => {
+    const before = window.localStorage.getItem('lb.db.v1');
+    const x = JSON.parse(exportBackup());
+    spoil(x.db);
+    expect(() => importBackup(JSON.stringify(x))).toThrow(/damaged/);
+    expect(window.localStorage.getItem('lb.db.v1')).toBe(before);
+  });
+
+  it('survives corrupt storage by showing an empty practice, and keeps the damaged save when something new is written', () => {
+    const damaged = window.localStorage.getItem('lb.db.v1')!.slice(0, -3);
+    window.localStorage.setItem('lb.db.v1', damaged);
     expect(getDb().cases).toEqual([]);
     expect(getMode()).toBe('new');
+    expect(damagedSave()).toBe(damaged);
+    updateDb((db) => void db.diary.push({ id: 'd-new', date: '2026-12-28', authorId: 'me', text: 'After the damage' }));
+    updateDb((db) => void (db.diary[0].text = 'And again'));
+    expect(getDb().diary.map((d) => d.text)).toEqual(['And again']);
+    expect(damagedSave()).toBe(damaged);
+    dropDamagedSave();
+    expect(damagedSave()).toBeNull();
+    expect(getDb().diary).toHaveLength(1);
+  });
+
+  it('writes nothing over a damaged save when there is no room to keep it', () => {
+    const damaged = window.localStorage.getItem('lb.db.v1')!.slice(0, -3);
+    window.localStorage.setItem('lb.db.v1', damaged);
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    try {
+      expect(() => updateDb((db) => void (db.chamber.name = 'New'))).toThrow(/cannot be read/);
+    } finally {
+      full.mockRestore();
+    }
+    expect(window.localStorage.getItem('lb.db.v1')).toBe(damaged);
+    dropDamagedSave();
+    updateDb((db) => void (db.chamber.name = 'New'));
+    expect(getDb().chamber.name).toBe('New');
   });
 
   it('uid makes distinct ids with a prefix', () => {

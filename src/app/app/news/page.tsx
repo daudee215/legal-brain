@@ -27,19 +27,23 @@ function NewsInnerBody({ db }: { db: Snapshot }) {
 
   if (!mounted) return <Loading />;
   const unread = notes.filter((n) => !n.read).length;
+  // Nothing in the app makes notifications yet: without any there is no tab for them, as there is no bell (Notifications.tsx).
+  const showNews = tab === 'news' || !notes.length;
 
   return (
     <>
-      <PageHeader title={tr('news.title')} subtitle={tr('news.subtitle')} />
-      <div className="mb-6 flex gap-1 rounded-xl border border-line bg-paper p-1 text-sm sm:w-fit">
-        {(['news', 'notifications'] as const).map((t) => (
-          <button key={t} onClick={() => setTab(t)} aria-pressed={tab === t} className={`flex-1 rounded-lg px-4 py-1.5 ${tab === t ? 'bg-night text-ivory' : 'hover:bg-line/50'}`}>
-            {t === 'news' ? tr('news.tab.news') : `${tr('news.tab.notifications')}${unread ? ` (${unread})` : ''}`}
-          </button>
-        ))}
-      </div>
+      <PageHeader title={tr('news.title')} subtitle={notes.length ? tr('news.subtitle') : undefined} />
+      {notes.length > 0 && (
+        <div className="mb-6 flex gap-1 rounded-xl border border-line bg-paper p-1 text-sm sm:w-fit">
+          {(['news', 'notifications'] as const).map((t) => (
+            <button key={t} onClick={() => setTab(t)} aria-pressed={tab === t} className={`flex-1 rounded-lg px-4 py-1.5 ${tab === t ? 'bg-night text-ivory' : 'hover:bg-line/50'}`}>
+              {t === 'news' ? tr('news.tab.news') : `${tr('news.tab.notifications')}${unread ? ` (${unread})` : ''}`}
+            </button>
+          ))}
+        </div>
+      )}
 
-      {tab === 'news' ? (
+      {showNews ? (
         <Card>
           <EmptyState title={tr('news.soon')} body={tr('news.soonBody')} />
         </Card>
@@ -51,50 +55,46 @@ function NewsInnerBody({ db }: { db: Snapshot }) {
               {tr('news.markAll')}
             </button>
           </div>
-          {notes.length === 0 ? (
-            <EmptyState title={tr('news.none')} />
-          ) : (
-            <ul className="divide-y divide-line">
-              {notes.map((n) => {
-                const Icon = ICON[n.kind] ?? Bell;
-                const body = (
-                  <div className="flex items-start gap-3 py-3">
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-cream">
-                      <Icon className="h-4 w-4 text-bronze" />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className={`text-sm ${n.read ? '' : 'font-semibold'}`}>{n.title}</p>
-                      <p className="text-xs text-ink-soft">
-                        {formatDate(n.date)}
-                        {lang === 'ur' ? '، ' : ', '}
-                        {formatClock(n.date)} · {tr(`news.kind.${n.kind}`, undefined, n.kind)}
-                      </p>
-                    </div>
-                    {!n.read && <Badge tone="danger">{tr('news.new')}</Badge>}
+          <ul className="divide-y divide-line">
+            {notes.map((n) => {
+              const Icon = ICON[n.kind] ?? Bell;
+              const body = (
+                <div className="flex items-start gap-3 py-3">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-cream">
+                    <Icon className="h-4 w-4 text-bronze" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className={`text-sm ${n.read ? '' : 'font-semibold'}`}>{n.title}</p>
+                    <p className="text-xs text-ink-soft">
+                      {formatDate(n.date)}
+                      {lang === 'ur' ? '، ' : ', '}
+                      {formatClock(n.date)} · {tr(`news.kind.${n.kind}`, undefined, n.kind)}
+                    </p>
                   </div>
-                );
-                return (
-                  <li key={n.id}>
-                    {n.href ? (
-                      <Link href={n.href} className="block hover:bg-cream/40" onClick={() => setNotes(notes.map((x) => (x.id === n.id ? { ...x, read: true } : x)))}>
-                        {body}
-                      </Link>
-                    ) : (
-                      body
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          <p className="mt-4 text-xs text-ink-soft">
-            {tr('news.phone')}{' '}
-            <Link href="/app/account/#reminders" className="font-medium text-bronze hover:underline">
-              {tr('news.phoneGo')}
-            </Link>
-          </p>
+                  {!n.read && <Badge tone="danger">{tr('news.new')}</Badge>}
+                </div>
+              );
+              return (
+                <li key={n.id}>
+                  {n.href ? (
+                    <Link href={n.href} className="block hover:bg-cream/40" onClick={() => setNotes(notes.map((x) => (x.id === n.id ? { ...x, read: true } : x)))}>
+                      {body}
+                    </Link>
+                  ) : (
+                    body
+                  )}
+                </li>
+              );
+            })}
+          </ul>
         </Card>
       )}
+      <p className="mt-4 text-xs text-ink-soft">
+        {tr('news.phone')}{' '}
+        <Link href="/app/account/#reminders" className="font-medium text-bronze hover:underline">
+          {tr('news.phoneGo')}
+        </Link>
+      </p>
     </>
   );
 }

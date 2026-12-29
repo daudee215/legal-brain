@@ -2,11 +2,12 @@ import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import './globals.css';
 import { ErrorReporter } from '../components/shell/ErrorReporter';
-import { contentSecurityPolicy, FRAME_BUSTER } from '../lib/csp';
+import { contentSecurityPolicy, FRAME_BUSTER, LOAD_GUARD } from '../lib/csp';
 
 // Only in the built site: the dev server needs eval for hot reload.
 const CSP = process.env.NODE_ENV === 'production' ? contentSecurityPolicy(process.env.NEXT_PUBLIC_SUPABASE_URL ?? '') : '';
 
+// Only Inter is on every screen, so only it is fetched ahead of the scripts; the other two come when a page first uses them.
 const inter = localFont({
   src: './fonts/inter.woff2',
   variable: '--font-inter',
@@ -14,21 +15,19 @@ const inter = localFont({
   display: 'swap',
 });
 const display = localFont({
-  src: [
-    { path: './fonts/cormorant-garamond.woff2', weight: '500 700', style: 'normal' },
-    { path: './fonts/cormorant-garamond-italic.woff2', weight: '500 700', style: 'italic' },
-  ],
+  src: './fonts/cormorant-garamond.woff2',
+  weight: '500 700',
   variable: '--font-display',
   adjustFontFallback: 'Times New Roman',
+  preload: false,
   display: 'swap',
 });
 const reading = localFont({
-  src: [
-    { path: './fonts/source-serif-4.woff2', weight: '400 600', style: 'normal' },
-    { path: './fonts/source-serif-4-italic.woff2', weight: '400 600', style: 'italic' },
-  ],
+  src: './fonts/source-serif-4.woff2',
+  weight: '400 600',
   variable: '--font-reading-face',
   adjustFontFallback: 'Times New Roman',
+  preload: false,
   display: 'swap',
 });
 
@@ -70,6 +69,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <head>
         {CSP && <meta httpEquiv="Content-Security-Policy" content={CSP} />}
         <script dangerouslySetInnerHTML={{ __html: FRAME_BUSTER }} />
+        <script dangerouslySetInnerHTML={{ __html: LOAD_GUARD }} />
       </head>
       <body>
         {children}
