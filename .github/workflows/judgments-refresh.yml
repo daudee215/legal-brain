@@ -60,11 +60,11 @@ jobs:
     env:
       LIMIT: ${{ github.event.inputs.limit || '400' }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # No write token left on disk while court files are parsed; the pull-request step brings its own.
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           # build-precedents.mjs imports a .ts module, which Node loads directly from 22.18
           node-version: '22.x'
@@ -73,7 +73,7 @@ jobs:
         run: node -e "const [a,b]=process.versions.node.split('.').map(Number); if (a < 22 || (a === 22 && b < 18)) { console.error('Node 22.18+ needed, have ' + process.version); process.exit(1) }"
       - run: npm ci --no-audit --no-fund --ignore-scripts
       - name: Restore the judgment cache
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache/judgments
           key: judgments-${{ github.run_id }}
@@ -132,7 +132,7 @@ jobs:
       # Smart search finds a judgment by meaning only once it has a vector here. Unchanged texts keep theirs, so a week
       # takes a minute or two. It covers the laws too, so a merged statutes refresh is picked up by the next run.
       - name: Cache the Smart search model
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache/search-model
           key: search-model-${{ hashFiles('scripts/search-model.mjs') }}
@@ -147,7 +147,7 @@ jobs:
             echo "note=**$note**" >> "$GITHUB_OUTPUT"
           fi
       - name: Open or update the pull request
-        uses: peter-evans/create-pull-request@22a9089034f40e5a961c8808d113e2c98fb63676 # v7
+        uses: peter-evans/create-pull-request@e5b5aa8e18f676760a46ca8f5678522165749f77 # v8.1.5
         with:
           branch: automation/judgments-refresh
           delete-branch: true
