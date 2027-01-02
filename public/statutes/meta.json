@@ -1,15 +1,16 @@
 {
-  "generatedAt": "2026-12-10T16:44:42.847Z",
+  "generatedAt": "2027-01-02T09:47:43.277Z",
   "sources": [
     {
       "id": "federal",
       "province": "Federal",
       "name": "Pakistan Code",
       "site": "https://pakistancode.gov.pk/english/",
-      "status": "ok",
+      "status": "unreachable",
+      "error": "https://pakistancode.gov.pk did not answer (ETIMEDOUT)",
       "count": 1037,
       "withPdf": 1036,
-      "checkedAt": "2026-12-10T15:35:06.576Z",
+      "checkedAt": "2027-01-02T09:47:43.277Z",
       "updatedAt": "2026-12-10T15:35:06.576Z"
     },
     {
@@ -17,10 +18,11 @@
       "province": "Punjab",
       "name": "Punjab Code",
       "site": "https://punjabcode.punjab.gov.pk/",
-      "status": "ok",
+      "status": "unreachable",
+      "error": "https://punjabcode.punjab.gov.pk did not answer (UND_ERR_CONNECT_TIMEOUT)",
       "count": 748,
       "withPdf": 748,
-      "checkedAt": "2026-12-10T16:44:42.847Z",
+      "checkedAt": "2027-01-02T09:47:43.277Z",
       "updatedAt": "2026-12-10T16:44:42.847Z"
     },
     {
@@ -28,22 +30,22 @@
       "province": "Sindh",
       "name": "Sindh Code",
       "site": "https://sindhlaws.gov.pk/",
-      "status": "failed",
-      "error": "HTTP 503 for /Chrono.aspx",
-      "count": 1531,
-      "withPdf": 1525,
-      "checkedAt": "2026-12-10T15:35:06.576Z",
-      "updatedAt": "2026-11-29T12:47:21.756Z"
+      "status": "ok",
+      "count": 1533,
+      "withPdf": 1527,
+      "checkedAt": "2027-01-02T09:47:43.277Z",
+      "updatedAt": "2027-01-02T09:47:43.277Z"
     },
     {
       "id": "kp",
       "province": "KP",
       "name": "Khyber Pakhtunkhwa Code",
       "site": "https://kpcode.kp.gov.pk/",
-      "status": "ok",
+      "status": "unreachable",
+      "error": "https://kpcode.kp.gov.pk did not answer (UND_ERR_CONNECT_TIMEOUT)",
       "count": 577,
       "withPdf": 574,
-      "checkedAt": "2026-12-10T15:35:06.576Z",
+      "checkedAt": "2027-01-02T09:47:43.277Z",
       "updatedAt": "2026-12-10T15:35:06.576Z"
     },
     {
@@ -51,10 +53,11 @@
       "province": "Balochistan",
       "name": "Balochistan Code",
       "site": "https://balochistancode.gob.pk/",
-      "status": "ok",
+      "status": "failed",
+      "error": "HTTP 403 for /laws_rules.aspx",
       "count": 1835,
       "withPdf": 1827,
-      "checkedAt": "2026-12-10T15:35:06.576Z",
+      "checkedAt": "2027-01-02T09:47:43.277Z",
       "updatedAt": "2026-12-10T15:35:06.576Z"
     }
   ]
